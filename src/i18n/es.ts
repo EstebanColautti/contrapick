@@ -1,0 +1,60 @@
+import type { Role } from '../shared/types';
+import type { RuleId } from '../engine/rules';
+
+export const PRODUCT = 'Contrapick';
+
+export const LEGAL: readonly [string, string] = [
+  `${PRODUCT} isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`,
+  `${PRODUCT} was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.`,
+];
+
+export const ROLE_NAMES: Record<Role, string> = {
+  TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Soporte',
+};
+
+// x: campeón, p: porcentaje con signo
+export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn' | 'base', {
+  good: (x: string, p: string) => string;
+  bad: (x: string, p: string) => string;
+}> = {
+  lane: {
+    good: (x, p) => `Gana la línea contra ${x} (${p} % de winrate)`,
+    bad: (x, p) => `Pierde la línea contra ${x} (${p} %)`,
+  },
+  vs: {
+    good: (x, p) => `Le va bien contra ${x} (${p} %)`,
+    bad: (x, p) => `Le cuesta contra ${x} (${p} %)`,
+  },
+  syn: {
+    good: (x, p) => `Buena sinergia con ${x} (${p} %)`,
+    bad: (x, p) => `Mala sinergia con ${x} (${p} %)`,
+  },
+  base: {
+    good: (_x, p) => `Fuerte en el parche actual (${p} % sobre el promedio)`,
+    bad: (_x, p) => `Débil en el parche actual (${p} %)`,
+  },
+};
+
+// x: campeón, d: AD/AP. `fixes` es el primer texto de la regla y `lacks` el segundo;
+// las reglas contra el enemigo (`counters`) tienen uno solo.
+export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean }) => string> = {
+  dmgBalance: ({ d, fixes }) => (fixes
+    ? `Equilibra el daño: tu equipo era casi todo ${d}`
+    : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`),
+  frontline: ({ fixes }) => (fixes
+    ? 'Aporta la primera línea que le faltaba al equipo'
+    : 'El equipo queda sin primera línea'),
+  engage: ({ fixes }) => (fixes
+    ? 'Aporta engage para iniciar peleas'
+    : 'El equipo queda sin forma de iniciar peleas'),
+  peel: ({ x, fixes }) => (fixes ? `Protege a ${x}, que necesita peel` : `${x} queda sin protección`),
+  enemyDmg: ({ d }) => `El enemigo tiene casi todo daño ${d}: su resistencia rinde más`,
+  enemyHeal: () => 'Corta la curación, que el enemigo tiene de sobra',
+  enemyShields: () => 'Rompe los escudos, que el enemigo tiene de sobra',
+  enemyTanks: () => 'Su daño verdadero castiga a los tanques enemigos',
+  enemyDive: () => 'Protege a tu equipo del dive enemigo',
+  enemyPoke: () => 'Puede entrar rápido y castigar el poke enemigo',
+};
+
+export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
+export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
