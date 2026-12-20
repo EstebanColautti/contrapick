@@ -11,7 +11,7 @@ import type { ParsedMatch } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
-import { loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
+import { encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
 import { validate } from './validate';
 
@@ -140,6 +140,7 @@ async function collectDay(
   const known = seenIds(state);
   const seen = new Set(known);
   const counts = emptyCounts();
+  const drafts: string[] = [];
   const matches: ParsedMatch[] = [];
 
   let announced = false;
@@ -148,6 +149,7 @@ async function collectDay(
     state.days[ctx.today] = {
       counts: mergeCounts([loaded.counts, counts]),
       seen: [...loaded.seen, ...[...seen].filter((id) => !known.has(id))],
+      drafts: [...(loaded.drafts ?? []), ...drafts].sort(), // ordenados: no siguen el orden de `seen`
     };
     try {
       const tmp = `${ctx.state}.tmp`;
@@ -180,6 +182,7 @@ async function collectDay(
       log: ctx.log,
       onMatch: (_id, m) => {
         addMatch(counts, m);
+        drafts.push(encodeDraft(m));
         if (matches.length < MAX_VALIDATION) matches.push(m);
         if (ctx.now() - lastSave >= CHECKPOINT_MS) {
           lastSave = ctx.now();
