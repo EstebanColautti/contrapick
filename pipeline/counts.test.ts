@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import fixture from './fixtures/match.json';
+import { addMatch, comparePatch, emptyCounts, mergeCounts, type WL } from './counts';
+import { parseMatch, type ParsedMatch } from './parse';
+
+const match = (): ParsedMatch => parseMatch(structuredClone(fixture))!;
+const sum = (m: Record<string, WL>, i: 0 | 1) => Object.values(m).reduce((s, x) => s + x[i], 0);
+
+describe('counts', () => {
+  it('addMatch counts 10 champ entries and 1 game', () => {
+    const c = emptyCounts();
+    addMatch(c, match());
+    expect(c.games).toBe(1);
+    expect(c.patch).toBe('16.24');
+    expect(sum(c.champ, 0)).toBe(10);
+    expect(sum(c.champ, 1)).toBe(5);
+    expect(c.champ['266|TOP']).toEqual([1, 1]);
+    expect(c.champ['122|TOP']).toEqual([1, 0]);
+  });
+
+  it('lane is symmetric', () => {
+    const m = match();
+    const c = emptyCounts();
+    addMatch(c, m);
+    const w = m.blueWin ? 1 : 0;
+    expect(c.lane['103|MIDDLE|238']).toEqual([1, w]);
+    expect(c.lane['238|MIDDLE|103']).toEqual([1, 1 - w]);
+    expect(Object.keys(c.lane)).toHaveLength(10);
+  });
+
+  it('vs has 4 entries per player and excludes lane opponent', () => {
+    const c = emptyCounts();
+    addMatch(c, match());
+    expect(Object.keys(c.vs)).toHaveLength(40);
+    expect(c.vs['103|MIDDLE|238']).toBeUndefined();
+    expect(c.vs['103|MIDDLE|122']).toEqual([1, 1]);
+  });
+
+  it('syn has 4 entries per player', () => {
+    const c = emptyCounts();
+    addMatch(c, match());
+    expect(Object.keys(c.syn)).toHaveLength(40);
+    expect(c.syn['103|MIDDLE|64|JUNGLE']).toEqual([1, 1]);
+    expect(c.syn['238|MIDDLE|254|JUNGLE']).toEqual([1, 0]);
+  });
+
+  it('ban counted once per match', () => {
+    const c = emptyCounts();
+    addMatch(c, match());
+    expect(c.ban['157']).toBe(1);
+    expect(Object.keys(c.ban)).toHaveLength(7);
+  });
+
+  it('mergeCounts sums all maps and keeps the highest patch', () => {
+    expect(comparePatch('16.9', '16.10')).toBeLessThan(0);
+    expect(comparePatch('16.10', '16.9')).toBeGreaterThan(0);
+    expect(comparePatch('16.9', '16.9')).toBe(0);
+    const a = emptyCounts();
+    const b = emptyCounts();
+    addMatch(a, { ...match(), patch: '16.9' });
+    addMatch(b, { ...match(), patch: '16.10', blueWin: false });
+    const m = mergeCounts([a, b]);
+    expect(m.games).toBe(2);
+    expect(m.patch).toBe('16.10');
+    expect(m.champ['266|TOP']).toEqual([2, 1]);
+    expect(m.lane['103|MIDDLE|238']).toEqual([2, 1]);
+    expect(m.vs['103|MIDDLE|122']).toEqual([2, 1]);
+    expect(m.syn['103|MIDDLE|64|JUNGLE']).toEqual([2, 1]);
+    expect(m.ban['157']).toBe(2);
+    expect(a.games).toBe(1);
+  });
+
+  it('mergeCounts of nothing is empty', () => {
+    expect(mergeCounts([])).toEqual(emptyCounts());
+  });
+});
