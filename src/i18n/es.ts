@@ -137,6 +137,8 @@ export const UI = {
   planEnemy: 'Rival',
   planNone: 'Sin plan claro',
   planPhases: 'Quién pega más en cada fase',
+  planMeasured: 'Medido con la duración de partidas de solo/duo',
+  planTheory: 'Según el escalado de cada campeón',
   planEdge: { ally: 'Tu equipo', enemy: 'Rival', even: 'Parejo' },
   role: 'Rol',
   randomRole: 'Aleatorio',

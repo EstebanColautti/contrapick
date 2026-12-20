@@ -1730,6 +1730,12 @@ h1:focus {
   color: var(--muted);
 }
 
+.phase-source {
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
 .plan-lines {
   display: grid;
   gap: 10px;

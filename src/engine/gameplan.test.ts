@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import rawAttributes from '../data/attributes.json';
 import { ROLES, type ChampAttrs, type ChampId, type Draft, type JungleProfile, type Meta, type Team } from '../shared/types';
 import { NEUTRAL } from './config';
-import { gamePlan, phases, readTeam } from './gameplan';
+import { curveOf, gamePlan, phases, readTeam } from './gameplan';
 
 // Atributos propios de la prueba, para no depender de los valores del archivo.
 const attributes = rawAttributes as unknown as Record<string, ChampAttrs>;
@@ -28,6 +28,7 @@ const setAttrs = (changes: Record<ChampId, Partial<ChampAttrs>>) => {
 afterEach(() => {
   for (const c of ids) delete attributes[`test-${c}`];
   meta.jungle = {};
+  delete meta.phases;
 });
 const some = (cs: string[], a: Partial<ChampAttrs>) => Object.fromEntries(cs.map((c) => [c, a]));
 const members = (cs: string[]) => cs.map((c): [ChampId, ChampAttrs] => [c, attributes[`test-${c}`]!]);
@@ -45,9 +46,21 @@ describe('team style', () => {
   });
 });
 
-test('phases go to the team that leads in each one by 2 or more', () => {
-  setAttrs({ ...some(ENEMIES, { scaling: 'early' }), ...some(ALLIES, { scaling: 'late' }) });
-  expect(phases(members(ALLIES), members(ENEMIES))).toEqual({ early: 'enemy', mid: 'even', late: 'ally' });
+test('phases go to the team whose curves add up 4 points more in each one', () => {
+  expect(phases([[2, 0, -2], [1, 1, 0]], [[-2, 0, 2], [0, 0, 0]])).toEqual({ early: 'ally', mid: 'even', late: 'enemy' });
+});
+
+test('measured curves replace the theory from scaling', () => {
+  setAttrs({ ...some(ENEMIES, { scaling: 'early' }), me: { scaling: 'late' } });
+  expect(curveOf(meta, 'me', 'JUNGLE', attributes['test-me']!)).toEqual({ curve: [-2, 0, 2], measured: false });
+  expect(gamePlan(draft, meta, 'me').phases.early).toBe('enemy'); // por teoría, cinco de early
+  // Medidos, los cinco rinden mejor en partidas largas: el early pasa al propio equipo.
+  meta.phases = Object.fromEntries(ENEMIES.map((e, i) => [`${e}|${ROLES[i]}`, [-2, 0, 2]]));
+  const plan = gamePlan(draft, meta, 'me');
+  expect(plan.phases.early).toBe('ally');
+  expect(plan.measured).toBe(false); // 5 de 10
+  meta.phases = { ...meta.phases, 'me|JUNGLE': [3, 0, -3] };
+  expect(gamePlan(draft, meta, 'me').measured).toBe(true);
 });
 
 describe('lines', () => {

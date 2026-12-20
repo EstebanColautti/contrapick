@@ -10,7 +10,7 @@ const champions: Record<ChampId, ChampInfo> = Object.fromEntries(
   Array.from({ length: 50 }, (_, i) => [String(i), { id: `Test${i}`, name: `T${i}` }]),
 );
 const team = (first: number) => Object.fromEntries(ROLES.map((r, i) => [r, String(first + i)])) as Record<Role, ChampId>;
-const match: ParsedMatch = { patch: '16.24', blue: team(1), red: team(6), blueWin: true, bans: [] };
+const match: ParsedMatch = { patch: '16.24', blue: team(1), red: team(6), blueWin: true, minutes: 30, bans: [] };
 const meta = { champions, off_role: 0 } as unknown as Meta;
 const emptyRoles = () =>
   Object.fromEntries(ROLES.map((r) => [r, { role: r, base: {}, lane: {}, vs: {}, syn: {} }])) as unknown as Record<Role, RoleData>;
@@ -80,7 +80,7 @@ describe('validate', () => {
         red[r] = String(i * 10 + b);
         z += strength[i * 10 + a]! - strength[i * 10 + b]!;
       }
-      return { patch: '16.24', blue, red, blueWin: rng() < 1 / (1 + Math.exp(-z)), bans: [] };
+      return { patch: '16.24', blue, red, blueWin: rng() < 1 / (1 + Math.exp(-z)), minutes: 30, bans: [] };
     });
   };
 

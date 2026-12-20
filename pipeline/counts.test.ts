@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/match.json';
-import { addMatch, comparePatch, emptyCounts, mergeCounts, type WL } from './counts';
+import { addMatch, comparePatch, emptyCounts, mergeCounts, phaseOf, type WL } from './counts';
 import { parseMatch, type ParsedMatch } from './parse';
 
 const match = (): ParsedMatch => parseMatch(structuredClone(fixture))!;
@@ -44,6 +44,19 @@ describe('counts', () => {
     const old: Partial<typeof c> = emptyCounts();
     delete old.perf; delete old.item; delete old.answer;
     expect(mergeCounts([c, old as typeof c]).answer['266|TOP|3075|81']).toEqual([2, 2]);
+  });
+
+  it('counts each champion in the phase of the game length', () => {
+    expect([24.9, 25, 31.9, 32].map(phaseOf)).toEqual([0, 1, 1, 2]);
+    const c = emptyCounts();
+    addMatch(c, { ...match(), minutes: 20 });
+    addMatch(c, { ...match(), minutes: 40 });
+    expect(c.phase['266|TOP|0']).toEqual([1, 1]);
+    expect(c.phase['266|TOP|2']).toEqual([1, 1]);
+    expect(c.phase['122|TOP|2']).toEqual([1, 0]);
+    const old: Partial<typeof c> = emptyCounts();
+    delete old.phase;
+    expect(mergeCounts([c, old as typeof c]).phase['266|TOP|0']).toEqual([1, 1]);
   });
 
   it('lane is symmetric', () => {
