@@ -179,13 +179,32 @@ describe('guide tips', () => {
     expect(run(factors, GUIDE, all, ROW_LIMITS).pros).toEqual(['Castiga a Zed con [Q] (+2,0 %)', '[P] derrite a Annie y Azir']);
   });
 
-  test('the tip names only the measured champion', () => {
-    expect(run([stat('vs', 1.5, '3')], GUIDE, all).pros[0]).toBe('[P] derrite a Annie (+1,5 %)');
+  test('the measured champion goes first and is named in the figure', () => {
+    expect(run([stat('vs', 1.5, '5')], GUIDE, all).pros[0]).toBe('[P] derrite a Azir y Annie (+1,5 % contra Azir)');
   });
 
   test('rules name the champions that trigger them', () => {
     const out = run([rule({ rule: 'enemyTanks', effect: 'counters', points: 2 })], undefined, met({ enemyTanks: ['3', '5'] }));
     expect(out.pros).toEqual(['Su daño verdadero atraviesa a Annie y Azir']);
+  });
+
+  test('a condition with tips on both sides only shows when a factor backs it', () => {
+    const guide: Guide = { ...GUIDE, bad: [...GUIDE.bad, { when: 'laneMelee', text: '{who} te gana.' }] };
+    const conds = met({ laneMelee: ['1'] });
+    expect(run([], guide, conds)).toMatchObject({ pros: [], cons: [] });
+    expect(run([stat('lane', -2, '1')], guide, conds)).toMatchObject({ pros: [], cons: ['Zed te gana (-2,0 %)'] });
+  });
+
+  test('a lane tip that contradicts the measured matchup is left out', () => {
+    expect(run([stat('lane', -0.1, '1')], GUIDE, met({ laneMelee: ['1'] })).pros).toEqual([]);
+  });
+
+  test('in the jungle, lane tips speak of the duel and those about the wave are dropped', () => {
+    const guide: Guide = { ...GUIDE, good: [
+      { when: 'laneMelee', text: 'Gana a {who} en la línea.' }, { when: 'laneTank', text: 'Limpia la oleada.' },
+    ] };
+    const e = explain({ candidate: cand([]), guide, meta, met: met({ laneMelee: ['1'], laneTank: ['1'] }), role: 'JUNGLE' }, PICK_LIMITS);
+    expect(texts(e.pros)).toEqual(['Gana a Zed en el duelo']);
   });
 
   test('the general plan only shows when nothing is specific to the draft', () => {

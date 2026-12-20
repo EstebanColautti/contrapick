@@ -119,8 +119,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
     return {
-      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met }, PICK_LIMITS),
-      rows: explainRanking(candidates.slice(0, LONG), meta, met),
+      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met, role: draft.playerRole }, PICK_LIMITS),
+      rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
   }, [draft, meta, ranking, champ]);
 

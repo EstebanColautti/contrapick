@@ -1,6 +1,6 @@
 import rawGuides from '../data/guides.json';
 import { NEUTRAL_TEXT, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
-import type { AbilityKey, ChampId, Meta } from '../shared/types';
+import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
 import { isAbsence, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
@@ -79,6 +79,15 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions): Line {
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), percent(f.raw ?? 0))] };
 }
 
+/** En jungla el rival "de línea" es el otro jungla: se adapta el texto o se descarta si habla de la oleada. */
+function inJungle(t: Tip): Tip | null {
+  if (/súbdit|oleada|hostig/i.test(t.text)) return null;
+  const text = t.text
+    .replace(/en la línea/g, 'en el duelo').replace(/de la línea/g, 'del duelo')
+    .replace(/a la línea/g, 'a su jungla').replace(/la línea/g, 'el duelo').replace(/en línea/g, 'en el duelo');
+  return { ...t, text };
+}
+
 /** Un consejo habla del campeón de un factor medido si su condición lo incluye y es del mismo grupo. */
 function scopeOf(kind: Factor['kind'], when: Condition): boolean {
   if (kind === 'lane') return when.startsWith('lane');
@@ -117,7 +126,7 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
 }
 
 export function explain(
-  { candidate, guide, meta, met }: { candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions },
+  { candidate, guide, meta, met, role }: { candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role },
   limits: Limits,
   used: Set<string> = new Set(), // claves ya mostradas; se agregan las de esta explicación
 ): Explanation {
@@ -128,8 +137,13 @@ export function explain(
       && !(f.hit?.effect === 'counters' && f.points < 0))
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 
+  // Una condición con consejo a favor y en contra (p. ej. contra rango) solo la decide el factor medido.
+  const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
+  const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
   const side = (tips: Tip[], good: boolean, limit: number): Line[] => {
     const met_ = [...tips]
+      .map((t) => (role === 'JUNGLE' && t.when.startsWith('lane') ? inJungle(t) : t))
+      .filter((t): t is Tip => t !== null)
       .sort((a, b) => specificity(a.when) - specificity(b.when))
       .filter(({ when }) => met[when]);
     // Sin punto final, como los textos de los factores con los que se mezcla.
@@ -142,8 +156,11 @@ export function explain(
         && met_.find((t) => !taken.has(t.when) && scopeOf(f.kind, t.when) && met[t.when]!.includes(f.champ!));
       if (about) {
         taken.add(about.when);
-        const line = tipLine(about, [f.champ!]);
-        return { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %)`] };
+        // El medido va primero; el resto del grupo se mantiene para que el texto (escrito en plural) concuerde.
+        const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ)];
+        const line = tipLine(about, who);
+        const which = who.length > 1 ? ` ${f.kind === 'syn' ? 'con' : 'contra'} ${nameOf(meta, f.champ)}` : '';
+        return { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
       if (same) {
@@ -152,7 +169,12 @@ export function explain(
       }
       return factorLine(f, meta, met);
     });
-    const rest = met_.filter((t) => !taken.has(t.when)).map((t) => tipLine(t, met[t.when]!));
+    // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
+    // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
+    const contradicts = (t: Tip) => (t.when.startsWith('lane')
+      ? laneRaw === 0 ? twoSided.has(t.when) : laneRaw > 0 !== good
+      : twoSided.has(t.when));
+    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t)).map((t) => tipLine(t, met[t.when]!));
     return choose(rest, reasons, limit, used);
   };
 
@@ -177,8 +199,9 @@ export function explainRanking(
   meta: Meta,
   met: MetConditions,
   guide: (champ: ChampId, meta: Meta) => Guide | undefined = guideOf,
+  role?: Role,
 ): Explanation[] {
   const used = new Set<string>();
   return candidates.map((candidate) =>
-    explain({ candidate, guide: guide(candidate.champ, meta), meta, met }, ROW_LIMITS, used));
+    explain({ candidate, guide: guide(candidate.champ, meta), meta, met, role }, ROW_LIMITS, used));
 }
