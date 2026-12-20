@@ -1,0 +1,99 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, expect, test } from 'vitest';
+import type { Candidate, Factor, Ranking } from '../engine/score';
+import { NEUTRAL_TEXT, UI } from '../i18n/es';
+import { ROLES, type AbilityKey, type ChampInfo, type Draft, type Meta, type Role } from '../shared/types';
+import { Explain } from './Explain';
+import { Result } from './Result';
+
+afterEach(cleanup);
+
+const abilities = Object.fromEntries([...'PQWER'].map((k) => [k, { name: `Habilidad ${k}`, img: `Img${k}.png` }])) as
+  Record<AbilityKey, { name: string; img: string }>;
+const perRole = <T,>(value: T) => Object.fromEntries(ROLES.map((r) => [r, value])) as Record<Role, T>;
+const champions: Record<string, ChampInfo> = { 32: { id: 'Amumu', name: 'Amumu', abilities }, 50: { id: 'TestX', name: 'Equis' } };
+for (let c = 1; c <= 9; c++) champions[c] = { id: `Test${c}`, name: `Campeón ${c}` };
+const meta: Meta = {
+  generated: '', patch: '16.24', ddragon: '16.24.1', games: 1, champions, pick: perRole({}), games_in_role: perRole({}), ban: {},
+};
+const draft: Draft = {
+  playerSide: 'blue', playerRole: 'JUNGLE', bans: { blue: [], red: [] },
+  blue: { TOP: '1', JUNGLE: null, MIDDLE: '2', BOTTOM: '3', UTILITY: '4' },
+  red: { TOP: '5', JUNGLE: '6', MIDDLE: '7', BOTTOM: '8', UTILITY: '9' },
+};
+const FACTORS: Factor[] = [
+  { kind: 'base', raw: 2.1, points: 2.1 }, { kind: 'lane', raw: 2, points: 2, champ: '6' }, { kind: 'vs', raw: -2, points: -1, champ: '7' },
+];
+const cand = (champ: string, factors: Factor[] = FACTORS, lowSample = false): Candidate =>
+  ({ champ, value: 0, grade: 5, factors, lowSample });
+function show(pick: Candidate, pickValue = 0) {
+  const best = cand('32');
+  const picked = { ...pick, value: pickValue };
+  const ranking: Ranking = {
+    eligible: [best, picked], all: new Map([['32', best], [pick.champ, picked]]), best, bestIsFallback: false,
+  };
+  render(<Result
+    headingRef={createRef()} meta={meta} draft={draft} ranking={ranking} champ={pick.champ} pool={null}
+    onAgain={() => {}} onBack={() => {}}
+  />);
+}
+const explained = (over = {}) => ({ winrate: null, plan: null, pros: [], cons: [], note: null, ...over });
+
+test('the pick shows winrate, reasons for and reasons against', () => {
+  show(cand('50'));
+  const verdict = document.querySelector<HTMLElement>('.verdict')!;
+  expect(within(verdict).getByText('52,1 % de winrate en el rol')).toBeTruthy();
+  expect([...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent)).toEqual([
+    UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)', UI.cons, 'Le cuesta contra Campeón 7 (-2,0\u00a0%)',
+  ]);
+});
+
+test('below 2.5 the reasons against go first, only for the pick', () => {
+  show(cand('50'), -2.6);
+  expect([...document.querySelectorAll('.verdict dt')].map((e) => e.textContent)).toEqual([UI.cons, UI.pros]);
+  expect([...document.querySelectorAll('.ranking li:first-child dt')].map((e) => e.textContent)).toEqual([UI.pros, UI.cons]);
+});
+
+test('the guide plan appears in the ranking with its abilities', () => {
+  show(cand('50'));
+  const row = screen.getByRole('list', { name: UI.ranking }).children[0] as HTMLElement;
+  expect(row.querySelector('.plan')).not.toBeNull();
+  const icon = within(row).getAllByRole('img', { name: 'Q, Habilidad Q' })[0]!;
+  expect(icon.title).toBe('Q, Habilidad Q');
+  expect(icon.querySelector('img')!.src).toBe('https://ddragon.leagueoflegends.com/cdn/16.24.1/img/spell/ImgQ.png');
+});
+
+test('low sample has no winrate, and a neutral pick says so without empty groups', () => {
+  show(cand('50', [], true));
+  expect(document.querySelector('.verdict')!.textContent).not.toContain('winrate');
+  cleanup();
+  show(cand('50', []));
+  expect(within(document.querySelector<HTMLElement>('.verdict')!).getByText(NEUTRAL_TEXT)).toBeTruthy();
+  expect(document.querySelector('.verdict dl')).toBeNull();
+});
+
+test('the passive uses its own folder, and a failed image leaves the letter', () => {
+  render(<Explain meta={meta} champ="32" explanation={explained({ plan: [{ ability: 'P' }] })} />);
+  const icon = screen.getByRole('img', { name: 'P, Habilidad P' });
+  const img = icon.querySelector('img')!;
+  expect(img.src).toBe('https://ddragon.leagueoflegends.com/cdn/16.24.1/img/passive/ImgP.png');
+  expect(icon.textContent).toBe('P');
+  fireEvent.error(img);
+  expect(icon.querySelector('img')).toBeNull();
+  expect(icon.textContent).toBe('P');
+});
+
+test('old data without abilities shows the bare key', () => {
+  render(<Explain meta={meta} champ="50" explanation={explained({ plan: ['Usa ', { ability: 'R' }, '.'] })} />);
+  const icon = screen.getByRole('img', { name: 'R' });
+  expect(icon.querySelector('img')).toBeNull();
+  expect(document.querySelector('.plan')!.textContent).toBe('Usa R.');
+});
+
+test('an icon stays with the characters attached to it, and the text is unchanged', () => {
+  const plan = ['Con (', { ability: 'Q' }, '), ', { ability: 'W' }, '/', { ability: 'E' }, ' y ', { ability: 'R' }, '. Fin'];
+  render(<Explain meta={meta} champ="32" explanation={explained({ plan })} />);
+  expect([...document.querySelectorAll('.keep')].map((e) => e.textContent)).toEqual(['(Q),', 'W/E', 'R.']);
+  expect(document.querySelector('.plan')!.textContent).toBe('Con (Q), W/E y R. Fin');
+});

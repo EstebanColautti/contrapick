@@ -1,0 +1,108 @@
+import type { ChampAttrs, ChampId, Draft, Meta } from '../shared/types';
+import { isCarry } from './rules';
+import { attrsOf, filled } from './score';
+
+type Check = (a: ChampAttrs) => boolean;
+
+const noEscape: Check = (a) => a.mobility === 0;
+const mobile: Check = (a) => a.mobility >= 2;
+const tank: Check = (a) => a.frontline >= 2;
+const hasCC: Check = (a) => a.cc >= 2;
+const engages: Check = (a) => a.engage >= 2;
+const dives: Check = (a) => a.dive >= 2;
+const peels: Check = (a) => a.peel >= 2;
+const pokes: Check = (a) => a.poke >= 2;
+const heals: Check = (a) => a.sustain >= 2;
+const shields: Check = (a) => a.shields >= 2;
+const bursts: Check = (a) => a.style === 'burst';
+const late: Check = (a) => a.scaling === 'late';
+const ad: Check = (a) => a.ap < 0.5;
+const ap: Check = (a) => a.ap >= 0.5;
+
+/** Sobre el rival de línea. */
+const LANE = {
+  laneMelee: (a) => !a.ranged,
+  laneRanged: (a) => a.ranged,
+  laneNoEscape: noEscape,
+  laneMobile: mobile,
+  laneBurst: bursts,
+  lanePoke: pokes,
+  laneTank: (a) => a.frontline === 3,
+  laneSustain: heals,
+  laneEngage: engages,
+  laneCC: hasCC,
+  laneEarly: (a) => a.scaling === 'early',
+  laneLate: late,
+} satisfies Record<string, Check>;
+
+/** Mínimo de campeones del equipo que deben cumplir. */
+const ENEMY = {
+  enemyNoEscape: [2, noEscape],
+  enemyMobile: [3, mobile],
+  enemyMelee: [3, (a) => !a.ranged],
+  enemyRanged: [3, (a) => a.ranged],
+  enemyTanks: [2, tank],
+  enemySquishy: [3, (a) => a.frontline === 0],
+  enemyCC: [3, hasCC],
+  enemyEngage: [2, engages],
+  enemyDive: [2, dives],
+  enemyBurst: [2, bursts],
+  enemyPoke: [2, pokes],
+  enemyHeal: [2, heals],
+  enemyShields: [1, shields],
+  enemyPeel: [2, peels],
+  enemyAD: [4, ad],
+  enemyAP: [4, ap],
+  enemyLate: [3, late],
+} satisfies Record<string, [number, Check]>;
+
+const ALLY = {
+  allyEngage: [1, engages],
+  allyCC: [2, hasCC],
+  allyPeel: [1, peels],
+  allyCarry: [1, isCarry],
+  allyShields: [1, shields],
+  allyDive: [1, dives],
+  allyPoke: [2, pokes],
+  allyBurst: [2, bursts],
+  allyTank: [1, tank],
+  allyAD: [4, ad],
+  allyAP: [4, ap],
+} satisfies Record<string, [number, Check]>;
+
+/** Se cumplen si ningún aliado lo tiene. */
+const ABSENCE = {
+  allyNoTank: tank,
+  allyNoEngage: engages,
+  allyNoPeel: peels,
+} satisfies Record<string, Check>;
+
+export type Condition = keyof typeof LANE | keyof typeof ENEMY | keyof typeof ALLY | keyof typeof ABSENCE;
+export const CONDITIONS = [LANE, ENEMY, ALLY, ABSENCE].flatMap((group) => Object.keys(group)) as Condition[];
+
+/** Campeones que cumplen cada condición, o null si no se cumple. */
+export type MetConditions = Record<Condition, ChampId[] | null>;
+
+export const isAbsence = (c: Condition): boolean => c in ABSENCE;
+
+/** 0: rival de línea; 1: nombra campeones; 2: ausencia. */
+export const specificity = (c: Condition): number => (c in LANE ? 0 : isAbsence(c) ? 2 : 1);
+
+export function metConditions(draft: Draft, meta: Meta): MetConditions {
+  const { playerRole, playerSide } = draft;
+  const allies = filled(draft[playerSide]);
+  const enemies = filled(draft[playerSide === 'blue' ? 'red' : 'blue']);
+  const matching = (team: typeof allies, check: Check): ChampId[] =>
+    team.map(([, c]) => c).filter((c) => check(attrsOf(c, meta)));
+  const atLeast = (min: number, who: ChampId[]) => (who.length >= min ? who : null);
+  const evaluate = <T>(group: Record<string, T>, f: (rule: T) => ChampId[] | null) =>
+    Object.entries(group).map(([name, rule]) => [name, f(rule)]);
+
+  const opponent = enemies.filter(([role]) => role === playerRole);
+  return Object.fromEntries([
+    ...evaluate<Check>(LANE, (check) => atLeast(1, matching(opponent, check))),
+    ...evaluate<[number, Check]>(ENEMY, ([min, check]) => atLeast(min, matching(enemies, check))),
+    ...evaluate<[number, Check]>(ALLY, ([min, check]) => atLeast(min, matching(allies, check))),
+    ...evaluate<Check>(ABSENCE, (check) => (matching(allies, check).length === 0 ? [] : null)),
+  ]) as MetConditions;
+}

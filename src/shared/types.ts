@@ -2,7 +2,12 @@ export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY';
 export const ROLES: readonly Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 export type Side = 'blue' | 'red';
 export type ChampId = string; // "key" numérico de Data Dragon como string, p. ej. "238"
-export interface ChampInfo { id: string; name: string } // id de Data Dragon ("MonkeyKing") y nombre es_MX ("Wukong")
+export type AbilityKey = 'P' | 'Q' | 'W' | 'E' | 'R';
+export interface ChampInfo {
+  id: string; // de Data Dragon ("MonkeyKing")
+  name: string; // es_MX ("Wukong")
+  abilities?: Record<AbilityKey, { name: string; img: string }>; // falta en datos viejos
+}
 export interface Meta {
   generated: string; // ISO
   patch: string; // "16.24"
@@ -30,6 +35,7 @@ export interface ChampAttrs {
   // niveles 0..3; 0 = no tiene
   sustain: 0 | 1 | 2 | 3; antiHeal: 0 | 1 | 2 | 3; shields: 0 | 1 | 2 | 3; shieldBreak: 0 | 1 | 2 | 3;
   trueDamage: 0 | 1 | 2 | 3; poke: 0 | 1 | 2 | 3; dive: 0 | 1 | 2 | 3;
+  mobility: 0 | 1 | 2 | 3; // 0 = sin escape. No afecta la nota
   review?: true; // campeón nuevo o dudoso, por revisar
 }
 export type Team = Record<Role, ChampId | null>;

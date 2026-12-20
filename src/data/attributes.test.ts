@@ -7,7 +7,7 @@ const attributes = raw as Record<string, ChampAttrs>;
 const ids = champions.map((c) => c.id);
 const LEVELS = [
   'engage', 'peel', 'cc', 'frontline', 'waveclear', 'sustain',
-  'antiHeal', 'shields', 'shieldBreak', 'trueDamage', 'poke', 'dive',
+  'antiHeal', 'shields', 'shieldBreak', 'trueDamage', 'poke', 'dive', 'mobility',
 ] as const;
 const KEYS = ['ap', ...LEVELS, 'ranged', 'scaling', 'style'].sort();
 

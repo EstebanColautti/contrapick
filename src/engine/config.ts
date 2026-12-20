@@ -8,5 +8,5 @@ export const LOW_SAMPLE_PENALTY = -1.0;
 export const NEUTRAL: ChampAttrs = {
   ap: 0.5, engage: 1, peel: 1, cc: 1, frontline: 1, waveclear: 1, ranged: false,
   scaling: 'mid', style: 'sustained', sustain: 0, antiHeal: 0, shields: 0, shieldBreak: 0,
-  trueDamage: 0, poke: 0, dive: 0,
+  trueDamage: 0, poke: 0, dive: 0, mobility: 1,
 };

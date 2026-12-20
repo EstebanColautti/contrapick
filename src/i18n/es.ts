@@ -13,13 +13,13 @@ export const ROLE_NAMES: Record<Role, string> = {
 };
 
 // x: campeón, p: porcentaje con signo
-export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn' | 'base', {
+export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
   good: (x: string, p: string) => string;
   bad: (x: string, p: string) => string;
 }> = {
   lane: {
-    good: (x, p) => `Gana la línea contra ${x} (${p} % de winrate)`,
-    bad: (x, p) => `Pierde la línea contra ${x} (${p} %)`,
+    good: (x, p) => `Buen matchup contra ${x} (${p} % de winrate)`,
+    bad: (x, p) => `Mal matchup contra ${x} (${p} %)`,
   },
   vs: {
     good: (x, p) => `Le va bien contra ${x} (${p} %)`,
@@ -28,10 +28,6 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn' | 'base', {
   syn: {
     good: (x, p) => `Buena sinergia con ${x} (${p} %)`,
     bad: (x, p) => `Mala sinergia con ${x} (${p} %)`,
-  },
-  base: {
-    good: (_x, p) => `Fuerte en el parche actual (${p} % sobre el promedio)`,
-    bad: (_x, p) => `Débil en el parche actual (${p} %)`,
   },
 };
 
@@ -89,6 +85,10 @@ export const UI = {
   backToSetup: 'Cambiar rol o tiempo',
   yourGrade: 'Tu nota:',
   noPick: 'No fijaste ningún campeón.',
+  winrate: (p: string) => `${p} % de winrate en el rol`,
+  pros: 'A favor',
+  cons: 'En contra',
+  ability: (key: string, name: string) => `${key}, ${name}`,
   ranking: 'Mejores picks',
   more: 'Ver más',
   again: 'Otro draft',
