@@ -83,9 +83,7 @@ export function buildPublished(
     for (const [key, [g, w]] of Object.entries(c[table])) {
       if (g < PAIR_MIN_GAMES) continue;
       const parts = key.split('|');
-      const a = parts[0];
-      const role = parts[1] as Role;
-      const b = parts[2];
+      const [a, role, b] = parts as [ChampId, Role, ChampId];
       if (!known(a) || !known(b)) continue;
       if ((champ.get(`${a}|${role}`)?.[0] ?? 0) < MIN_GAMES) continue;
       const wrA = wrRole(a, role);
