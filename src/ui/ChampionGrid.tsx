@@ -1,19 +1,24 @@
 import { memo } from 'react';
-import { UI } from '../i18n/es';
-import type { ChampId, Meta } from '../shared/types';
+import { ROLE_NAMES, UI } from '../i18n/es';
+import type { ChampId, Meta, Role } from '../shared/types';
 import { ChampImage } from './ChampImage';
+import { StarIcon } from './StarIcon';
 
 export type Unavailable = ReadonlyMap<ChampId, 'banned' | 'picked'>;
 
-export const ChampionGrid = memo(function ChampionGrid({ champs, meta, unavailable, selected, onSelect, onPreview }: {
+export const ChampionGrid = memo(function ChampionGrid({ champs, meta, unavailable, selected, pool, poolRole, empty, onSelect, onPreview, onTogglePool }: {
   champs: ChampId[];
   meta: Meta;
   unavailable: Unavailable;
   selected: ChampId | null;
+  pool: ChampId[];
+  poolRole: Role;
+  empty: string;
   onSelect: (champ: ChampId) => void;
   onPreview: (champ: ChampId | null) => void;
+  onTogglePool: (champ: ChampId) => void;
 }) {
-  if (champs.length === 0) return <p className="grid-empty">{UI.noResults}</p>;
+  if (champs.length === 0) return <p className="grid-empty">{empty}</p>;
   return (
     <ul className="grid" aria-label={UI.champions}>
       {champs.map((champ) => {
@@ -36,6 +41,15 @@ export const ChampionGrid = memo(function ChampionGrid({ champs, meta, unavailab
                 {reason && <span className="champ-reason">{UI.unavailable[reason]}</span>}
               </span>
               <span className="champ-name">{name}</span>
+            </button>
+            <button
+              type="button"
+              className="star"
+              aria-pressed={pool.includes(champ)}
+              aria-label={UI.poolStar(name, ROLE_NAMES[poolRole])}
+              onClick={() => onTogglePool(champ)}
+            >
+              <StarIcon />
             </button>
           </li>
         );

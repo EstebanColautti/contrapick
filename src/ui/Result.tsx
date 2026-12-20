@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { explain } from '../engine/explain';
-import { gradePick, type Candidate, type Ranking } from '../engine/score';
+import { gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
-import { ROLES, type ChampId, type Draft, type Meta, type Side } from '../shared/types';
+import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampImage } from './ChampImage';
 
 const SHORT = 5;
 const LONG = 20;
 const SIDES: readonly Side[] = ['blue', 'red'];
 
-const formatGrade = (grade: number): string =>
-  grade.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const oneDecimal = (n: number): string =>
+  n.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function dataText(meta: Meta): string {
   const date = new Date(meta.generated);
@@ -25,6 +25,24 @@ function Reasons({ candidate, meta }: { candidate: Candidate; meta: Meta }) {
         <li key={line}>{line.replace(' %', '\u00a0%')}</li> // el número no se separa del signo
       ))}
     </ul>
+  );
+}
+
+function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
+  const { reference, absoluteBest, poolUsed, pick } = result;
+  const nameOf = (c: Candidate) => meta.champions[c.champ]!.name;
+  if (!poolUsed) return <p className="pool-verdict">{UI.poolUnused(ROLE_NAMES[role])}</p>;
+  if (reference.champ === absoluteBest.champ) return <p className="pool-verdict">{UI.poolWasBest(nameOf(reference))}</p>;
+  return (
+    <div className="pool-verdict">
+      <dl>
+        <dt>{UI.poolBest}</dt>
+        <dd><strong>{nameOf(reference)}</strong></dd>
+        <dt>{UI.absoluteBest}</dt>
+        <dd><strong>{nameOf(absoluteBest)}</strong>, {UI.poolDiff(oneDecimal(absoluteBest.value - reference.value))}</dd>
+      </dl>
+      {pick && <p>{UI.poolGradeNote}</p>}
+    </div>
   );
 }
 
@@ -48,12 +66,13 @@ function Lineup({ side, draft, meta, champ }: { side: Side; draft: Draft; meta: 
   );
 }
 
-export function Result({ headingRef, meta, draft, ranking, champ, onAgain, onBack }: {
+export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain, onBack }: {
   headingRef: Ref<HTMLHeadingElement>;
   meta: Meta;
   draft: Draft;
   ranking: Ranking;
   champ: ChampId | null; // null: se acabó el tiempo
+  pool: ChampId[] | null; // null: no se usa
   onAgain: () => void;
   onBack: () => void;
 }) {
@@ -64,7 +83,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, onAgain, onBac
     if (expanded) firstNew.current?.focus({ preventScroll: true });
   }, [expanded]);
 
-  const { grade, pick } = gradePick(ranking, champ);
+  const result = gradePick(ranking, champ, pool ?? []);
+  const { grade, pick } = result;
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
 
   return (
@@ -73,8 +93,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, onAgain, onBac
         <div className="score">
           <h1 ref={headingRef} tabIndex={-1} className="grade">
             <span className="visually-hidden">{UI.yourGrade} </span>
-            {formatGrade(grade)}
-            <span className="grade-max"> / {formatGrade(5)}</span>
+            {oneDecimal(grade)}
+            <span className="grade-max"> / {oneDecimal(5)}</span>
           </h1>
           {pick ? (
             <div className="picked">
@@ -91,6 +111,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, onAgain, onBac
             </div>
           )}
         </div>
+        {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Reasons candidate={pick} meta={meta} />}
         <div className="actions">
           <button type="button" className="primary" onClick={onAgain}>{UI.again}</button>
@@ -119,7 +140,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, onAgain, onBac
                   </p>
                   <Reasons candidate={c} meta={meta} />
                 </div>
-                <span className="rank-grade">{formatGrade(c.grade)}</span>
+                <span className="rank-grade">{oneDecimal(c.grade)}</span>
               </li>
             );
           })}
