@@ -23,13 +23,16 @@
 body,
 h1,
 h2,
+h3,
 p,
-ul {
+ul,
+ol {
   margin: 0;
   padding: 0;
 }
 
-ul {
+ul,
+ol {
   list-style: none;
 }
 
@@ -724,6 +727,398 @@ button {
   .lock {
     width: 280px;
     margin: 0 auto;
+  }
+}
+
+/* Botones e inicio */
+
+.primary {
+  --bevel: 14px;
+  height: 56px;
+  padding: 0 32px;
+  background: var(--text);
+  clip-path: polygon(var(--bevel) 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%, 0 var(--bevel));
+  color: var(--base);
+  font-size: 20px;
+  font-stretch: 75%;
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: var(--muted);
+}
+
+.primary:focus-visible {
+  outline-color: var(--base);
+  outline-offset: -8px;
+}
+
+.quiet,
+.more {
+  height: 44px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.quiet:hover,
+.more:hover {
+  color: var(--text);
+}
+
+main {
+  flex: 1 0 auto;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 12px;
+}
+
+main h1,
+main h2,
+main h3 {
+  font-stretch: 75%;
+  line-height: 1.1;
+}
+
+h1:focus {
+  outline: none; /* recibe el foco al cambiar de pantalla, no es un control */
+}
+
+.setup,
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  max-width: 784px;
+}
+
+.setup h1 {
+  font-size: 72px;
+  font-weight: 700;
+}
+
+.notice h1 {
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.setup > p {
+  max-width: 34em;
+  font-size: 20px;
+}
+
+.setup form {
+  display: grid;
+  gap: 28px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.options > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
+}
+
+.options-time > div {
+  grid-template-columns: repeat(2, minmax(0, 170px));
+}
+
+.options label {
+  position: relative;
+  cursor: pointer;
+}
+
+.options label > span {
+  --bevel: 12px;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  background: var(--panel);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  font-size: 20px;
+  font-stretch: 75%;
+  font-weight: 600;
+}
+
+.options label:hover > span {
+  background: var(--line);
+}
+
+/* Como el hueco del draft: lo elegido sobresale. */
+.options :checked + span {
+  height: 64px;
+  margin: -4px 0;
+  background: var(--gold);
+  color: var(--base);
+  font-weight: 700;
+}
+
+.options label:hover > :checked + span {
+  background: var(--gold);
+}
+
+.options label:has(:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 5px;
+}
+
+/* Resultado */
+
+.result {
+  display: grid;
+  gap: 32px;
+  max-width: 1240px;
+}
+
+.verdict {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.grade {
+  font-size: 72px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.grade-max {
+  color: var(--muted);
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.picked,
+.timed-out {
+  flex: 1 1 240px;
+}
+
+.picked {
+  --bevel: 14px;
+  display: flex;
+  align-items: center;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  color: var(--base);
+  font-stretch: 75%;
+  line-height: 1.15;
+}
+
+.picked-portrait {
+  flex: none;
+  width: 80px;
+  height: 80px;
+}
+
+.picked p {
+  padding: 8px 16px;
+}
+
+.picked-role,
+.picked-name {
+  display: block;
+}
+
+.picked-name {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.timed-out > :first-child {
+  font-size: 28px;
+  font-stretch: 75%;
+  font-weight: 650;
+}
+
+.timed-out > :last-child {
+  color: var(--muted);
+}
+
+.reasons li {
+  overflow-wrap: anywhere;
+}
+
+.verdict > .reasons {
+  display: grid;
+  gap: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.actions + .lineup {
+  margin-top: 16px;
+}
+
+.lineup h3 {
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.lineup-blue h3 {
+  color: var(--blue);
+}
+
+.lineup-red h3 {
+  color: var(--red);
+}
+
+.lineup ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lineup li {
+  font-size: 14px;
+  font-stretch: 75%;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.lineup-portrait {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  background: var(--panel);
+}
+
+.lineup .is-mine .lineup-portrait {
+  outline: 3px solid var(--gold);
+}
+
+.lineup .is-mine {
+  font-weight: 700;
+}
+
+.ranking h2 {
+  font-size: 28px;
+  font-weight: 650;
+}
+
+.ranking ol {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ranking ol > li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ranking ol > .is-mine {
+  margin-left: -12px;
+  padding-left: 8px;
+  border-left: 4px solid var(--gold);
+  background: var(--panel);
+}
+
+.rank-portrait {
+  width: 56px;
+  height: 56px;
+  background: var(--panel);
+}
+
+.rank-name,
+.rank-grade {
+  font-size: 20px;
+  font-stretch: 75%;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.rank-grade {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-mine {
+  margin-left: 8px;
+  padding: 0 6px;
+  background: var(--gold);
+  color: var(--base);
+  font-size: 14px;
+}
+
+.ranking .reasons {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.data-date {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (min-width: 900px) {
+  main {
+    padding: 32px 24px;
+  }
+
+  .options-role > div {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .result {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 56px;
+  }
+}
+
+/* Pie */
+
+.footer {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-stretch: 62%;
+  line-height: 1.2;
+}
+
+@media (min-width: 900px) {
+  .footer {
+    padding: 8px 24px;
   }
 }
 
