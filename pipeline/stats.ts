@@ -2,29 +2,24 @@ import { MIN_GAMES } from '../src/engine/config';
 import { ROLES, type ChampId, type ChampInfo, type Meta, type Role, type RoleData } from '../src/shared/types';
 import type { Counts, WL } from './counts';
 
-export const BASE_K = 150;
 export const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
 export const K_RANGE: [number, number] = [100, 20_000];
-
-export function smoothedWr(g: number, w: number, k: number = BASE_K): number {
-  return (w + 0.5 * k) / (g + k);
-}
 
 export function shrink(g: number, k: number): number {
   return g / (g + k);
 }
 
-// El ruido de un par es 0.25/g; τ² es la varianza del efecto real que queda al restarlo.
-export function estimateK(pairs: { g: number; d: number }[]): number {
+// `noise` es lo que valdría g·d² solo por azar; τ² es la varianza del efecto real que queda al restarlo.
+export function estimateK(deltas: { g: number; d: number; noise: number }[]): number {
   let sumG = 0;
-  let sumGD2 = 0;
-  for (const { g, d } of pairs) {
+  let excess = 0;
+  for (const { g, d, noise } of deltas) {
     sumG += g;
-    sumGD2 += g * d * d;
+    excess += g * d * d - noise;
   }
   if (sumG === 0) return K_RANGE[1];
-  const tau2 = Math.max(1e-6, (sumGD2 - 0.25 * pairs.length) / sumG);
+  const tau2 = Math.max(1e-6, excess / sumG);
   return Math.min(K_RANGE[1], Math.max(K_RANGE[0], 0.25 / tau2));
 }
 
@@ -32,14 +27,15 @@ type Table = 'lane' | 'vs' | 'syn';
 
 export interface PublishReport {
   games: number;
-  K: Record<Table, number>;
+  K: Record<Table | 'base', number>;
   entries: Record<Table, number>;
   synByRolePair: Record<string, number>;
 }
 
-interface Pair { table: Table; role: Role; a: ChampId; b: ChampId; roleB?: Role; g: number; d: number }
+interface Pair { table: Table; role: Role; a: ChampId; b: ChampId; roleB?: Role; g: number; d: number; noise: number }
 
-const round1 = (x: number): number => Math.round(x * 10) / 10 + 0; // +0 evita -0
+// Centésimas: un draft suma ocho matchups y sinergias, y redondearlos más los borraría.
+const round2 = (x: number): number => Math.round(x * 100) / 100 + 0; // +0 evita -0
 
 export function buildPublished(
   c: Counts,
@@ -67,16 +63,15 @@ export function buildPublished(
     allRoles.set(a, [t[0] + g, t[1] + w]);
     pick[r][a] = c.games > 0 ? g / c.games : 0;
     gamesInRole[r][a] = g;
-    roles[r].base[a] = round1((smoothedWr(g, w) - 0.5) * 100);
   }
-  const wrRole = (a: ChampId, r: Role) => {
-    const e = champ.get(`${a}|${r}`);
-    return e ? smoothedWr(e[0], e[1]) : smoothedWr(0, 0);
-  };
-  const wrAll = (a: ChampId) => {
-    const e = allRoles.get(a);
-    return e ? smoothedWr(e[0], e[1]) : smoothedWr(0, 0);
-  };
+  const samples = [...champ.values()]
+    .filter(([g]) => g >= MIN_GAMES)
+    .map(([g, w]) => ({ g, d: w / g - 0.5, noise: 0.25 }));
+  const baseK = estimateK(samples);
+  for (const [key, [g, w]] of champ) {
+    const [a, r] = key.split('|') as [ChampId, Role];
+    roles[r].base[a] = round2((w / g - 0.5) * shrink(g, baseK) * 100);
+  }
 
   const pairs: Pair[] = [];
   for (const table of ['lane', 'vs', 'syn'] as const) {
@@ -85,24 +80,26 @@ export function buildPublished(
       const parts = key.split('|');
       const [a, role, b] = parts as [ChampId, Role, ChampId];
       if (!known(a) || !known(b)) continue;
-      if ((champ.get(`${a}|${role}`)?.[0] ?? 0) < MIN_GAMES) continue;
-      const wrA = wrRole(a, role);
       const roleB = table === 'syn' ? (parts[3] as Role) : undefined;
-      const exp =
-        table === 'lane' ? wrA - wrRole(b, role) + 0.5
-        : table === 'vs' ? wrA - wrAll(b) + 0.5
-        : wrA + wrRole(b, roleB!) - 0.5;
-      pairs.push({ table, role, a, b, roleB, g, d: w / g - exp });
+      const A = champ.get(`${a}|${role}`);
+      const B = table === 'vs' ? allRoles.get(b) : champ.get(`${b}|${roleB ?? role}`);
+      if (!A || !B || A[0] < MIN_GAMES || B[0] < MIN_GAMES) continue;
+      const wrA = A[1] / A[0];
+      const wrB = B[1] / B[0];
+      const exp = table === 'syn' ? wrA + wrB - 0.5 : wrA - wrB + 0.5;
+      // Las partidas del par también están en wrA y wrB, así que `d` varía menos que 0.25/g.
+      const noise = 0.25 * Math.max(0, 1 - g / A[0] - g / B[0]);
+      pairs.push({ table, role, a, b, roleB, g, d: w / g - exp, noise });
     }
   }
 
-  const K = { lane: 0, vs: 0, syn: 0 };
+  const K = { base: baseK, lane: 0, vs: 0, syn: 0 };
   for (const t of ['lane', 'vs', 'syn'] as const) K[t] = estimateK(pairs.filter((p) => p.table === t));
 
   const entries = { lane: 0, vs: 0, syn: 0 };
   const synByRolePair: Record<string, number> = {};
   for (const p of pairs) {
-    const v = round1(p.d * shrink(p.g, K[p.table]) * 100);
+    const v = round2(p.d * shrink(p.g, K[p.table]) * 100);
     if (v === 0) continue;
     entries[p.table]++;
     const rd = roles[p.role];
