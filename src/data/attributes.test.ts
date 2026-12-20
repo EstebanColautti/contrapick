@@ -27,11 +27,12 @@ test('no extra ids', () => {
 
 test('values are in range', () => {
   for (const [id, a] of Object.entries(attributes)) {
-    const { review, ...rest } = a;
+    const { review, mobility = 1, ...rest } = a;
     expect(Object.keys(rest).sort(), id).toEqual(KEYS);
     expect(a.ap, id).toBeGreaterThanOrEqual(0);
     expect(a.ap, id).toBeLessThanOrEqual(1);
     for (const k of LEVELS) expect([0, 1, 2, 3], `${id}.${k}`).toContain(a[k]);
+    expect([0, 1, 2, 3], `${id}.mobility`).toContain(mobility);
     expect(typeof a.ranged, id).toBe('boolean');
     expect(['early', 'mid', 'late'], id).toContain(a.scaling);
     expect(['burst', 'sustained', 'utility'], id).toContain(a.style);

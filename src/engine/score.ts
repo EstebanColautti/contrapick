@@ -41,7 +41,7 @@ export function attrsOf(champ: ChampId, meta: Meta): ChampAttrs {
   return attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
 }
 
-const filled = (team: Team): [Role, ChampId][] =>
+export const filled = (team: Team): [Role, ChampId][] =>
   ROLES.flatMap((role) => {
     const champ = team[role];
     return champ === null ? [] : [[role, champ] as [Role, ChampId]];
