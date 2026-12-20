@@ -4,11 +4,12 @@ import { explain, explainRanking, guideOf, PICK_LIMITS } from '../engine/explain
 import { gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
-import { ChampImage } from './ChampImage';
+import { ChampArt, ChampImage } from './ChampImage';
 import { Explain } from './Explain';
 import { JungleDuel } from './JungleDuel';
 
 const SHORT = 5;
+const COUNT_MS = 700;
 const LONG = 20;
 const SIDES: readonly Side[] = ['blue', 'red'];
 
@@ -23,6 +24,39 @@ function dataText(meta: Meta): string {
 
 // El número no se separa del signo.
 const winrateText = (winrate: number): string => UI.winrate(oneDecimal(winrate)).replace(' %', '\u00a0%');
+
+// Cuenta hasta la nota una sola vez; sin animación si el sistema pide menos movimiento.
+function useCountUp(target: number): number {
+  const [value, setValue] = useState(target);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof requestAnimationFrame !== 'function') return;
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / COUNT_MS);
+      setValue(target * (1 - (1 - t) ** 3));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return value;
+}
+
+/** Cinco segmentos, como cinco slots: cada uno es un punto de nota. */
+function GradeMeter({ grade }: { grade: number }) {
+  return (
+    <span className="meter" aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <span key={i} className="meter-seg">
+          <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, grade - i))})`, transitionDelay: `${i * 90}ms` }} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const tier = (grade: number): string => (grade >= 3.5 ? 'high' : grade >= 2 ? 'mid' : 'low');
 
 function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
   const { reference, absoluteBest, poolUsed, pick } = result;
@@ -90,15 +124,27 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     };
   }, [draft, meta, ranking, champ]);
 
+  const shownGrade = useCountUp(grade);
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setFilled(true), 60);
+    return () => clearTimeout(id);
+  }, []);
+
   return (
-    <main className="result">
-      <section className="verdict">
-        <div className="score">
+    <main className={`result tier-${tier(grade)}`}>
+      <section className="result-hero">
+        {pick && <ChampArt meta={meta} champ={pick.champ} className="hero-art" />}
+        <div className="hero-score">
           <h1 ref={headingRef} tabIndex={-1} className="grade">
-            <span className="visually-hidden">{UI.yourGrade} </span>
-            {oneDecimal(grade)}
-            <span className="grade-max"> / {oneDecimal(5)}</span>
+            <span className="visually-hidden">{UI.yourGrade} {oneDecimal(grade)} {UI.outOf}</span>
+            <span aria-hidden="true">{oneDecimal(shownGrade)}</span>
+            <span className="grade-max" aria-hidden="true">{UI.outOf}</span>
           </h1>
+          <GradeMeter grade={filled ? grade : 0} />
+          <p className="verdict-word">{pick ? UI.verdict(grade) : UI.timeUp}</p>
+        </div>
+        <div className="hero-pick">
           {pick ? (
             <div className="picked">
               <span className="picked-portrait"><ChampImage meta={meta} champ={pick.champ} /></span>
@@ -110,19 +156,24 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
             </div>
           ) : (
             <div className="timed-out">
-              <p>{UI.timeUp}</p>
               <p>{UI.noPick}</p>
             </div>
           )}
+          <div className="actions">
+            <button type="button" className="primary" onClick={onAgain}>{UI.again}</button>
+            <button type="button" className="quiet" onClick={onBack}>{UI.backToSetup}</button>
+          </div>
         </div>
+      </section>
+
+      <section className="verdict" aria-labelledby="why">
+        <h2 id="why">{pick ? UI.whyTitle : UI.lineupsTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
-        <div className="actions">
-          <button type="button" className="primary" onClick={onAgain}>{UI.again}</button>
-          <button type="button" className="quiet" onClick={onBack}>{UI.backToSetup}</button>
+        <div className="lineups">
+          {SIDES.map((side) => <Lineup key={side} side={side} draft={draft} meta={meta} champ={champ} />)}
         </div>
-        {SIDES.map((side) => <Lineup key={side} side={side} draft={draft} meta={meta} champ={champ} />)}
       </section>
 
       <section className="ranking">
@@ -146,7 +197,10 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
                   </p>
                   {explanation.winrate !== null && <p className="rank-winrate">{winrateText(explanation.winrate)}</p>}
                 </div>
-                <span className="rank-grade">{oneDecimal(c.grade)}</span>
+                <span className="rank-grade">
+                  {oneDecimal(c.grade)}
+                  <span className="rank-bar" aria-hidden="true"><span style={{ transform: `scaleX(${c.grade / 5})` }} /></span>
+                </span>
                 <Explain explanation={explanation} meta={meta} champ={c.champ} />
               </li>
             );

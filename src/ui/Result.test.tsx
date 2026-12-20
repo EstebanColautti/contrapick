@@ -47,7 +47,7 @@ const explained = (over = {}) => ({ winrate: null, plan: null, pros: [], cons: [
 test('the pick shows winrate, reasons for and reasons against', () => {
   show(cand('50'));
   const verdict = document.querySelector<HTMLElement>('.verdict')!;
-  expect(within(verdict).getByText('52,1 % de winrate en el rol')).toBeTruthy();
+  expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('52,1 % de winrate en el rol')).toBeTruthy();
   expect([...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent)).toEqual([
     UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)', UI.cons, 'Le cuesta contra Campeón 7 (-2,0\u00a0%)',
   ]);
