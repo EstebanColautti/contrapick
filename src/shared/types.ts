@@ -17,6 +17,7 @@ export interface Meta {
   pick: Record<Role, Record<ChampId, number>>; // pickrate 0..1 en el rol
   games_in_role: Record<Role, Record<ChampId, number>>;
   ban: Record<ChampId, number>; // banrate 0..1
+  off_role: number; // base de un campeón sin partidas en el rol, en puntos
 }
 export interface RoleData {
   role: Role;

@@ -14,7 +14,7 @@ const byRole = <T>(f: (r: Role) => T): Record<Role, T> =>
 function makeMeta(n: number, eligible: (r: Role, i: number) => boolean = () => true): Meta {
   const ids = Array.from({ length: n }, (_, i) => String(i + 1));
   return {
-    generated: '', patch: '', ddragon: '', games: 10_000,
+    generated: '', patch: '', ddragon: '', off_role: -3, games: 10_000,
     champions: Object.fromEntries(ids.map((c) => [c, { id: `Test${c}`, name: `Campeón ${c}` }])),
     pick: byRole(() => Object.fromEntries(ids.map((c, i) => [c, (i + 1) / n]))),
     games_in_role: byRole((r) =>

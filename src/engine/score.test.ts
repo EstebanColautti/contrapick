@@ -20,7 +20,7 @@ const byRole = <T>(f: (r: Role) => T): Record<Role, T> =>
 function meta(games: Record<ChampId, number>, ids: Record<ChampId, string> = {}): Meta {
   const all = [...TAKEN, ...Object.keys(games)];
   return {
-    generated: '', patch: '', ddragon: '', games: 10_000, ban: {},
+    generated: '', patch: '', ddragon: '', off_role: -3, games: 10_000, ban: {},
     champions: Object.fromEntries(all.map((c) => [c, { id: ids[c] ?? `Test${c}`, name: c }])),
     pick: byRole((r) => (r === 'MIDDLE' ? Object.fromEntries(all.map((c) => [c, 0.1])) : {})),
     games_in_role: byRole((r) => (r === 'MIDDLE' ? games : {})),
@@ -98,7 +98,7 @@ describe('scoreDraft', () => {
   test('works from the red side', () => {
     const d = draft();
     [d.blue, d.red, d.playerSide] = [d.red, d.blue, 'red'];
-    const r = scoreDraft(d, meta({ '20': 500 }), data({ lane: { '20': { '7': 2 } }, syn: { '20': { TOP: { '1': 1 } } } }))!;
+    const r = scoreDraft(d, meta({ '20': 500 }), data({ base: { '20': 0 }, lane: { '20': { '7': 2 } }, syn: { '20': { TOP: { '1': 1 } } } }))!;
     expect(r.best.value).toBeCloseTo(2.5, 9);
   });
 
@@ -123,15 +123,14 @@ describe('scoreDraft', () => {
     expect(r.best.champ).toBe('20');
     expect(r.eligible.map((c) => c.champ)).toEqual(['20']);
     const low = r.all.get('21')!;
-    expect(low).toMatchObject({ lowSample: true, value: 8, grade: 5 });
-    expect(low.factors).toContainEqual({ kind: 'sample', points: -1 });
+    expect(low).toMatchObject({ lowSample: true, value: 9, grade: 5 });
   });
 
-  test('a champion without data in the role is still a candidate', () => {
+  test('a champion without data in the role gets the typical off-role winrate', () => {
     const m = meta({ '20': 500 });
     m.champions['30'] = { id: 'Test30', name: '30' };
     const c = scoreDraft(draft(), m, data({ base: { '20': 1 } }))!.all.get('30')!;
-    expect(c).toEqual({ champ: '30', value: -1, grade: 3, lowSample: true, factors: [{ kind: 'sample', points: -1 }] });
+    expect(c).toEqual({ champ: '30', value: -3, grade: 1, lowSample: true, factors: [{ kind: 'base', points: -3, raw: -3 }] });
   });
 
   test('ties go to the champion with more games, then to the lower id', () => {

@@ -25,7 +25,7 @@ export function features(m: ParsedMatch, roles: Record<Role, RoleData>, meta: Me
     for (const r of ROLES) {
       const a = own[r];
       const data = roles[r];
-      f.base += data.base[a] ?? 0;
+      f.base += data.base[a] ?? meta.off_role;
       // Entre dos: cada par aparece desde sus dos lados, y un pick solo lo cuenta una vez.
       f.lane += (data.lane[a]?.[enemy[r]] ?? 0) / 2;
       for (const other of ROLES) {

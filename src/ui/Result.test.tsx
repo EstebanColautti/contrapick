@@ -15,7 +15,7 @@ const perRole = <T,>(value: T) => Object.fromEntries(ROLES.map((r) => [r, value]
 const champions: Record<string, ChampInfo> = { 32: { id: 'Amumu', name: 'Amumu', abilities }, 50: { id: 'TestX', name: 'Equis' } };
 for (let c = 1; c <= 9; c++) champions[c] = { id: `Test${c}`, name: `Campeón ${c}` };
 const meta: Meta = {
-  generated: '', patch: '16.24', ddragon: '16.24.1', games: 1, champions, pick: perRole({}), games_in_role: perRole({}), ban: {},
+  generated: '', patch: '16.24', ddragon: '16.24.1', off_role: -3, games: 1, champions, pick: perRole({}), games_in_role: perRole({}), ban: {},
 };
 const draft: Draft = {
   playerSide: 'blue', playerRole: 'JUNGLE', bans: { blue: [], red: [] },

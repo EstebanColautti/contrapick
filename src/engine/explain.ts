@@ -105,7 +105,7 @@ export function explain(
   const { factors, lowSample } = candidate;
   const relevant = factors
     // 'counters' negativo: el candidato sufre una amenaza; no hay texto para eso.
-    .filter((f) => f.kind !== 'sample' && f.kind !== 'base' && Math.abs(f.points) >= EXPLAIN_MIN
+    .filter((f) => f.kind !== 'base' && Math.abs(f.points) >= EXPLAIN_MIN
       && !(f.hit?.effect === 'counters' && f.points < 0))
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 

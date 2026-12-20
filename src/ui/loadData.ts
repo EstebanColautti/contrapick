@@ -8,7 +8,7 @@ const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 const byRole = (v: unknown): boolean => isObject(v) && ROLES.every((role) => isObject(v[role]));
 
 const isMeta = (v: Json): boolean =>
-  typeof v.games === 'number' && v.games > 0
+  typeof v.games === 'number' && v.games > 0 && typeof v.off_role === 'number'
   && [v.generated, v.patch, v.ddragon].every((s) => typeof s === 'string')
   && isObject(v.champions) && isObject(v.ban) && byRole(v.pick) && byRole(v.games_in_role);
 
