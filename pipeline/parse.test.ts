@@ -12,6 +12,7 @@ describe('parseMatch', () => {
       blue: { TOP: '266', JUNGLE: '64', MIDDLE: '103', BOTTOM: '22', UTILITY: '412' },
       red: { TOP: '122', JUNGLE: '254', MIDDLE: '238', BOTTOM: '81', UTILITY: '555' },
       blueWin: true,
+      minutes: clone().info.gameDuration / 60,
       bans: expect.any(Array),
       jungle: {
         blue: { clear: 62.5, ganks: 2, duels: 1, presence: 0.55, objectives: 6, invade: 8 },

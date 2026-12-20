@@ -23,6 +23,9 @@ export interface Meta {
   ban: Record<ChampId, number>; // banrate 0..1
   off_role: number; // base de un campeón sin partidas en el rol, en puntos
   jungle: Record<ChampId, JungleProfile>; // solo campeones con muestra suficiente
+  // `${champ}|${role}`: puntos de winrate en partidas cortas, medias y largas respecto de su winrate total.
+  // Falta en datos viejos y para campeones con poca muestra en alguna fase.
+  phases?: Record<string, [number, number, number]>;
 }
 export interface RoleData {
   role: Role;

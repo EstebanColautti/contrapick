@@ -184,6 +184,16 @@ describe('buildPublished', () => {
     });
   });
 
+  it('publishes phase curves against the champion own winrate, only with games in every phase', () => {
+    const c = base();
+    c.champ['3|TOP'] = [1500, 750];
+    Object.assign(c.phase, { '3|TOP|0': [600, 360], '3|TOP|1': [600, 300], '3|TOP|2': [300, 90] });
+    c.champ['1|TOP'] = [500, 250];
+    Object.assign(c.phase, { '1|TOP|0': [250, 125], '1|TOP|1': [200, 100], '1|TOP|2': [50, 25] });
+    // +10 y -20 puntos, suavizados por 600/(600+150) y 300/(300+150).
+    expect(build(c).meta.phases).toEqual({ '3|TOP': [8, 0, -13.33] });
+  });
+
   it('empty counts produce no NaN and every role', () => {
     const { meta, roles, report } = build(emptyCounts());
     for (const r of ROLES as readonly Role[]) {

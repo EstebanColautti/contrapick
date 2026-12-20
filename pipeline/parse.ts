@@ -5,6 +5,7 @@ export interface ParsedMatch {
   blue: Record<Role, ChampId>;
   red: Record<Role, ChampId>;
   blueWin: boolean;
+  minutes: number;
   bans: ChampId[];
   jungle?: { blue: JungleProfile; red: JungleProfile }; // falta si Riot no da los datos
   players?: { blue: Record<Role, Player>; red: Record<Role, Player> }; // falta si Riot no da los datos
@@ -98,6 +99,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     blue: blue as Record<Role, ChampId>,
     red: red as Record<Role, ChampId>,
     blueWin,
+    minutes: seconds / 60,
     bans: [...bans],
     ...(jungle.blue && jungle.red && { jungle: { blue: jungle.blue, red: jungle.red } }),
     ...(ROLES.every((r) => players.blue[r] && players.red[r]) && {

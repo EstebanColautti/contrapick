@@ -29,6 +29,7 @@ export function GamePlanView({ draft, meta, champ }: { draft: Draft; meta: Meta;
           </li>
         ))}
       </ol>
+      <p className="phase-source">{plan.measured ? UI.planMeasured : UI.planTheory}</p>
       {plan.lines.length > 0 && (
         <ul className="plan-lines">
           {plan.lines.map((l) => <li key={l.text} className={`tone-${l.tone}`}>{l.text}</li>)}

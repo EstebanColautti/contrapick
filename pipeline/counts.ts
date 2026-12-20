@@ -15,10 +15,11 @@ export interface Counts {
   perf: Record<string, number[]>; // `${a}|${role}`: partidas, victorias y la suma de cada PERF_STATS
   item: Record<string, WL>; // `${a}|${role}|${item}`
   answer: Record<string, WL>; // `${a}|${role}|${item}|${b}`: ítem de ITEM_CATS, b = cualquier enemigo
+  phase: Record<string, WL>; // `${a}|${role}|${fase}`, fase según la duración (phaseOf)
 }
 
 export function emptyCounts(): Counts {
-  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {} };
+  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {}, phase: {} };
 }
 
 export function comparePatch(a: string, b: string): number {
@@ -42,6 +43,10 @@ function addTo(map: Record<string, number[]>, key: string, values: number[]): vo
   values.forEach((v, i) => (e[i]! += v));
 }
 
+// Duración en minutos que separa las fases: early < 25 ≤ mid < 32 ≤ late. Cerca de los tercios de solo/duo.
+export const PHASE_CUTS = [25, 32] as const;
+export const phaseOf = (minutes: number): 0 | 1 | 2 => (minutes < PHASE_CUTS[0] ? 0 : minutes < PHASE_CUTS[1] ? 1 : 2);
+
 export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat[]> = {}): void {
   c.games++;
   if (c.patch === '' || comparePatch(m.patch, c.patch) > 0) c.patch = m.patch;
@@ -54,6 +59,7 @@ export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat
     for (const r of ROLES) {
       const a = team[r];
       bump(c.champ, `${a}|${r}`, 1, w);
+      bump(c.phase, `${a}|${r}|${phaseOf(m.minutes)}`, 1, w);
       for (const r2 of ROLES) {
         if (r2 === r) {
           bump(c.lane, `${a}|${r}|${enemy[r2]}`, 1, w);
@@ -97,8 +103,8 @@ export function mergeCounts(list: Counts[]): Counts {
   for (const c of list) {
     out.games += c.games;
     if (c.patch !== '' && (out.patch === '' || comparePatch(c.patch, out.patch) > 0)) out.patch = c.patch;
-    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer'] as const) {
-      for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // item y answer faltan en estados viejos
+    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer', 'phase'] as const) {
+      for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // item, answer y phase faltan en estados viejos
     }
     for (const [id, v] of Object.entries(c.jungle ?? {})) addTo(out.jungle, id, v); // falta en estados viejos
     for (const [key, v] of Object.entries(c.perf ?? {})) addTo(out.perf, key, v);

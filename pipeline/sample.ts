@@ -72,7 +72,7 @@ for (let i = 0; i < GAMES; i++) {
     };
   };
   addMatch(counts, {
-    patch, blue, red, blueWin, bans, jungle: { blue: jungle(blue.JUNGLE), red: jungle(red.JUNGLE) },
+    patch, blue, red, blueWin, minutes: 18 + rng() * 22, bans, jungle: { blue: jungle(blue.JUNGLE), red: jungle(red.JUNGLE) },
   });
 }
 

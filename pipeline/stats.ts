@@ -7,6 +7,8 @@ import type { Counts, WL } from './counts';
 export const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
 const JUNGLE_MIN_GAMES = 100;
+const PHASE_MIN_GAMES = 60; // por fase
+const PHASE_K = 150; // con 150 partidas en una fase, la mitad de su diferencia
 export const K_RANGE: [number, number] = [100, 20_000];
 
 // Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
@@ -143,13 +145,28 @@ export function buildPublished(
     jungle[id] = Object.fromEntries(JUNGLE_STATS.map((s, i) => [s, round2(sums[i]! / g)])) as JungleProfile;
   }
 
+  const phases: Record<string, [number, number, number]> = {};
+  const byChamp = new Map<string, WL[]>();
+  for (const [key, wl] of Object.entries(c.phase ?? {})) {
+    const i = key.lastIndexOf('|');
+    const list = byChamp.get(key.slice(0, i)) ?? [];
+    list[Number(key.slice(i + 1))] = wl;
+    byChamp.set(key.slice(0, i), list);
+  }
+  for (const [key, list] of byChamp) {
+    const all = champ.get(key);
+    if (!all || [0, 1, 2].some((i) => (list[i]?.[0] ?? 0) < PHASE_MIN_GAMES)) continue;
+    const wr = all[1] / all[0];
+    phases[key] = list.map(([g, w]) => round2((w / g - wr) * shrink(g, PHASE_K) * 100)) as [number, number, number];
+  }
+
   const ban: Record<ChampId, number> = {};
   for (const [id, n] of Object.entries(c.ban)) {
     if (known(id)) ban[id] = c.games > 0 ? n / c.games : 0;
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };
