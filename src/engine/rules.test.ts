@@ -33,10 +33,10 @@ describe('dmgBalance', () => {
   test('all-AD team penalizes AD candidate and rewards AP', () => {
     const fix = hit('dmgBalance', four({ ap: 0 }), { ap: 1 });
     expect(fix).toMatchObject({ effect: 'fixes', dmg: 'AD' });
-    expect(fix!.points).toBeCloseTo(0.6, 9);
+    expect(fix!.points).toBeCloseTo(6, 9);
     const lack = hit('dmgBalance', four({ ap: 0 }), { ap: 0 });
     expect(lack).toMatchObject({ effect: 'lacks', dmg: 'AD' });
-    expect(lack!.points).toBeCloseTo(-0.6, 9);
+    expect(lack!.points).toBeCloseTo(-6, 9);
   });
 
   test('all-AP team mirrors it', () => {
@@ -118,7 +118,6 @@ const spread = (key: 'sustain' | 'shields' | 'frontline' | 'dive' | 'poke', tota
 describe('each enemy threat rule fires at its threshold and not below', () => {
   test.each([
     ['enemyHeal', 'sustain', 6, { antiHeal: 3 }, 0.6],
-    ['enemyShields', 'shields', 6, { shieldBreak: 2 }, 0.4],
     ['enemyTanks', 'frontline', 7, { trueDamage: 3 }, 0.6],
     ['enemyDive', 'dive', 9, { peel: 3 }, 0.4],
     ['enemyDive', 'dive', 9, { peel: 0 }, -0.2],
@@ -135,6 +134,10 @@ describe('each enemy threat rule fires at its threshold and not below', () => {
   test('a candidate without the answer gets no hit', () => {
     expect(hit('enemyHeal', four(), { antiHeal: 0 }, spread('sustain', 6))).toBeUndefined();
     expect(hit('enemyDive', four(), { peel: 1 }, spread('dive', 9))).toBeUndefined();
+  });
+
+  test('enemyShields is off: in real games it did not help', () => {
+    expect(hit('enemyShields', four(), { shieldBreak: 3 }, spread('shields', 15))).toBeUndefined();
   });
 });
 
