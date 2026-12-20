@@ -1,0 +1,741 @@
+:root {
+  --base: #0f1e27;
+  --panel: #182c37;
+  --line: #35505e;
+  --text: #eaf0f1;
+  --muted: #a3b6bf;
+  --blue: #5aa5f0;
+  --red: #ee6a6c;
+  --gold: #e6b450;
+  --teal: #3dbfae;
+  color-scheme: dark;
+  background: var(--base);
+  color: var(--text);
+  font: 450 16px/1.4 'Saira Variable', 'Arial Narrow', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-view-box: inset(6%); /* quita el marco negro de los retratos */
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* Pantalla de selección */
+
+.select {
+  display: grid;
+  grid-template:
+    'top' auto
+    'blue' auto
+    'red' auto
+    'picker' minmax(0, 1fr)
+    'lock' auto / minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 1600px;
+  height: 100dvh;
+  min-height: 620px;
+  margin: 0 auto;
+  padding: 8px 12px 0;
+  outline: none;
+}
+
+.select h2,
+.slot,
+.clock-number,
+.champ,
+.lock {
+  font-stretch: 75%;
+}
+
+/* Reloj y bans */
+
+.select-top {
+  grid-area: top;
+  display: grid;
+  grid-template:
+    'blue number red' auto
+    'bar bar bar' auto / minmax(0, 1fr) 72px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.clock {
+  display: contents;
+}
+
+.clock-number {
+  grid-area: number;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: transform 0.2s, color 0.2s;
+}
+
+.clock-bar {
+  grid-area: bar;
+  margin-right: 48px;
+  height: 8px;
+  background: var(--line);
+}
+
+.clock-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+.is-urgent .clock-number {
+  color: var(--red);
+  transform: scale(1.18);
+}
+
+.is-urgent .clock-bar > span {
+  background: var(--red);
+}
+
+.mute {
+  grid-area: bar;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.mute path + path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.mute:hover {
+  color: var(--text);
+}
+
+.bans {
+  display: flex;
+  gap: 4px;
+}
+
+.bans-blue {
+  grid-area: blue;
+}
+
+.bans-red {
+  grid-area: red;
+  justify-content: flex-end;
+}
+
+.bans li {
+  position: relative;
+  flex: 0 1 48px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--panel);
+  font-size: 14px;
+  font-stretch: 50%;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.bans img {
+  filter: grayscale(1) brightness(0.7);
+}
+
+/* Tachado: marca un baneo sin depender del color. */
+.bans li:has(img)::after,
+.is-banned .champ-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  clip-path: polygon(0 calc(100% - 3px), calc(100% - 3px) 0, 100% 0, 100% 3px, 3px 100%, 0 100%);
+}
+
+/* Equipos */
+
+.team-blue {
+  --team: var(--blue);
+  grid-area: blue;
+}
+
+.team-red {
+  --team: var(--red);
+  grid-area: red;
+}
+
+.team h2 {
+  color: var(--team);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.team ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
+}
+
+.team-red ul {
+  align-items: end;
+}
+
+.slot {
+  --bevel: 12px;
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  line-height: 1.15;
+}
+
+.team-red .slot {
+  --cut: polygon(0 0, 100% 0, 100% 100%, var(--bevel) 100%, 0 calc(100% - var(--bevel)));
+}
+
+.slot-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--panel);
+}
+
+.slot-portrait {
+  position: relative;
+  display: block;
+  height: 48px;
+  background: var(--line);
+}
+
+/* El color de equipo asoma por la esquina cortada del retrato. */
+.slot-portrait::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--bevel);
+  height: var(--bevel);
+  background: var(--team);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.team-red .slot-portrait::after {
+  right: auto;
+  left: 0;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.slot-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 3px 4px;
+}
+
+.slot-role {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.slot-name {
+  font-size: 14px;
+  font-stretch: 62%;
+  font-weight: 650;
+}
+
+.slot-player .slot-body {
+  position: relative;
+  background: var(--base);
+  clip-path: var(--cut);
+}
+
+/* Marco del hueco; sigue el corte de la esquina. */
+.slot-player {
+  background: var(--gold);
+  clip-path: var(--cut);
+  padding: 3px;
+}
+
+.slot-player .slot-portrait {
+  height: 64px;
+  background: none;
+}
+
+.slot-player .slot-portrait::after {
+  content: none;
+}
+
+.slot-player .slot-name {
+  color: var(--gold);
+}
+
+.is-preview .slot-portrait img {
+  opacity: 0.45;
+}
+
+.is-locked .slot-portrait {
+  animation: fill-slot 0.25s ease-out;
+}
+
+.is-locked .slot-body {
+  background: var(--gold);
+}
+
+.is-locked .slot-role,
+.is-locked .slot-name {
+  color: var(--base);
+}
+
+@keyframes fill-slot {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Cuadrícula */
+
+.picker {
+  grid-area: picker;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.filters input[type='search'] {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--panel);
+}
+
+.filters input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.roles {
+  display: flex;
+  flex: 0 1 auto;
+}
+
+.roles button {
+  height: 40px;
+  padding: 0 10px;
+  background: var(--panel);
+  font-stretch: 87%;
+}
+
+.roles button:hover {
+  background: var(--line);
+}
+
+.roles button[aria-pressed='true'] {
+  background: var(--teal);
+  color: var(--base);
+  font-weight: 600;
+}
+
+.roles button:focus-visible {
+  position: relative;
+  outline-color: var(--text);
+}
+
+.hide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hide input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--teal);
+}
+
+.grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  scrollbar-color: var(--line) transparent;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 8px;
+  padding: 8px 6px;
+}
+
+.grid li:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.champ {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.champ:disabled {
+  pointer-events: none;
+}
+
+.champ-portrait {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.champ-name {
+  display: block;
+  padding: 3px 2px;
+  overflow-wrap: anywhere;
+}
+
+.champ:enabled:hover .champ-portrait {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.champ[aria-pressed='true'] .champ-portrait {
+  padding: 4px;
+  background: var(--gold);
+}
+
+.champ[aria-pressed='true'] .champ-name {
+  background: var(--gold);
+  color: var(--base);
+  font-weight: 650;
+}
+
+.champ:disabled img {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.champ:disabled .champ-name {
+  color: var(--muted);
+}
+
+.champ-reason {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  background: var(--base);
+  color: var(--muted);
+}
+
+.grid-empty {
+  padding: 24px 6px;
+  color: var(--muted);
+}
+
+/* Fijar */
+
+.lock-bar {
+  grid-area: lock;
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 8px;
+  background: var(--base);
+}
+
+.lock {
+  --bevel: 14px;
+  display: block;
+  width: 100%;
+  height: 56px;
+  background: var(--gold);
+  clip-path: polygon(var(--bevel) 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%, 0 var(--bevel));
+  color: var(--base);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* El corte recorta el contorno exterior: el foco va por dentro. */
+.lock:focus-visible {
+  outline-color: var(--base);
+  outline-offset: -8px;
+}
+
+.lock:disabled {
+  background: var(--panel);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* En filas, los roles de arriba sirven también para el equipo de abajo. */
+@media (max-width: 899px) {
+  .team-red .slot:not(.slot-player) .slot-role {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  /* Deja libre la esquina cortada. */
+  .slot-player .slot-text {
+    padding-bottom: 12px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .slot-body {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .slot-portrait {
+    flex: none;
+    width: 72px;
+    height: 72px;
+  }
+
+  .slot-player .slot-portrait {
+    width: 84px;
+    height: 84px;
+  }
+
+  .slot-text {
+    padding: 4px 8px;
+  }
+
+  .slot-name {
+    font-size: 16px;
+    font-stretch: 75%;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  #root {
+    height: 100dvh;
+  }
+
+  .select {
+    --side: clamp(190px, 17vw, 270px);
+    flex: 1 1 0;
+    grid-template:
+      'top top top' auto
+      'blue picker red' minmax(0, 1fr)
+      '. lock .' auto / var(--side) minmax(0, 1fr) var(--side);
+    gap: 12px 40px;
+    height: auto;
+    min-height: 520px;
+    padding: 12px 24px 0;
+  }
+
+  .select-top {
+    display: grid;
+    grid-template: 'blue clock red' auto / minmax(0, 1fr) 360px minmax(0, 1fr);
+    column-gap: 40px;
+  }
+
+  .clock {
+    grid-area: clock;
+    display: grid;
+    grid-template: 'number bar mute' auto / 92px minmax(0, 1fr) 40px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .clock-number {
+    font-size: 72px;
+  }
+
+  .mute {
+    grid-area: mute;
+  }
+
+  .clock-bar {
+    height: 12px;
+    margin: 0;
+  }
+
+  .bans {
+    gap: 6px;
+  }
+
+  .bans li {
+    flex-basis: 56px;
+  }
+
+  .team {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .team h2 {
+    font-size: 20px;
+  }
+
+  .team-red {
+    text-align: right;
+  }
+
+  .team ul {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .slot {
+    --bevel: 18px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .slot-body {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .team-red .slot-body {
+    flex-direction: row-reverse;
+  }
+
+  .slot .slot-portrait {
+    flex: none;
+    height: 100%;
+    max-width: 50%;
+    aspect-ratio: 1;
+  }
+
+  .slot-text {
+    flex: 1;
+    padding: 4px 12px;
+  }
+
+  .slot-name {
+    font-size: 20px;
+    font-stretch: 75%;
+  }
+
+  /* El hueco: más alto que el resto y salido hacia el centro. */
+  .slot-player {
+    flex-grow: 1.7;
+    width: calc(100% + 28px);
+  }
+
+  .team-red .slot-player {
+    margin-left: -28px;
+  }
+
+  .slot-player .slot-name {
+    font-size: 28px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+
+  .lock {
+    width: 280px;
+    margin: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .is-urgent .clock-number {
+    transform: none;
+  }
+}
