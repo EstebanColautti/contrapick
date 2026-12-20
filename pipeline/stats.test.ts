@@ -133,9 +133,9 @@ describe('buildPublished', () => {
     const syn = Math.round(dSyn * (1000 / (1000 + kSyn)) * 1000) / 10;
 
     const { roles, report, meta } = build(c);
-    expect(roles.MIDDLE.lane['1']['2']).toBe(lane);
-    expect(roles.MIDDLE.vs['1']['2']).toBe(vs);
-    expect(roles.MIDDLE.syn['1'].JUNGLE!['3']).toBe(syn);
+    expect(roles.MIDDLE.lane['1']?.['2']).toBe(lane);
+    expect(roles.MIDDLE.vs['1']?.['2']).toBe(vs);
+    expect(roles.MIDDLE.syn['1']?.JUNGLE?.['3']).toBe(syn);
     expect(roles.MIDDLE.base['1']).toBe(Math.round((wrA - 0.5) * 1000) / 10);
     expect(report.K.lane).toBeCloseTo(kLane, 6);
     expect(report.synByRolePair['MIDDLE|JUNGLE']).toBe(1);
