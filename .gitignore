@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/data/
+.cache/
+*.gz
+docs/superpowers/
+CLAUDE.md
+.superpowers/

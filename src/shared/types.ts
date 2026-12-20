@@ -1,0 +1,40 @@
+export type Role = 'TOP' | 'JUNGLE' | 'MIDDLE' | 'BOTTOM' | 'UTILITY';
+export const ROLES: readonly Role[] = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+export type Side = 'blue' | 'red';
+export type ChampId = string; // "key" numérico de Data Dragon como string, p. ej. "238"
+export interface ChampInfo { id: string; name: string } // id de Data Dragon ("MonkeyKing") y nombre es_MX ("Wukong")
+export interface Meta {
+  generated: string; // ISO
+  patch: string; // "16.24"
+  ddragon: string; // versión de Data Dragon para imágenes
+  games: number;
+  champions: Record<ChampId, ChampInfo>;
+  pick: Record<Role, Record<ChampId, number>>; // pickrate 0..1 en el rol
+  games_in_role: Record<Role, Record<ChampId, number>>;
+  ban: Record<ChampId, number>; // banrate 0..1
+}
+export interface RoleData {
+  role: Role;
+  base: Record<ChampId, number>; // puntos de winrate sobre 50 %, suavizado
+  lane: Record<ChampId, Record<ChampId, number>>; // delta en puntos contra el rival de línea
+  vs: Record<ChampId, Record<ChampId, number>>; // delta contra otro enemigo (cualquier rol)
+  syn: Record<ChampId, Partial<Record<Role, Record<ChampId, number>>>>; // aliado por rol
+}
+export interface ChampAttrs {
+  ap: number; // 0..1, proporción de daño mágico
+  engage: 0 | 1 | 2 | 3; peel: 0 | 1 | 2 | 3; cc: 0 | 1 | 2 | 3;
+  frontline: 0 | 1 | 2 | 3; waveclear: 0 | 1 | 2 | 3;
+  ranged: boolean;
+  scaling: 'early' | 'mid' | 'late';
+  style: 'burst' | 'sustained' | 'utility';
+  // niveles 0..3; 0 = no tiene
+  sustain: 0 | 1 | 2 | 3; antiHeal: 0 | 1 | 2 | 3; shields: 0 | 1 | 2 | 3; shieldBreak: 0 | 1 | 2 | 3;
+  trueDamage: 0 | 1 | 2 | 3; poke: 0 | 1 | 2 | 3; dive: 0 | 1 | 2 | 3;
+  review?: true; // campeón nuevo o dudoso, por revisar
+}
+export type Team = Record<Role, ChampId | null>;
+export interface Draft {
+  playerSide: Side; playerRole: Role;
+  blue: Team; red: Team; // solo el slot del jugador es null
+  bans: Record<Side, ChampId[]>; // 5 por lado
+}
