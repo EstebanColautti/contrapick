@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ROLES } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
-import { addMatch, emptyCounts, mergeCounts } from './counts';
+import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
 import { fetchChampions } from './ddragon';
 import type { ParsedMatch } from './parse';
 import { realSleep } from './rateLimiter';
@@ -13,11 +13,11 @@ import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
 import { loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
-import { validate, type Accuracy } from './validate';
+import { validate } from './validate';
 
 const DAY_MS = 86_400_000;
 const CHECKPOINT_MS = 30 * 60_000;
-const MAX_VALIDATION = 5_000;
+const MAX_VALIDATION = 50_000;
 const FINAL_SAVE_ATTEMPTS = 3;
 const FINAL_SAVE_WAIT_MS = 2_000;
 
@@ -111,10 +111,10 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   await mkdir(dirname(ctx.state), { recursive: true });
   const state = pruneState(await loadState(ctx.state), ctx.today);
   const summary: string[] = [];
-  const held = await buildHeld(ctx, state, summary);
+  const previous = windowCounts(state);
 
   const { result, matches, saved } = await collectDay(ctx, client, state, deadline);
-  if (held) summary.push(...validationLines(matches, held));
+  summary.push(...(await validationLines(ctx, matches, previous)));
   summary.push(`fetched: ${result.fetched}, skipped: ${result.skipped}, failed: ${result.failed}, aborted: ${result.aborted ?? 'no'}`);
   if (result.aborted === 'auth') {
     summary.push('Aviso: la clave venció o perdió el permiso durante la corrida; se conserva lo recolectado.');
@@ -128,18 +128,6 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   }
   await writeSummary(ctx, summary);
   return saved ? 0 : 1;
-}
-
-async function buildHeld(ctx: Context, state: State, summary: string[]): Promise<Published | null> {
-  const counts = windowCounts(state);
-  if (counts.games < MIN_PUBLISH_GAMES) return null;
-  try {
-    const { champions, version } = await ctx.champions();
-    return buildPublished(counts, champions, version, new Date(ctx.start).toISOString());
-  } catch (e) {
-    summary.push(`Sin validación: ${message(e)}`);
-    return null;
-  }
 }
 
 async function collectDay(
@@ -254,12 +242,19 @@ function reportLines({ games, K, entries, synByRolePair }: PublishReport): strin
   ];
 }
 
-function validationLines(matches: ParsedMatch[], held: Published): string[] {
-  const { full, baseOnly, pass } = validate(matches, held.roles);
-  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
-  const line = (name: string, a: Accuracy) =>
-    `${name}: acierto ${pct(a.accuracy)} (IC 95 %: ${pct(a.ci95[0])} a ${pct(a.ci95[1])}), log loss ${a.logLoss.toFixed(4)}, n=${a.n}`;
-  return [line('full', full), line('baseOnly', baseOnly), `pass: ${pass ? 'sí' : 'no'}`];
+async function validationLines(ctx: Context, matches: ParsedMatch[], previous: Counts): Promise<string[]> {
+  try {
+    const { champions } = await ctx.champions();
+    const v = validate(matches, previous, champions);
+    if (!v) return ['Sin validación: pocas partidas nuevas.'];
+    const models = Object.entries(v.models).map(([name, m]) =>
+      `${name}: acierto ${(m.accuracy * 100).toFixed(1)} %, log loss ${m.logLoss.toFixed(5)}, mejora sobre base ${m.gain.toFixed(5)} ± ${m.gainSe.toFixed(5)}`);
+    const slopes = v.slopes.map((s) =>
+      `${s.feature}: pendiente ${s.coef.toFixed(2)} ± ${s.se.toFixed(2)}, activa en ${(s.active * 100).toFixed(0)} %`);
+    return [`Validación cruzada con ${v.n} partidas (pendiente 1: exacto; 0: no predice)`, ...models, ...slopes, `pass: ${v.pass ? 'sí' : 'no'}`];
+  } catch (e) {
+    return [`Sin validación: ${message(e)}`];
+  }
 }
 
 async function writeSummary(ctx: Context, lines: string[]): Promise<void> {

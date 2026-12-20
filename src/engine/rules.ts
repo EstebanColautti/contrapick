@@ -56,13 +56,21 @@ export function compositionRules(
     const points = penalty(withCand) - penalty(withNeutral);
     return { rule, points, effect: points > 0 ? 'fixes' : 'lacks' };
   };
-  const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points, effect: 'counters' });
 
   const balance = own('dmgBalance', dmgPenalty);
   add({ ...balance, dmg: dmgType(meanAp(balance.effect === 'fixes' ? allyAttrs : withCand)) });
   add(own('frontline', frontlinePenalty));
   add(own('engage', engagePenalty));
   add({ ...own('peel', peelPenalty), ref: allies.find(([, a]) => isCarry(a))?.[0] ?? candId });
+
+  for (const hit of counterRules(cand, enemies)) add(hit);
+  return hits;
+}
+
+function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
+  const hits: RuleHit[] = [];
+  const add = (hit: RuleHit) => hits.push(hit);
+  const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points, effect: 'counters' });
 
   const enemyAp = meanAp(enemies);
   if (enemyAp <= 0.3 || enemyAp >= 0.7) {
@@ -75,4 +83,18 @@ export function compositionRules(
   if (sum(enemies, 'poke') >= 6) add(counter('enemyPoke', 0.2 * (Math.max(cand.engage, cand.dive) - 1)));
 
   return hits;
+}
+
+/** Puntos de cada regla para un equipo completo, con los que se mide si las reglas predicen victorias. */
+export function teamRules(team: ChampAttrs[], enemies: ChampAttrs[]): Partial<Record<RuleId, number>> {
+  const points: Partial<Record<RuleId, number>> = {
+    dmgBalance: dmgPenalty(team),
+    frontline: frontlinePenalty(team),
+    engage: engagePenalty(team),
+    peel: peelPenalty(team),
+  };
+  for (const hit of team.flatMap((a) => counterRules(a, enemies))) {
+    points[hit.rule] = (points[hit.rule] ?? 0) + hit.points;
+  }
+  return points;
 }
