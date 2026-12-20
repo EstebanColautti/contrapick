@@ -154,6 +154,7 @@ describe('run', () => {
     expect(s.days['2026-12-19']?.counts.games).toBe(7);
     expect(s.days['2026-12-19']?.seen).toEqual(['TODAY_0', 'TODAY_1', 'TODAY_2', 'NEW_1', 'NEW_2', 'NEW_3', 'NEW_4']);
     expect(s.days['2026-12-18']).toEqual(day(2, 'OLD_'));
+    expect(s.days['2026-12-19']?.drafts).toEqual(Array(4).fill('266,64,103,22,412,122,254,238,81,555,1'));
     expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
   });
 

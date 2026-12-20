@@ -1,10 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { ROLES } from '../src/shared/types';
 import { mergeCounts, type Counts } from './counts';
+import type { ParsedMatch } from './parse';
 
 export interface DayState {
   counts: Counts;
   seen: string[]; // ids de partida contados ese día
+  drafts?: string[]; // ver encodeDraft; falta en estados viejos
 }
 export interface State {
   version: 1;
@@ -13,6 +16,11 @@ export interface State {
 
 export const WINDOW_DAYS = 14;
 const DAY_MS = 86_400_000;
+
+/** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
+export function encodeDraft({ blue, red, blueWin }: Pick<ParsedMatch, 'blue' | 'red' | 'blueWin'>): string {
+  return [...ROLES.map((r) => blue[r]), ...ROLES.map((r) => red[r]), blueWin ? 1 : 0].join(',');
+}
 
 export function emptyState(): State {
   return { version: 1, days: {} };
