@@ -28,6 +28,24 @@ describe('counts', () => {
     expect(mergeCounts([c, old as typeof c, c]).jungle['254']).toEqual([4, 232, 4, 0, 1.6, 8, 50]);
   });
 
+  it('counts items, answers against each enemy and per-minute stats', () => {
+    const m = match();
+    const player = (items: number[]) => ({ items, perf: [1, 2] });
+    const team = (items: number[]) => ({ TOP: player(items), JUNGLE: player([]), MIDDLE: player([]), BOTTOM: player([]), UTILITY: player([]) });
+    m.players = { blue: team([3075, 1001]), red: team([]) };
+    const c = emptyCounts();
+    addMatch(c, m, { '3075': ['antiHeal'] });
+    addMatch(c, m, { '3075': ['antiHeal'] });
+    expect(c.item['266|TOP|3075']).toEqual([2, 2]);
+    expect(c.item['266|TOP|1001']).toEqual([2, 2]);
+    expect(c.answer['266|TOP|3075|555']).toEqual([2, 2]);
+    expect(Object.keys(c.answer)).toHaveLength(5);
+    expect(c.perf['122|TOP']).toEqual([2, 0, 2, 4]);
+    const old: Partial<typeof c> = emptyCounts();
+    delete old.perf; delete old.item; delete old.answer;
+    expect(mergeCounts([c, old as typeof c]).answer['266|TOP|3075|81']).toEqual([2, 2]);
+  });
+
   it('lane is symmetric', () => {
     const m = match();
     const c = emptyCounts();
