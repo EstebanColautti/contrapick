@@ -1,0 +1,76 @@
+import { fileURLToPath } from 'node:url';
+import { MIN_GAMES } from '../src/engine/config';
+import { mulberry32 } from '../src/engine/rng';
+import { ROLES, type ChampId, type Role } from '../src/shared/types';
+import { addMatch, emptyCounts } from './counts';
+import { fetchChampions } from './ddragon';
+import { writePublished } from './main';
+import { buildPublished } from './stats';
+
+const GAMES = 20_000;
+const ROLE_TAGS: Record<Role, string[]> = {
+  TOP: ['Fighter', 'Tank'],
+  JUNGLE: ['Fighter', 'Tank'],
+  MIDDLE: ['Mage', 'Assassin'],
+  BOTTOM: ['Marksman'],
+  UTILITY: ['Support'],
+};
+
+const { version, champions, tags } = await fetchChampions();
+const rng = mulberry32(1);
+const ids = Object.keys(champions);
+const pools = Object.fromEntries(
+  ROLES.map((r) => [r, ids.filter((id) => tags[id]!.some((t) => ROLE_TAGS[r].includes(t)))]),
+) as Record<Role, ChampId[]>;
+
+// Efecto fijo por clave, en probabilidad de ganar, uniforme en ±size.
+const effects = new Map<string, number>();
+function effect(key: string, size: number): number {
+  let e = effects.get(key);
+  if (e === undefined) effects.set(key, (e = (rng() * 2 - 1) * size));
+  return e;
+}
+
+function draw(pool: ChampId[], used: Set<ChampId>): ChampId {
+  for (;;) {
+    // Al cuadrado: unos campeones son mucho más populares y sus pares juntan partidas suficientes.
+    const id = pool[Math.floor(rng() ** 2 * pool.length)]!;
+    if (used.has(id)) continue;
+    used.add(id);
+    return id;
+  }
+}
+
+type Picks = Record<Role, ChampId>;
+function strength(team: Picks, enemy: Picks): number {
+  let s = 0;
+  for (const r of ROLES) {
+    s += effect(`${team[r]}|${r}`, 0.04) + effect(`${team[r]}|${r}|${enemy[r]}`, 0.05);
+    for (const r2 of ROLES) {
+      if (r2 === r) continue;
+      s += effect(`vs|${team[r]}|${r}|${enemy[r2]}`, 0.035) + effect(`syn|${team[r]}|${r}|${team[r2]}|${r2}`, 0.035);
+    }
+  }
+  return s;
+}
+
+const counts = emptyCounts();
+const patch = version.split('.').slice(0, 2).join('.');
+for (let i = 0; i < GAMES; i++) {
+  const used = new Set<ChampId>();
+  const team = () => Object.fromEntries(ROLES.map((r) => [r, draw(pools[r], used)])) as Picks;
+  const blue = team();
+  const red = team();
+  const p = Math.min(0.9, Math.max(0.1, 0.5 + strength(blue, red) - strength(red, blue)));
+  const blueWin = rng() < p;
+  const bans = Array.from({ length: 10 }, () => draw(ids, used));
+  addMatch(counts, { patch, blue, red, blueWin, bans });
+}
+
+const published = buildPublished(counts, champions, version, new Date().toISOString());
+const out = fileURLToPath(new URL('../public/data', import.meta.url));
+console.log((await writePublished(out, published)).join('\n'));
+for (const r of ROLES) {
+  const eligible = Object.values(published.meta.games_in_role[r]).filter((g) => g >= MIN_GAMES).length;
+  console.log(`${r}: ${eligible} campeones con ${MIN_GAMES} partidas o más`);
+}
