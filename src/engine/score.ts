@@ -3,6 +3,7 @@ import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import { GRADE_SLOPE, LOW_SAMPLE_PENALTY, MIN_GAMES, NEUTRAL, WEIGHTS } from './config';
+import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 
 export interface Factor {
@@ -91,13 +92,15 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const scored = available(draft, meta)
     .map(score)
     .sort((a, b) => b.value - a.value || games(b.champ) - games(a.champ) || Number(a.champ) - Number(b.champ));
-  const firstEligible = scored.find((c) => !c.lowSample);
+  const isEligible = (c: { champ: ChampId; lowSample: boolean }) =>
+    !c.lowSample && playsRole(meta, c.champ, playerRole);
+  const firstEligible = scored.find(isEligible);
   const top = firstEligible ?? scored[0];
   if (!top) return null;
 
   const all = new Map(scored.map((c) => [c.champ, { ...c, grade: gradeOf(c.value, top.value) }]));
   return {
-    eligible: [...all.values()].filter((c) => !c.lowSample),
+    eligible: [...all.values()].filter(isEligible),
     all,
     best: all.get(top.champ)!,
     bestIsFallback: !firstEligible,

@@ -22,7 +22,7 @@ function meta(games: Record<ChampId, number>, ids: Record<ChampId, string> = {})
   return {
     generated: '', patch: '', ddragon: '', games: 10_000, ban: {},
     champions: Object.fromEntries(all.map((c) => [c, { id: ids[c] ?? `Test${c}`, name: c }])),
-    pick: byRole(() => ({})),
+    pick: byRole((r) => (r === 'MIDDLE' ? Object.fromEntries(all.map((c) => [c, 0.1])) : {})),
     games_in_role: byRole((r) => (r === 'MIDDLE' ? games : {})),
   };
 }
@@ -49,6 +49,14 @@ describe('scoreDraft', () => {
     expect(r.best.champ).toBe('21');
     expect(r.bestIsFallback).toBe(false);
     expect(r.eligible.map((c) => [c.champ, c.grade])).toEqual([['21', 5], ['20', 4]]);
+  });
+
+  test('a champion from another role is never eligible, even with enough games', () => {
+    const m = meta({ '20': 500, '21': 500 });
+    m.pick.TOP['21'] = 2; // 0.1 en MIDDLE: menos del 10 % de sus partidas
+    const r = scoreDraft(draft(), m, data({ base: { '20': 1, '21': 3 } }))!;
+    expect(r.eligible.map((c) => c.champ)).toEqual(['20']);
+    expect(r.all.has('21')).toBe(true);
   });
 
   test('grade floors at 0.0', () => {

@@ -1,13 +1,19 @@
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side, type Team } from '../shared/types';
 import { MIN_GAMES } from './config';
+import { playsRole } from './roles';
 
 export const MIN_CANDIDATES = 10;
 const MAX_ATTEMPTS = 20;
 const BANS_PER_SIDE = 5;
 const SIDES: readonly Side[] = ['blue', 'red'];
 
+const eligible = (meta: Meta, role: Role): ChampId[] =>
+  Object.entries(meta.games_in_role[role])
+    .filter(([c, g]) => g >= MIN_GAMES && playsRole(meta, c, role))
+    .map(([c]) => c);
+
 export function eligibleCount(meta: Meta, role: Role): number {
-  return Object.values(meta.games_in_role[role]).filter((g) => g >= MIN_GAMES).length;
+  return eligible(meta, role).length;
 }
 
 // Nunca devuelve un ítem de peso <= 0; el orden de `weights` fija el resultado para una semilla.
@@ -50,7 +56,7 @@ function build(meta: Meta, rng: () => number, playerRole: Role, playerSide: Side
   const slots = SIDES.flatMap((side) => ROLES.map((role) => ({ side, role })))
     .filter((s) => !(s.side === playerSide && s.role === playerRole));
   for (const { side, role } of shuffle(slots, rng)) {
-    const open = Object.entries(meta.pick[role]).filter(([c]) => !used.has(c));
+    const open = Object.entries(meta.pick[role]).filter(([c]) => !used.has(c) && playsRole(meta, c, role));
     const champ = weightedPick(open, rng);
     if (champ === null) return null;
     used.add(champ);
@@ -69,8 +75,7 @@ function candidates(draft: Draft, meta: Meta): number {
     ...draft.bans.blue, ...draft.bans.red,
     ...Object.values(draft.blue), ...Object.values(draft.red),
   ]);
-  return Object.entries(meta.games_in_role[draft.playerRole])
-    .filter(([c, g]) => g >= MIN_GAMES && !taken.has(c)).length;
+  return eligible(meta, draft.playerRole).filter((c) => !taken.has(c)).length;
 }
 
 export function generateDraft(meta: Meta, rng: () => number, role?: Role, side?: Side): Draft {
