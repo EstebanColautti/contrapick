@@ -1,6 +1,10 @@
 import type { ChampAttrs } from '../shared/types';
+import type { RuleId } from './rules';
 
 export const WEIGHTS = { lane: 1.0, vs: 0.5, syn: 0.5, base: 1.0 };
+// Multiplica los puntos de cada regla; sin entrada vale 1. Medido con 16 926 partidas (validación cruzada,
+// pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
+export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, enemyShields: 0 };
 export const GRADE_SLOPE = 1.0;
 export const MIN_GAMES = 200;
 export const NEUTRAL: ChampAttrs = {

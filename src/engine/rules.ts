@@ -1,5 +1,5 @@
 import type { ChampAttrs, ChampId } from '../shared/types';
-import { NEUTRAL } from './config';
+import { NEUTRAL, RULE_WEIGHTS } from './config';
 
 export type RuleId =
   | 'dmgBalance' | 'frontline' | 'engage' | 'peel'
@@ -14,6 +14,8 @@ export interface RuleHit {
 }
 
 const MIN_POINTS = 0.05;
+
+const weighted = (rule: RuleId, points: number): number => points * (RULE_WEIGHTS[rule] ?? 1);
 
 type Level = 'frontline' | 'engage' | 'peel' | 'sustain' | 'shields' | 'dive' | 'poke';
 
@@ -53,7 +55,7 @@ export function compositionRules(
     if (Math.abs(hit.points) >= MIN_POINTS) hits.push(hit);
   };
   const own = (rule: RuleId, penalty: (team: ChampAttrs[]) => number): RuleHit => {
-    const points = penalty(withCand) - penalty(withNeutral);
+    const points = weighted(rule, penalty(withCand) - penalty(withNeutral));
     return { rule, points, effect: points > 0 ? 'fixes' : 'lacks' };
   };
 
@@ -70,7 +72,7 @@ export function compositionRules(
 function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
   const hits: RuleHit[] = [];
   const add = (hit: RuleHit) => hits.push(hit);
-  const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points, effect: 'counters' });
+  const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points: weighted(rule, points), effect: 'counters' });
 
   const enemyAp = meanAp(enemies);
   if (enemyAp <= 0.3 || enemyAp >= 0.7) {
@@ -88,10 +90,10 @@ function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
 /** Puntos de cada regla para un equipo completo, con los que se mide si las reglas predicen victorias. */
 export function teamRules(team: ChampAttrs[], enemies: ChampAttrs[]): Partial<Record<RuleId, number>> {
   const points: Partial<Record<RuleId, number>> = {
-    dmgBalance: dmgPenalty(team),
-    frontline: frontlinePenalty(team),
-    engage: engagePenalty(team),
-    peel: peelPenalty(team),
+    dmgBalance: weighted('dmgBalance', dmgPenalty(team)),
+    frontline: weighted('frontline', frontlinePenalty(team)),
+    engage: weighted('engage', engagePenalty(team)),
+    peel: weighted('peel', peelPenalty(team)),
   };
   for (const hit of team.flatMap((a) => counterRules(a, enemies))) {
     points[hit.rule] = (points[hit.rule] ?? 0) + hit.points;
