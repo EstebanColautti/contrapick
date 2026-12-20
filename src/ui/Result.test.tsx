@@ -105,3 +105,10 @@ test('without data for both junglers there is no comparison', () => {
   show(cand('32'));
   expect(screen.queryByRole('table')).toBeNull();
 });
+
+test('the pick shows its game plan with both teams and the three phases', () => {
+  show(cand('50'));
+  const plan = screen.getByRole('region', { name: UI.planTitle });
+  expect(within(plan).getByText(UI.planAlly)).toBeTruthy();
+  expect(within(plan).getByRole('list', { name: UI.planPhases }).children).toHaveLength(3);
+});
