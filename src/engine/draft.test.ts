@@ -74,6 +74,7 @@ describe('generateDraft', () => {
   test('picks come from the role pick table', () => {
     const m = makeMeta(60);
     m.pick.TOP = { '1': 1, '2': 1, '3': 1, '4': 1, '5': 1, '6': 1, '7': 1, '8': 1, '9': 1, '10': 0 };
+    m.ban = {};
     for (let seed = 0; seed < 30; seed++) {
       const d = generateDraft(m, mulberry32(seed), 'MIDDLE');
       for (const team of [d.blue, d.red]) {
@@ -83,9 +84,22 @@ describe('generateDraft', () => {
     }
   });
 
+  test('popular champions are picked more often', () => {
+    const m = makeMeta(60);
+    m.ban = {};
+    m.pick.TOP = Object.fromEntries(Object.keys(m.champions).map((c) => [c, c === '1' ? 59 : 1]));
+    let hits = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const d = generateDraft(m, mulberry32(seed), 'MIDDLE', 'blue');
+      if (d.blue.TOP === '1' || d.red.TOP === '1') hits++;
+    }
+    expect(hits).toBeGreaterThan(80); // sin pesos serían unos 7
+  });
+
   test('regenerates when candidates are too few', () => {
-    // 20 de 40 elegibles en MIDDLE: un intento suelto deja menos de 10 con frecuencia
+    // Los 20 elegibles son los más jugados: un intento suelto suele dejar menos de 10
     const m = makeMeta(40, (_, i) => i < 20);
+    m.pick = byRole(() => Object.fromEntries(Object.keys(m.champions).map((c, i) => [c, i < 20 ? 1 : 0.5])));
     for (let seed = 0; seed < 50; seed++) {
       const d = generateDraft(m, mulberry32(seed), 'MIDDLE');
       const taken = new Set(everyone(d));
