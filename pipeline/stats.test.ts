@@ -175,6 +175,15 @@ describe('buildPublished', () => {
     expect(K_RANGE[1]).toBe(20_000);
   });
 
+  it('publishes jungle averages only with enough games', () => {
+    const c = base();
+    c.jungle['3'] = [200, 12_000, 300, 200, 100, 600, 2000];
+    c.jungle['1'] = [99, 1, 1, 1, 1, 1, 1];
+    expect(build(c).meta.jungle).toEqual({
+      '3': { clear: 60, ganks: 1.5, duels: 1, presence: 0.5, objectives: 3, invade: 10 },
+    });
+  });
+
   it('empty counts produce no NaN and every role', () => {
     const { meta, roles, report } = build(emptyCounts());
     for (const r of ROLES as readonly Role[]) {

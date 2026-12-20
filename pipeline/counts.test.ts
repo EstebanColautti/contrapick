@@ -18,6 +18,16 @@ describe('counts', () => {
     expect(c.champ['122|TOP']).toEqual([1, 0]);
   });
 
+  it('adds up jungle stats, also with states saved before they existed', () => {
+    const c = emptyCounts();
+    addMatch(c, match());
+    addMatch(c, match());
+    expect(c.jungle['64']).toEqual([2, 125, 4, 2, 1.1, 12, 16]);
+    const old: Partial<typeof c> = emptyCounts();
+    delete old.jungle;
+    expect(mergeCounts([c, old as typeof c, c]).jungle['254']).toEqual([4, 232, 4, 0, 1.6, 8, 50]);
+  });
+
   it('lane is symmetric', () => {
     const m = match();
     const c = emptyCounts();

@@ -20,7 +20,7 @@ const byRole = <T>(f: (r: Role) => T): Record<Role, T> =>
 function meta(games: Record<ChampId, number>, ids: Record<ChampId, string> = {}): Meta {
   const all = [...TAKEN, ...Object.keys(games)];
   return {
-    generated: '', patch: '', ddragon: '', off_role: -3, games: 10_000, ban: {},
+    generated: '', patch: '', ddragon: '', off_role: -3, jungle: {}, games: 10_000, ban: {},
     champions: Object.fromEntries(all.map((c) => [c, { id: ids[c] ?? `Test${c}`, name: c }])),
     pick: byRole((r) => (r === 'MIDDLE' ? Object.fromEntries(all.map((c) => [c, 0.1])) : {})),
     games_in_role: byRole((r) => (r === 'MIDDLE' ? games : {})),

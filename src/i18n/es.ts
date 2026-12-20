@@ -1,4 +1,4 @@
-import type { Role } from '../shared/types';
+import type { JungleStat, Role } from '../shared/types';
 import type { RuleId } from '../engine/rules';
 
 export const PRODUCT = 'Contrapick';
@@ -55,7 +55,17 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
+export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> = {
+  clear: { name: 'Clear', detail: 'súbditos de jungla al minuto 10' },
+  ganks: { name: 'Gankeo', detail: 'asesinatos tempranos a otras líneas' },
+  duels: { name: 'Pelea', detail: 'asesinatos en solitario' },
+  presence: { name: 'Presencia', detail: 'participación en asesinatos' },
+  objectives: { name: 'Objetivos', detail: 'dragones, heraldo, larvas y barón' },
+  invade: { name: 'Invasión', detail: 'campamentos robados al rival' },
+};
+
 export const UI = {
+  jungleDuel: 'Duelo de junglas, promedio por partida',
   champSelect: 'Selección de campeón',
   teams: { blue: 'Equipo azul', red: 'Equipo rojo' },
   bans: { blue: 'Bans del equipo azul', red: 'Bans del equipo rojo' },
