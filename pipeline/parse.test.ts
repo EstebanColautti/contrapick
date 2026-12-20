@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/match.json';
-import { parseMatch } from './parse';
+import { parseMatch, PERF_STATS } from './parse';
 
 const clone = () => structuredClone(fixture);
 
@@ -18,6 +18,22 @@ describe('parseMatch', () => {
         red: { clear: 58, ganks: 1, duels: 0, presence: 0.4, objectives: 2, invade: 12.5 },
       },
     });
+  });
+
+  it('reads items and per-minute stats of every player', () => {
+    const d: Record<string, any> = clone();
+    const minutes = d.info.gameDuration / 60;
+    for (const p of d.info.participants) {
+      Object.assign(p, { item0: 3075, item1: 0, item2: 3075, item3: 1001, item4: 0, item5: 0, item6: 3340 });
+      for (const k of PERF_STATS) {
+        if (k === 'effectiveHealAndShielding') p.challenges = { ...p.challenges, [k]: minutes * 2 };
+        else p[k] = minutes;
+      }
+    }
+    const m = parseMatch(d)!;
+    expect(m.players!.red.MIDDLE).toEqual({ items: [3075, 1001], perf: PERF_STATS.map((k) => (k === 'effectiveHealAndShielding' ? 2 : 1)) });
+    delete d.info.participants[3].totalHeal;
+    expect(parseMatch(d)).not.toHaveProperty('players');
   });
 
   it('keeps the match without jungle stats when any is missing', () => {

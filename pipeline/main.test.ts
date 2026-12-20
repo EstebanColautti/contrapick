@@ -57,6 +57,7 @@ describe('run', () => {
       log: (m) => void logs.push(m),
       sleep: async (ms) => void waits.push(ms),
       champions: async () => ({ version: '16.24.1', champions, tags: {} }),
+      items: async () => ({ '3075': ['antiHeal'] }),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {
           calls.push(`${h}${path}`);

@@ -1,4 +1,5 @@
 import { JUNGLE_STATS, ROLES, type ChampId } from '../src/shared/types';
+import type { ItemCat } from './items';
 import type { ParsedMatch } from './parse';
 
 export type WL = [games: number, wins: number];
@@ -11,10 +12,13 @@ export interface Counts {
   syn: Record<string, WL>; // `${a}|${role}|${b}|${roleB}`, b = aliado
   ban: Record<ChampId, number>; // partidas en que fue baneado (una vez por partida)
   jungle: Record<ChampId, number[]>; // partidas y la suma de cada JUNGLE_STATS
+  perf: Record<string, number[]>; // `${a}|${role}`: partidas, victorias y la suma de cada PERF_STATS
+  item: Record<string, WL>; // `${a}|${role}|${item}`
+  answer: Record<string, WL>; // `${a}|${role}|${item}|${b}`: ítem de ITEM_CATS, b = cualquier enemigo
 }
 
 export function emptyCounts(): Counts {
-  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {} };
+  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {} };
 }
 
 export function comparePatch(a: string, b: string): number {
@@ -38,7 +42,7 @@ function addTo(map: Record<string, number[]>, key: string, values: number[]): vo
   values.forEach((v, i) => (e[i]! += v));
 }
 
-export function addMatch(c: Counts, m: ParsedMatch): void {
+export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat[]> = {}): void {
   c.games++;
   if (c.patch === '' || comparePatch(m.patch, c.patch) > 0) c.patch = m.patch;
 
@@ -67,6 +71,24 @@ export function addMatch(c: Counts, m: ParsedMatch): void {
     }
   }
 
+  if (m.players) {
+    for (const [side, team, enemy, won] of [
+      ['blue', m.blue, m.red, m.blueWin],
+      ['red', m.red, m.blue, !m.blueWin],
+    ] as const) {
+      const w = won ? 1 : 0;
+      for (const r of ROLES) {
+        const a = team[r];
+        const { items, perf } = m.players[side][r];
+        addTo(c.perf, `${a}|${r}`, [1, w, ...perf]);
+        for (const item of items) {
+          bump(c.item, `${a}|${r}|${item}`, 1, w);
+          if (cats[item]) for (const r2 of ROLES) bump(c.answer, `${a}|${r}|${item}|${enemy[r2]}`, 1, w);
+        }
+      }
+    }
+  }
+
   for (const b of m.bans) c.ban[b] = (c.ban[b] ?? 0) + 1;
 }
 
@@ -75,10 +97,11 @@ export function mergeCounts(list: Counts[]): Counts {
   for (const c of list) {
     out.games += c.games;
     if (c.patch !== '' && (out.patch === '' || comparePatch(c.patch, out.patch) > 0)) out.patch = c.patch;
-    for (const k of ['champ', 'lane', 'vs', 'syn'] as const) {
-      for (const [key, [g, w]] of Object.entries(c[k])) bump(out[k], key, g, w);
+    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer'] as const) {
+      for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // item y answer faltan en estados viejos
     }
     for (const [id, v] of Object.entries(c.jungle ?? {})) addTo(out.jungle, id, v); // falta en estados viejos
+    for (const [key, v] of Object.entries(c.perf ?? {})) addTo(out.perf, key, v);
     for (const [id, n] of Object.entries(c.ban)) out.ban[id] = (out.ban[id] ?? 0) + n;
   }
   return out;

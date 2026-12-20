@@ -7,6 +7,7 @@ import { ROLES } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
 import { fetchChampions } from './ddragon';
+import { fetchItemCats } from './items';
 import type { ParsedMatch } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
@@ -30,6 +31,7 @@ export interface Deps {
   sleep?: (ms: number) => Promise<void>;
   createClient?: (apiKey: string, deadline: number) => Pick<RiotClient, 'get'>;
   champions?: typeof fetchChampions;
+  items?: typeof fetchItemCats;
 }
 
 interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean }
@@ -43,6 +45,7 @@ interface Context extends Args {
   sleep: (ms: number) => Promise<void>;
   createClient: NonNullable<Deps['createClient']>;
   champions: typeof fetchChampions;
+  items: typeof fetchItemCats;
 }
 
 export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<number> {
@@ -59,6 +62,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       sleep: deps.sleep ?? realSleep,
       createClient: deps.createClient ?? ((key, deadline) => new RiotClient(key, { deadline })),
       champions: deps.champions ?? fetchChampions,
+      items: deps.items ?? fetchItemCats,
     };
     return ctx.publishOnly ? await publishOnly(ctx) : await collectAndPublish(ctx);
   } catch (e) {
@@ -139,8 +143,14 @@ async function collectDay(
   const loaded = state.days[ctx.today] ?? { counts: emptyCounts(), seen: [] };
   const known = seenIds(state);
   const seen = new Set(known);
+  // Sin categorías se cuenta todo menos `answer`: no vale perder la corrida por esto.
+  const cats = await ctx.items().catch((e: unknown) => {
+    ctx.log(`Sin categorías de ítems: ${message(e)}`);
+    return {};
+  });
   const counts = emptyCounts();
   const drafts: string[] = [];
+  let withItems = 0;
   const matches: ParsedMatch[] = [];
 
   let announced = false;
@@ -157,7 +167,7 @@ async function collectDay(
       await rename(tmp, ctx.state);
       if (!announced && ctx.env.GITHUB_OUTPUT) await appendFile(ctx.env.GITHUB_OUTPUT, 'saved=true\n');
       announced = true;
-      ctx.log(`Guardado: ${counts.games} partidas nuevas`);
+      ctx.log(`Guardado: ${counts.games} partidas nuevas, ${withItems} con ítems`);
       return true;
     } catch (e) {
       ctx.log(`No se pudo guardar el estado: ${message(e)}`);
@@ -181,7 +191,8 @@ async function collectDay(
       now: ctx.now,
       log: ctx.log,
       onMatch: (_id, m) => {
-        addMatch(counts, m);
+        addMatch(counts, m, cats);
+        if (m.players) withItems++;
         drafts.push(encodeDraft(m));
         if (matches.length < MAX_VALIDATION) matches.push(m);
         if (ctx.now() - lastSave >= CHECKPOINT_MS) {
