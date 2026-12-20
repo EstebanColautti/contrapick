@@ -34,7 +34,7 @@ describe.each(Object.entries(guides))('%s', (id, guide) => {
   test.each(['good', 'bad'] as const)('%s tips', (list) => {
     const tips = guide[list];
     expect(tips.length).toBeGreaterThanOrEqual(3);
-    expect(tips.length).toBeLessThanOrEqual(5);
+    expect(tips.length).toBeLessThanOrEqual(7); // hasta dos de línea: contra cuerpo a cuerpo y contra rango
     expect(new Set(tips.map((t) => t.when)).size, 'condición repetida').toBe(tips.length);
     for (const tip of tips) {
       expect(Object.keys(tip).sort()).toEqual(['text', 'when']);
