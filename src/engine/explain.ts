@@ -1,7 +1,7 @@
 import rawGuides from '../data/guides.json';
 import { NEUTRAL_TEXT, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta } from '../shared/types';
-import { specificity, type Condition, type MetConditions } from './conditions';
+import { isAbsence, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
 
@@ -15,7 +15,7 @@ export interface Line {
 }
 export interface Explanation {
   winrate: number | null; // del campeón en el rol, en %
-  plan: Part[] | null;
+  plan: Part[] | null; // solo si no hay razones propias del draft
   pros: Line[];
   cons: Line[];
   note: string | null; // muestra baja o pick neutro
@@ -55,16 +55,35 @@ export function resolve(text: string, who: string[]): Part[] {
 const percent = (raw: number): string =>
   (raw < 0 ? '-' : '+') + Math.abs(raw).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+/** Condición cuyos campeones nombra el texto de cada regla. */
+function ruleWho({ rule, dmg }: RuleHit): Condition | undefined {
+  switch (rule) {
+    case 'dmgBalance': return dmg === 'AD' ? 'allyADMost' : 'allyAPMost';
+    case 'enemyDmg': return dmg === 'AD' ? 'enemyADMost' : 'enemyAPMost';
+    case 'enemyHeal': case 'enemyShields': case 'enemyTanks': case 'enemyDive': case 'enemyPoke': return rule;
+    default: return undefined;
+  }
+}
+
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
-function factorLine(f: Factor, meta: Meta): Line {
+function factorLine(f: Factor, meta: Meta, met: MetConditions): Line {
   const good = f.points > 0;
   if (f.kind === 'rule') {
     const { rule, ref, dmg } = f.hit!;
-    const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good });
+    const cond = ruleWho(f.hit!);
+    const who = joinNames((cond && met[cond] || []).map((c) => nameOf(meta, c)));
+    const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), percent(f.raw ?? 0))] };
+}
+
+/** Un consejo habla del campeón de un factor medido si su condición lo incluye y es del mismo grupo. */
+function scopeOf(kind: Factor['kind'], when: Condition): boolean {
+  if (kind === 'lane') return when.startsWith('lane');
+  if (kind === 'vs') return when.startsWith('enemy');
+  return kind === 'syn' && when.startsWith('ally') && !isAbsence(when);
 }
 
 /** Condiciones cuyo consejo diría lo mismo que la regla. */
@@ -79,7 +98,7 @@ function sameAs({ rule, dmg }: RuleHit): Condition[] {
   }
 }
 
-// Alterna consejos y factores; las razones genéricas ya usadas solo entran si no hay otra cosa.
+// Alterna factores medidos y consejos, primero lo medido; las razones genéricas ya usadas solo entran si no hay otra cosa.
 function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>): Line[] {
   const isUsed = (l: Line) => l.key !== undefined && used.has(l.key);
   const fresh = factors.filter((l) => !isUsed(l));
@@ -89,8 +108,8 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
     if (next && chosen.size < limit) chosen.add(next);
   };
   for (let i = 0; i < limit; i++) {
-    takeFrom(tips);
     takeFrom(fresh);
+    takeFrom(tips);
   }
   if (chosen.size === 0) takeFrom(factors);
   for (const { key } of chosen) if (key) used.add(key);
@@ -110,22 +129,37 @@ export function explain(
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 
   const side = (tips: Tip[], good: boolean, limit: number): Line[] => {
-    const lines = new Map<Condition, Line>();
-    for (const { when, text } of [...tips].sort((a, b) => specificity(a.when) - specificity(b.when))) {
-      const who = met[when];
-      // Sin punto final, como los textos de los factores con los que se mezcla.
-      if (who) lines.set(when, { parts: resolve(text.replace(/\.$/, ''), who.map((c) => nameOf(meta, c))) });
-    }
+    const met_ = [...tips]
+      .sort((a, b) => specificity(a.when) - specificity(b.when))
+      .filter(({ when }) => met[when]);
+    // Sin punto final, como los textos de los factores con los que se mezcla.
+    const tipLine = ({ text }: Tip, who: ChampId[]): Line =>
+      ({ parts: resolve(text.replace(/\.$/, ''), who.map((c) => nameOf(meta, c))) });
+    const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good).map((f) => {
-      const same = f.hit && sameAs(f.hit).find((c) => lines.has(c));
-      return same ? lines.get(same)! : factorLine(f, meta);
+      // Un matchup o sinergia medida se explica con lo que hace el campeón contra ese rival o junto a ese aliado.
+      const about = f.champ !== undefined
+        && met_.find((t) => !taken.has(t.when) && scopeOf(f.kind, t.when) && met[t.when]!.includes(f.champ!));
+      if (about) {
+        taken.add(about.when);
+        const line = tipLine(about, [f.champ!]);
+        return { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %)`] };
+      }
+      const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
+      if (same) {
+        taken.add(same.when);
+        return tipLine(same, met[same.when]!);
+      }
+      return factorLine(f, meta, met);
     });
-    return choose([...lines.values()], reasons, limit, used);
+    const rest = met_.filter((t) => !taken.has(t.when)).map((t) => tipLine(t, met[t.when]!));
+    return choose(rest, reasons, limit, used);
   };
 
-  const plan = guide ? resolve(guide.plan, []) : null;
   const pros = side(guide?.good ?? [], true, limits.pros);
   const cons = side(guide?.bad ?? [], false, limits.cons);
+  // Cómo se juega en general solo aparece si no hay nada propio de este draft.
+  const plan = guide && pros.length + cons.length === 0 ? resolve(guide.plan, []) : null;
   const empty = !plan && pros.length === 0 && cons.length === 0;
   const base = factors.find((f) => f.kind === 'base')?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
   return {

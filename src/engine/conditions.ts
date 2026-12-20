@@ -53,6 +53,8 @@ const ENEMY = {
   enemyPeel: [2, peels],
   enemyAD: [4, ad],
   enemyAP: [4, ap],
+  enemyADMost: [3, ad], // para nombrar a quienes cargan el daño en las reglas
+  enemyAPMost: [3, ap],
   enemyLate: [3, late],
 } satisfies Record<string, [number, Check]>;
 
@@ -68,6 +70,8 @@ const ALLY = {
   allyTank: [1, tank],
   allyAD: [4, ad],
   allyAP: [4, ap],
+  allyADMost: [2, ad],
+  allyAPMost: [2, ap],
 } satisfies Record<string, [number, Check]>;
 
 /** Se cumplen si ningún aliado lo tiene. */

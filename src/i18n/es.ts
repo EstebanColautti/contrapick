@@ -33,23 +33,24 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
 
 // x: campeón, d: AD/AP. `fixes` es el primer texto de la regla y `lacks` el segundo;
 // las reglas contra el enemigo (`counters`) tienen uno solo.
-export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean }) => string> = {
-  dmgBalance: ({ d, fixes }) => (fixes
-    ? `Equilibra el daño: tu equipo era casi todo ${d}`
-    : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`),
+// `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar.
+export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string }) => string> = {
+  dmgBalance: ({ d, fixes, who }) => (fixes
+    ? (who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo era casi todo ${d}`)
+    : (who ? `Con ${who}, casi todo el daño queda ${d}: al rival le basta una resistencia` : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`)),
   frontline: ({ fixes }) => (fixes
-    ? 'Aporta la primera línea que le faltaba al equipo'
+    ? 'Será la primera línea que el equipo no tenía'
     : 'El equipo queda sin primera línea'),
   engage: ({ fixes }) => (fixes
-    ? 'Aporta engage para iniciar peleas'
+    ? 'Abre las peleas, algo que nadie más del equipo hace'
     : 'El equipo queda sin forma de iniciar peleas'),
   peel: ({ x, fixes }) => (fixes ? `Protege a ${x}, que necesita peel` : `${x} queda sin protección`),
-  enemyDmg: ({ d }) => `El enemigo tiene casi todo daño ${d}: su resistencia rinde más`,
-  enemyHeal: () => 'Corta la curación, que el enemigo tiene de sobra',
-  enemyShields: () => 'Rompe los escudos, que el enemigo tiene de sobra',
-  enemyTanks: () => 'Su daño verdadero castiga a los tanques enemigos',
-  enemyDive: () => 'Protege a tu equipo del dive enemigo',
-  enemyPoke: () => 'Puede entrar rápido y castigar el poke enemigo',
+  enemyDmg: ({ d, who }) => (who ? `${who} pegan casi todo ${d}: su resistencia rinde más` : `El enemigo tiene casi todo daño ${d}: su resistencia rinde más`),
+  enemyHeal: ({ who }) => (who ? `Corta la curación de ${who}` : 'Corta la curación, que el enemigo tiene de sobra'),
+  enemyShields: ({ who }) => (who ? `Rompe los escudos de ${who}` : 'Rompe los escudos, que el enemigo tiene de sobra'),
+  enemyTanks: ({ who }) => (who ? `Su daño verdadero atraviesa a ${who}` : 'Su daño verdadero castiga a los tanques enemigos'),
+  enemyDive: ({ who }) => (who ? `Frena a ${who} cuando se lanzan sobre tu equipo` : 'Protege a tu equipo del dive enemigo'),
+  enemyPoke: ({ who }) => (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo'),
 };
 
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
