@@ -11,7 +11,7 @@ const champions: Record<ChampId, ChampInfo> = Object.fromEntries(
 );
 const team = (first: number) => Object.fromEntries(ROLES.map((r, i) => [r, String(first + i)])) as Record<Role, ChampId>;
 const match: ParsedMatch = { patch: '16.24', blue: team(1), red: team(6), blueWin: true, bans: [] };
-const meta = { champions } as Meta;
+const meta = { champions, off_role: 0 } as unknown as Meta;
 const emptyRoles = () =>
   Object.fromEntries(ROLES.map((r) => [r, { role: r, base: {}, lane: {}, vs: {}, syn: {} }])) as unknown as Record<Role, RoleData>;
 const value = (m: ParsedMatch, roles: Record<Role, RoleData>, f: (typeof FEATURES)[number]) =>
@@ -33,6 +33,7 @@ describe('features', () => {
 
   it('swapping sides flips every sign', () => {
     const named = {
+      off_role: 0,
       champions: { ...champions, '6': { id: 'Ashe', name: '' }, '7': { id: 'Zed', name: '' }, '8': { id: 'Lux', name: '' } },
     } as unknown as Meta;
     const roles = emptyRoles();

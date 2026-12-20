@@ -6,6 +6,26 @@ export const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
 export const K_RANGE: [number, number] = [100, 20_000];
 
+// Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
+// en línea recta hasta esta frecuencia de pick, donde los datos ya no muestran desventaja.
+const RARE_PICK = 0.002;
+// Con pocos datos se supone una desventaja de 3 puntos, con el peso de 500 partidas.
+const RARE_PRIOR = { d: -0.03, g: 500 };
+
+const rarity = (g: number, games: number): number => Math.max(0, 1 - g / games / RARE_PICK);
+
+/** Diferencia de winrate esperada de un campeón que nunca se juega en el rol. */
+export function rareDelta(champ: Iterable<WL>, games: number): number {
+  let num = RARE_PRIOR.d * RARE_PRIOR.g;
+  let den = RARE_PRIOR.g;
+  for (const [g, w] of champ) {
+    const t = rarity(g, games);
+    num += t * (w - 0.5 * g);
+    den += t * t * g;
+  }
+  return num / den;
+}
+
 export function shrink(g: number, k: number): number {
   return g / (g + k);
 }
@@ -68,9 +88,11 @@ export function buildPublished(
     .filter(([g]) => g >= MIN_GAMES)
     .map(([g, w]) => ({ g, d: w / g - 0.5, noise: 0.25 }));
   const baseK = estimateK(samples);
+  const rare = rareDelta(champ.values(), c.games);
   for (const [key, [g, w]] of champ) {
     const [a, r] = key.split('|') as [ChampId, Role];
-    roles[r].base[a] = round2((w / g - 0.5) * shrink(g, baseK) * 100);
+    const expected = rare * rarity(g, c.games);
+    roles[r].base[a] = round2((expected + (w / g - 0.5 - expected) * shrink(g, baseK)) * 100);
   }
 
   const pairs: Pair[] = [];
@@ -118,7 +140,7 @@ export function buildPublished(
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100) },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };

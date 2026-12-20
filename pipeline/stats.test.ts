@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_GAMES } from '../src/engine/config';
 import { ROLES, type ChampInfo, type Role } from '../src/shared/types';
-import { emptyCounts, type Counts } from './counts';
+import { emptyCounts, type Counts, type WL } from './counts';
 import { mulberry32 } from '../src/engine/rng';
-import { buildPublished, estimateK, K_RANGE, shrink } from './stats';
+import { buildPublished, estimateK, K_RANGE, rareDelta, shrink } from './stats';
 
 const champs: Record<string, ChampInfo> = {
   '1': { id: 'A', name: 'A' },
@@ -41,7 +41,29 @@ describe('formulas', () => {
   });
 });
 
+describe('rareDelta', () => {
+  // 10 000 partidas: la rareza se apaga en 20.
+  it('measures how much rarely played picks lose', () => {
+    const champ: WL[] = Array.from({ length: 2000 }, () => [10, 4.5]); // rareza 0.5, 5 puntos menos
+    expect(rareDelta(champ, 10_000)).toBeCloseTo(-0.094, 3); // sin el prior serían -0.1: el doble de rareza, el doble de desventaja
+  });
+
+  it('ignores common picks and falls back to 3 points', () => {
+    expect(rareDelta([[5000, 4000], [20, 20]], 10_000)).toBeCloseTo(-0.03, 10);
+    expect(rareDelta([], 0)).toBeCloseTo(-0.03, 10);
+  });
+});
+
 describe('buildPublished', () => {
+  it('a rarely played champion starts from the off-role winrate, a common one from 50 %', () => {
+    const c = base();
+    c.champ['3|TOP'] = [1, 1];
+    const { meta, roles } = build(c);
+    expect(meta.off_role).toBeLessThan(-2);
+    expect(roles.TOP.base['3']).toBeLessThan(-1.5);
+    expect(roles.JUNGLE.base['3']).toBe(0);
+  });
+
   it('lane delta is zero when pair matches expectation', () => {
     const c = base();
     c.lane['1|MIDDLE|2'] = [1000, 700]; // 60 % - 40 % + 50 %

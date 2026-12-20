@@ -15,7 +15,7 @@ const key = (name: string): ChampId => String(NAMES.indexOf(name) + 1);
 const MID = ['Ahri', 'Annie', 'Vladimir', 'Cassiopeia', 'Ánivia', 'Kog\'Maw'];
 
 const meta: Meta = {
-  generated: '', patch: '16.24', ddragon: '16.24.1', games: 20_000,
+  generated: '', patch: '16.24', ddragon: '16.24.1', off_role: -3, games: 20_000,
   champions: Object.fromEntries(NAMES.map((name) => [key(name), { id: `Id${key(name)}`, name }])),
   pick: {
     TOP: { [key('Ornn')]: 0.1 }, JUNGLE: {}, BOTTOM: {}, UTILITY: {},

@@ -2,12 +2,12 @@ import rawAttributes from '../data/attributes.json';
 import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
-import { GRADE_SLOPE, LOW_SAMPLE_PENALTY, MIN_GAMES, NEUTRAL, WEIGHTS } from './config';
+import { GRADE_SLOPE, MIN_GAMES, NEUTRAL, WEIGHTS } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 
 export interface Factor {
-  kind: 'lane' | 'vs' | 'syn' | 'base' | 'rule' | 'sample';
+  kind: 'lane' | 'vs' | 'syn' | 'base' | 'rule';
   points: number; // aporte ponderado; la suma de todos es `value`
   raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base)
   champ?: ChampId; // el otro campeón y su rol
@@ -80,12 +80,12 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     for (const [role, ally] of allies) {
       addStat('syn', data.syn[champ]?.[role]?.[ally], { champ: ally, role });
     }
-    addStat('base', data.base[champ]);
+    // Sin partidas en el rol: el winrate típico de los picks fuera de rol.
+    addStat('base', data.base[champ] ?? meta.off_role);
     for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta)], enemyAttrs)) {
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
     const lowSample = games(champ) < MIN_GAMES;
-    if (lowSample) factors.push({ kind: 'sample', points: LOW_SAMPLE_PENALTY });
     return { champ, value: factors.reduce((t, f) => t + f.points, 0), factors, lowSample };
   };
 

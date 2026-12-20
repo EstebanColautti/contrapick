@@ -3,7 +3,7 @@ import type { Meta, RoleData } from '../shared/types';
 
 const roles = () => ({ TOP: {}, JUNGLE: {}, MIDDLE: {}, BOTTOM: {}, UTILITY: {} });
 const meta: Meta = {
-  generated: '2026-12-20T12:00:00Z', patch: '16.24', ddragon: '16.24.1', games: 100,
+  generated: '2026-12-20T12:00:00Z', patch: '16.24', ddragon: '16.24.1', off_role: -3, games: 100,
   champions: {}, pick: roles(), games_in_role: roles(), ban: {},
 };
 const top: RoleData = { role: 'TOP', base: {}, lane: {}, vs: {}, syn: {} };

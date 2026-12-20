@@ -146,10 +146,10 @@ describe('winrate and note', () => {
   });
 
   test('low sample has no winrate and shows the note', () => {
-    const low = of(cand([stat('base', 2), stat('lane', 2, '1'), { kind: 'sample', points: -1 }], true));
+    const low = of(cand([stat('base', 2), stat('lane', 2, '1')], true));
     expect(low).toMatchObject({ winrate: null, note: SAMPLE_TEXT });
     expect(low.pros).toHaveLength(1);
-    expect(of(cand([{ kind: 'sample', points: -1 }], true))).toMatchObject({ pros: [], cons: [], note: SAMPLE_TEXT });
+    expect(of(cand([stat('base', -3)], true))).toMatchObject({ pros: [], cons: [], note: SAMPLE_TEXT });
   });
 
   test('neutral text only when nothing remains', () => {
