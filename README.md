@@ -6,11 +6,12 @@ Ejercicio de last pick para League of Legends. Draft con bans y 9 picks, 30 s pa
 
 ```
 npm install
+npm run sample-data
 npm run dev
 npm test
 ```
 
-Los comandos `npm run pipeline` y `npm run sample-data` llegan con el pipeline.
+`sample-data` genera datos de muestra en `public/data/`. Con datos reales: `npm run pipeline -- --state state.json.gz --out public/data --budget-min 60`, con la clave de Riot en la variable de entorno `RIOT_API_KEY`.
 
 ## Aviso legal
 
