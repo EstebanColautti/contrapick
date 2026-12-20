@@ -42,6 +42,10 @@ export interface ChampAttrs {
   sustain: 0 | 1 | 2 | 3; antiHeal: 0 | 1 | 2 | 3; shields: 0 | 1 | 2 | 3; shieldBreak: 0 | 1 | 2 | 3;
   trueDamage: 0 | 1 | 2 | 3; poke: 0 | 1 | 2 | 3; dive: 0 | 1 | 2 | 3;
   mobility: 0 | 1 | 2 | 3; // 0 = sin escape. No afecta la nota
+  // Solo para explicar el plan de partida; no afectan la nota.
+  interrupt: 0 | 1 | 2 | 3; // control que corta canalizaciones y desplazamientos
+  channel: 0 | 1 | 2 | 3; // habilidad clave que se canaliza o se carga quieta
+  split: 0 | 1 | 2 | 3; // presión lateral en solitario
   review?: true; // campeón nuevo o dudoso, por revisar
 }
 export type Team = Record<Role, ChampId | null>;

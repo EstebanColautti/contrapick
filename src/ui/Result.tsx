@@ -6,6 +6,7 @@ import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
 import { Explain } from './Explain';
+import { GamePlanView } from './GamePlanView';
 import { JungleDuel } from './JungleDuel';
 
 const SHORT = 5;
@@ -170,6 +171,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         <h2 id="why">{pick ? UI.whyTitle : UI.lineupsTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
+        {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
         <div className="lineups">
           {SIDES.map((side) => <Lineup key={side} side={side} draft={draft} meta={meta} champ={champ} />)}

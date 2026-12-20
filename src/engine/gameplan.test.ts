@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, test } from 'vitest';
+import rawAttributes from '../data/attributes.json';
+import { ROLES, type ChampAttrs, type ChampId, type Draft, type JungleProfile, type Meta, type Team } from '../shared/types';
+import { NEUTRAL } from './config';
+import { gamePlan, phases, readTeam } from './gameplan';
+
+// Atributos propios de la prueba, para no depender de los valores del archivo.
+const attributes = rawAttributes as unknown as Record<string, ChampAttrs>;
+const ENEMIES = ['e1', 'e2', 'e3', 'e4', 'e5'];
+const ALLIES = ['a1', 'a2', 'a3', 'a4', 'me'];
+const ids = [...ENEMIES, ...ALLIES];
+const jungle = (invade: number, duels: number): JungleProfile =>
+  ({ clear: 60, ganks: 1, duels, presence: 0.5, objectives: 5, invade });
+const meta = {
+  champions: Object.fromEntries(ids.map((c) => [c, { id: `test-${c}`, name: c }])),
+  jungle: {} as Record<ChampId, JungleProfile>,
+} as unknown as Meta;
+
+// El jugador es JUNGLE en azul; su rival de jungla es e2.
+const draft: Draft = {
+  playerSide: 'blue', playerRole: 'JUNGLE', bans: { blue: [], red: [] },
+  blue: { TOP: 'a1', JUNGLE: null, MIDDLE: 'a2', BOTTOM: 'a3', UTILITY: 'a4' },
+  red: Object.fromEntries(ROLES.map((r, i) => [r, ENEMIES[i]!])) as Team,
+};
+const setAttrs = (changes: Record<ChampId, Partial<ChampAttrs>>) => {
+  for (const c of ids) attributes[`test-${c}`] = { ...NEUTRAL, ...changes[c] };
+};
+afterEach(() => {
+  for (const c of ids) delete attributes[`test-${c}`];
+  meta.jungle = {};
+});
+const some = (cs: string[], a: Partial<ChampAttrs>) => Object.fromEntries(cs.map((c) => [c, a]));
+const members = (cs: string[]) => cs.map((c): [ChampId, ChampAttrs] => [c, attributes[`test-${c}`]!]);
+const texts = () => gamePlan(draft, meta, 'me').lines.map((l) => `${l.tone} ${l.text}`);
+
+describe('team style', () => {
+  test('a team that stands out in one style takes it, with the champions that make it', () => {
+    setAttrs({ ...some(['e1', 'e2', 'e3'], { poke: 3 }), e4: { poke: 2 } });
+    expect(readTeam(members(ENEMIES))).toEqual({ style: 'poke', who: ['e1', 'e2', 'e3', 'e4'] });
+  });
+
+  test('a team that stands out in nothing has no clear style', () => {
+    setAttrs(some(ENEMIES, { engage: 0, frontline: 1, peel: 0, cc: 0 }));
+    expect(readTeam(members(ENEMIES)).style).toBeNull();
+  });
+});
+
+test('phases go to the team that leads in each one by 2 or more', () => {
+  setAttrs({ ...some(ENEMIES, { scaling: 'early' }), ...some(ALLIES, { scaling: 'late' }) });
+  expect(phases(members(ALLIES), members(ENEMIES))).toEqual({ early: 'enemy', mid: 'even', late: 'ally' });
+});
+
+describe('lines', () => {
+  test('a late pick against an early enemy has to survive the early game', () => {
+    setAttrs({ ...some(ENEMIES, { scaling: 'early' }), me: { scaling: 'late' } });
+    expect(texts()).toContain('bad El rival es más fuerte en early (e1, e2 y e3): me debe aguantar hasta su late');
+  });
+
+  test('cutting channels, and having them cut', () => {
+    setAttrs({ e3: { channel: 2 }, me: { interrupt: 2 } });
+    expect(texts()).toContain('good me tiene control para cortar las canalizaciones de e3');
+    setAttrs({ ...some(['e1', 'e4'], { interrupt: 2 }), me: { channel: 2 } });
+    expect(texts()).toContain('bad e1 y e4 tienen control de sobra para cortar lo que me canaliza');
+  });
+
+  test('jungle priority comes from lanes that clear fast and are not late', () => {
+    setAttrs(some(['a1', 'a2'], { waveclear: 2 }));
+    expect(texts()).toContain('good a1 y a2 ganan prioridad en sus líneas: puedes invadir y pelear los primeros objetivos');
+    setAttrs(some(['a1', 'a2', 'a3'], { waveclear: 0 }));
+    expect(texts()).toContain('bad Ninguna línea tiene prioridad clara: invadir es arriesgado y conviene jugar del lado propio');
+  });
+
+  test('invades and defending them use the measured jungle numbers', () => {
+    setAttrs({});
+    meta.jungle = { me: jungle(15, 1.5), e2: jungle(10, 1), x: jungle(10, 1), y: jungle(10, 1) };
+    expect(texts()).toContain('good me invade mucho: 15 campamentos rivales por partida, contra 10 de e2');
+    meta.jungle = { me: jungle(9, 0.8), e2: jungle(15, 1.5), x: jungle(10, 1), y: jungle(10, 1) };
+    expect(texts()).toContain('bad e2 invade seguido (15 campamentos rivales por partida) y me pierde el duelo: necesita a su mid cerca');
+  });
+
+  test('a split pusher can pressure a side lane', () => {
+    setAttrs({ me: { split: 2 } });
+    expect(texts()).toContain('good me puede presionar solo un costado y obligar a un rival a responderle');
+  });
+});

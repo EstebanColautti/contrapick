@@ -1,5 +1,6 @@
 import type { JungleStat, Role } from '../shared/types';
 import type { RuleId } from '../engine/rules';
+import type { Phase, Style } from '../engine/gameplan';
 
 export const PRODUCT = 'Contrapick';
 
@@ -53,6 +54,46 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
   enemyPoke: ({ who }) => (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo'),
 };
 
+export const STYLE_NAMES: Record<Style, string> = {
+  teamfight: 'Pelea en grupo', poke: 'Poke y asedio', pick: 'Picks', dive: 'Dive', protect: 'Proteger al tirador', split: 'Split push',
+};
+export const PHASE_NAMES: Record<Phase, string> = { early: 'Early', mid: 'Mid', late: 'Late' };
+
+type Pair = (who: string, c: string) => string | null;
+export const PLAN_TEXTS = {
+  fits: {
+    teamfight: (w, c) => `Tu equipo pelea de frente con ${w}, y ${c} suma a esa pelea en grupo`,
+    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, y ${c} suma alcance al asedio`,
+    pick: (w, c) => `Tu equipo caza rivales sueltos con ${w}, y ${c} suma control o daño para rematarlos`,
+    dive: (w, c) => `Tu equipo se lanza sobre la retaguardia con ${w}, y ${c} llega con ellos`,
+    protect: (w, c) => `Tu equipo juega a proteger al tirador con ${w}, y ${c} encaja en ese plan`,
+    split: (w, c) => `${w} presionan solos un costado, y ${c} también puede hacerlo`,
+  } satisfies Record<Style, Pair>,
+  clash: {
+    teamfight: (w, c) => `Tu equipo quiere pelear junto con ${w}, y ${c} rinde más solo en un costado`,
+    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, pero ${c} quiere pelear de cerca`,
+    pick: () => null,
+    dive: () => null,
+    protect: (w, c) => `Tu equipo juega a proteger con ${w}, y ${c} se lanza adelante sin cubrir a nadie`,
+    split: () => null,
+  } satisfies Record<Style, Pair>,
+  surviveEarly: (w: string, c: string) => `El rival es más fuerte en early (${w}): ${c} debe aguantar hasta su late`,
+  matchEarly: (w: string, c: string) => `El rival es fuerte en early (${w}), y ${c} le responde en esa misma fase`,
+  closeEarly: (w: string, c: string) => `El rival escala mejor (${w}): ${c} debe cerrar la partida antes`,
+  matchLate: (w: string, c: string) => `El rival escala (${w}), y ${c} también llega fuerte al late`,
+  pushEarly: (w: string, c: string) => `Con ${w}, tu equipo pega más en early, y ${c} ayuda a sacar ventaja antes`,
+  bridgeLate: (w: string, c: string) => `${c} da fuerza temprana mientras ${w} llegan a su late`,
+  junglePrio: (w: string) => `${w} ganan prioridad en sus líneas: puedes invadir y pelear los primeros objetivos`,
+  jungleNoPrio: 'Ninguna línea tiene prioridad clara: invadir es arriesgado y conviene jugar del lado propio',
+  midPrio: (c: string, j: string) => `${c} limpia rápido la oleada y deja a ${j} llegar primero al río`,
+  invades: (c: string, v: string, r: string, rv: string) => `${c} invade mucho: ${v} campamentos rivales por partida, contra ${rv} de ${r}`,
+  holdsInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida), pero ${c} gana más duelos y puede defenderse`,
+  losesInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida) y ${c} pierde el duelo: necesita a su mid cerca`,
+  interrupts: (c: string, w: string) => `${c} tiene control para cortar las canalizaciones de ${w}`,
+  interrupted: (w: string, c: string) => `${w} tienen control de sobra para cortar lo que ${c} canaliza`,
+  splits: (c: string) => `${c} puede presionar solo un costado y obligar a un rival a responderle`,
+};
+
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
@@ -91,6 +132,12 @@ export const UI = {
     grade >= 4.5 ? 'Pick ideal' : grade >= 3.5 ? 'Buen pick' : grade >= 2 ? 'Pick discutible' : 'Hubo opciones mucho mejores',
   whyTitle: 'Por qué',
   lineupsTitle: 'El draft',
+  planTitle: 'Plan de partida',
+  planAlly: 'Tu equipo',
+  planEnemy: 'Rival',
+  planNone: 'Sin plan claro',
+  planPhases: 'Quién pega más en cada fase',
+  planEdge: { ally: 'Tu equipo', enemy: 'Rival', even: 'Parejo' },
   role: 'Rol',
   randomRole: 'Aleatorio',
   time: 'Tiempo',

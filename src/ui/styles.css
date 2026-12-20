@@ -1646,6 +1646,122 @@ h1:focus {
   font-weight: 700;
 }
 
+.gameplan {
+  display: grid;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.gameplan h3 {
+  font-size: var(--t-lg);
+}
+
+.plan-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.plan-team {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--panel);
+  box-shadow: inset 3px 0 0 var(--side);
+}
+
+.plan-ally {
+  --side: var(--ally);
+}
+
+.plan-enemy {
+  --side: var(--enemy);
+}
+
+.plan-team span {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.plan-team strong {
+  font-size: var(--t-md);
+  font-stretch: 87%;
+  font-weight: 700;
+}
+
+/* Tres tramos: cada uno se tiñe del equipo que pega más en esa fase. */
+.phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.phase {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  background: var(--panel);
+  box-shadow: inset 0 -3px 0 var(--edge, var(--line));
+  transition: background 0.3s var(--ease);
+}
+
+.phase span {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.phase strong {
+  font-size: var(--t-sm);
+  font-weight: 650;
+}
+
+.edge-ally {
+  --edge: var(--ally);
+  background: color-mix(in srgb, var(--ally) 16%, var(--panel));
+}
+
+.edge-enemy {
+  --edge: var(--enemy);
+  background: color-mix(in srgb, var(--enemy) 16%, var(--panel));
+}
+
+.edge-even strong {
+  color: var(--muted);
+}
+
+.plan-lines {
+  display: grid;
+  gap: 10px;
+  font-size: var(--t-md);
+  line-height: 1.55;
+}
+
+.plan-lines li {
+  position: relative;
+  padding-left: 22px;
+  text-wrap: pretty;
+}
+
+.plan-lines li::before {
+  position: absolute;
+  top: 0.55em;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  background: var(--tone);
+  content: '';
+  transform: rotate(45deg);
+}
+
+.tone-good {
+  --tone: var(--gold);
+}
+
+.tone-bad {
+  --tone: var(--red);
+}
+
 .pool-verdict {
   padding: 12px 16px;
   background: rgb(61 191 174 / 0.08);
