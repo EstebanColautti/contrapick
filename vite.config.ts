@@ -12,7 +12,12 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: 'jsdom', environment: 'jsdom', include: ['src/ui/**/*.test.{ts,tsx}'] },
+        test: {
+          name: 'jsdom',
+          environment: 'jsdom',
+          include: ['src/ui/**/*.test.{ts,tsx}'],
+          execArgv: ['--no-experimental-webstorage'], // el localStorage de Node tapa el de jsdom
+        },
       },
     ],
   },

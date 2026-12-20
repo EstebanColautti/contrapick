@@ -58,3 +58,22 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
 
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
+
+export const UI = {
+  champSelect: 'Selección de campeón',
+  teams: { blue: 'Equipo azul', red: 'Equipo rojo' },
+  bans: { blue: 'Bans del equipo azul', red: 'Bans del equipo rojo' },
+  yourPick: 'Tu pick',
+  timeLeft: 'Tiempo restante',
+  secondsLeft: (n: number) => `Quedan ${n} segundos`,
+  timeUp: 'Se acabó el tiempo',
+  mute: 'Silenciar',
+  search: 'Buscar campeón',
+  roleFilter: 'Filtrar por rol',
+  allRoles: 'Todos',
+  hideUnavailable: 'Ocultar no disponibles',
+  champions: 'Campeones',
+  unavailable: { banned: 'baneado', picked: 'elegido' },
+  noResults: 'Ningún campeón coincide. Borra la búsqueda o cambia de rol.',
+  lock: 'Fijar',
+} as const;
