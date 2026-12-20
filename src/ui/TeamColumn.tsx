@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Meta, type Role, type Side, type Team } from '../shared/types';
-import { ChampImage } from './ChampImage';
+import { ChampArt, ChampImage } from './ChampImage';
 
 export interface PlayerSlot {
   role: Role;
@@ -29,6 +29,7 @@ export const TeamColumn = memo(function TeamColumn({ side, team, meta, player }:
               data-testid={mine ? 'player-slot' : undefined}
             >
               <div className="slot-body">
+                {champ && <ChampArt key={`art-${champ}`} meta={meta} champ={champ} className="slot-art" />}
                 <span className="slot-portrait">
                   {champ && <ChampImage key={champ} meta={meta} champ={champ} />}
                 </span>

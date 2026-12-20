@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { PRODUCT, ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type Role } from '../shared/types';
+import { Logo } from './Logo';
 
 export type RoleChoice = Role | 'RANDOM';
 const SECONDS = [30, 40] as const;
@@ -54,9 +55,20 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, onRole, o
 }) {
   return (
     <main className="setup">
-      <h1 ref={headingRef} tabIndex={-1}>{PRODUCT}</h1>
-      <p>{UI.intro}</p>
-      <form
+      <div className="setup-hero">
+        <p className="brand"><Logo size={44} />{PRODUCT}</p>
+        <h1 ref={headingRef} tabIndex={-1}>{UI.tagline}</h1>
+        <p className="setup-intro">{UI.intro}</p>
+        {/* Nueve lugares ocupados y el décimo, el tuyo, vacío. */}
+        <div className="draft-motif" aria-hidden="true">
+          {[0, 1].map((team) => (
+            <span key={team} className={`motif-team motif-${team ? 'red' : 'blue'}`}>
+              {[0, 1, 2, 3, 4].map((i) => <span key={i} className={team === 0 && i === 3 ? 'motif-slot is-yours' : 'motif-slot'} />)}
+            </span>
+          ))}
+        </div>
+      </div>
+      <form className="setup-panel"
         onSubmit={(e) => {
           e.preventDefault();
           onStart();

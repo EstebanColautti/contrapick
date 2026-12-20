@@ -3,7 +3,7 @@ import { playsRole } from '../engine/roles';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
-import { ChampImage } from './ChampImage';
+import { ChampArt, ChampImage } from './ChampImage';
 import { matches, sortedByName } from './champions';
 import { sound } from './sound';
 import { TeamColumn, type PlayerSlot } from './TeamColumn';
@@ -185,6 +185,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
       <TeamColumn side="blue" team={draft.blue} meta={meta} player={draft.playerSide === 'blue' ? player : null} />
 
       <div className="picker" inert={ended !== null}>
+        {shown && <ChampArt key={shown} meta={meta} champ={shown} className="picker-art" />}
         <div className="filters">
           <input
             type="search"
