@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { generateDraft } from '../engine/draft';
 import { mulberry32 } from '../engine/rng';
-import { scoreDraft, type Ranking } from '../engine/score';
+import { gradePick, scoreDraft, type Ranking } from '../engine/score';
 import { LEGAL, ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } from '../shared/types';
 
@@ -34,6 +34,7 @@ let App: typeof import('./App').App;
 let sound: typeof import('./sound').sound;
 
 beforeEach(async () => {
+  localStorage.clear();
   vi.resetModules(); // la caché de datos vive en el módulo
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
   vi.stubGlobal('fetch', fetchMock);
@@ -269,4 +270,167 @@ test('works under StrictMode and leaves no timer behind', async () => {
   expect(vi.getTimerCount()).toBeGreaterThan(0);
   unmount();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+describe('pool', () => {
+  const usePool = () => screen.getByRole<HTMLInputElement>('checkbox', { name: UI.usePool });
+  const storedPool = () => JSON.parse(localStorage.getItem('contrapick.pool')!) as Record<Role, ChampId[]>;
+  const comma = (n: number) => n.toFixed(1).replace('.', ',');
+  const valueOf = (term: string) => screen.getByText(term).nextElementSibling!.textContent;
+
+  // El draft de la semilla, con `pool` guardado para el rol del jugador.
+  function seeded(pool: (r: Ranking) => ChampId[], on = true) {
+    const { draft, ranking } = expected(mulberry32(SEED));
+    localStorage.setItem('contrapick.pool', JSON.stringify({ ...perRole([]), [draft.playerRole]: pool(ranking) }));
+    localStorage.setItem('contrapick.usePool', String(on));
+    return { ranking, role: ROLE_NAMES[draft.playerRole], playerRole: draft.playerRole };
+  }
+  async function play(champ: ChampId) {
+    await click(UI.start);
+    await lock(champ);
+    await advance(900);
+  }
+
+  test('result shows pool best and absolute best', async () => {
+    const { ranking } = seeded((r) => [r.eligible[6]!.champ, r.eligible[3]!.champ]);
+    const [best, reference, pick] = [ranking.best, ranking.eligible[3]!, ranking.eligible[6]!];
+    render(<App seed={SEED} />);
+    expect(usePool().checked).toBe(true);
+    await play(pick.champ);
+
+    const grade = comma(gradePick(ranking, pick.champ, [reference.champ]).grade);
+    expect(grade).not.toBe(comma(pick.grade));
+    expect(heading().textContent).toContain(grade);
+    expect(valueOf(UI.poolBest)).toBe(nameOf(reference.champ));
+    expect(valueOf(UI.absoluteBest)).toContain(nameOf(best.champ));
+    expect(valueOf(UI.absoluteBest)).toContain(UI.poolDiff(comma(best.value - reference.value)));
+    expect(screen.getByText(UI.poolGradeNote)).toBeTruthy();
+    await click(UI.more);
+    expect(rows()[6]!.textContent).toContain(comma(pick.grade)); // la lista sigue contra el mejor de todos
+  });
+
+  test('when the pool holds the best overall, the result only says so', async () => {
+    const { ranking } = seeded((r) => [r.best.champ]);
+    render(<App seed={SEED} />);
+    await play(ranking.eligible[2]!.champ);
+    expect(screen.getByText(UI.poolWasBest(nameOf(ranking.best.champ)))).toBeTruthy();
+    expect(screen.queryByText(UI.absoluteBest)).toBeNull();
+    expect(screen.queryByText(UI.poolGradeNote)).toBeNull();
+  });
+
+  test('pool on without usable champions says so and grades against the best overall', async () => {
+    const { ranking, role } = seeded(() => ['desconocido']);
+    const pick = ranking.eligible[2]!;
+    render(<App seed={SEED} />);
+    await play(pick.champ);
+    expect(heading().textContent).toContain(comma(pick.grade));
+    expect(screen.getByText(UI.poolUnused(role))).toBeTruthy();
+    expect(screen.queryByText(UI.poolBest)).toBeNull();
+  });
+
+  test('pool off behaves as before', async () => {
+    const { ranking } = seeded((r) => [r.eligible[6]!.champ], false);
+    const pick = ranking.eligible[8]!;
+    render(<App seed={SEED} />);
+    expect(usePool().checked).toBe(false);
+    await play(pick.champ);
+    expect(heading().textContent).toContain(comma(pick.grade));
+    expect(screen.getByRole('main').textContent).not.toContain('pool');
+  });
+
+  test('the grade uses the pool from the start of the draft', async () => {
+    const { ranking, role, playerRole } = seeded((r) => [r.eligible[6]!.champ]);
+    const [added, kept] = [ranking.eligible[1]!.champ, ranking.eligible[6]!.champ];
+    render(<App seed={SEED} />);
+    await click(UI.start);
+    await click(UI.poolStar(nameOf(added), role));
+    await click(UI.poolStar(nameOf(kept), role));
+    expect(storedPool()[playerRole]).toEqual([added]);
+    await lock(kept);
+    await advance(900);
+    expect(heading().textContent).toContain('5,0');
+    expect(valueOf(UI.poolBest)).toBe(nameOf(kept));
+  });
+
+  test('a timeout still shows the best of the pool', async () => {
+    const { ranking } = seeded((r) => [r.eligible[3]!.champ]);
+    render(<App seed={SEED} />);
+    await click(UI.start);
+    await expire();
+    expect(heading().textContent).toContain('0,0');
+    expect(valueOf(UI.poolBest)).toBe(nameOf(ranking.eligible[3]!.champ));
+  });
+
+  test('marking champions does not turn the pool on, and emptying it turns it off', async () => {
+    localStorage.setItem('contrapick.usePool', 'true'); // quedó activo con el pool vacío
+    render(<App seed={SEED} />);
+    expect(usePool().disabled).toBe(true);
+    expect(usePool().checked).toBe(false);
+    expect(screen.getByText(UI.emptyPoolHint)).toBeTruthy();
+
+    await click(UI.myPool);
+    await click(nameOf('1'));
+    await click(UI.poolBack);
+    expect(usePool().disabled).toBe(false);
+    expect(usePool().checked).toBe(false);
+    expect(localStorage.getItem('contrapick.usePool')).toBe('false');
+    fireEvent.click(usePool());
+    expect(usePool().checked).toBe(true);
+    expect(localStorage.getItem('contrapick.usePool')).toBe('true');
+
+    await click(UI.myPool);
+    await click(nameOf('1'));
+    await click(UI.poolBack);
+    expect(usePool().disabled).toBe(true);
+    expect(localStorage.getItem('contrapick.usePool')).toBe('false');
+  });
+
+  test('the editor marks champions per role, with search, counts and focus', async () => {
+    served = { ...meta, pick: { ...perRole(perChamp(0)), TOP: { 1: 0.1, 2: 0.1 }, MIDDLE: { 3: 0.1 } } };
+    localStorage.setItem('contrapick.pool', JSON.stringify({ ...perRole([]), TOP: ['9', 'desconocido'] }));
+    render(<App seed={SEED} />);
+    await click(UI.myPool);
+    expect(heading().textContent).toBe(UI.myPool);
+    expect(document.activeElement).toBe(heading());
+
+    const list = () => [...screen.getByRole('list', { name: UI.champions }).querySelectorAll('button')].map((b) => b.textContent);
+    const tab = (role: Role, n: number) => button(`${ROLE_NAMES[role]} ${n} ${UI.poolCount(n)}`);
+    const search = (value: string) =>
+      fireEvent.change(screen.getByRole('searchbox', { name: UI.search }), { target: { value } });
+    expect(list()).toEqual(['Campeón 1', 'Campeón 2', 'Campeón 9']);
+    expect(tab('TOP', 1).getAttribute('aria-pressed')).toBe('true');
+
+    await click('Campeón 2');
+    expect(button('Campeón 2').getAttribute('aria-pressed')).toBe('true');
+    await click('Campeón 9');
+    expect(list()).toContain('Campeón 9'); // desmarcarlo no lo quita de la vista
+    expect(storedPool().TOP).toEqual(['desconocido', '2']);
+
+    fireEvent.click(tab('MIDDLE', 0));
+    expect(list()).toEqual(['Campeón 3']);
+    fireEvent.click(screen.getByRole('checkbox', { name: UI.allRoles }));
+    expect(list()).toHaveLength(80);
+    expect(list().slice(0, 2)).toEqual(['Campeón 3', 'Campeón 1']);
+    search('campeon 44');
+    expect(list()).toEqual(['Campeón 44']);
+    await click('Campeón 44');
+    expect(tab('MIDDLE', 1)).toBeTruthy();
+    expect(storedPool()).toMatchObject({ TOP: ['desconocido', '2'], MIDDLE: ['44'] });
+    search('xyz');
+    expect(screen.getByText(UI.noResults)).toBeTruthy();
+
+    await click(UI.poolBack);
+    expect(document.activeElement).toBe(heading());
+    expect(button(UI.start)).toBeTruthy();
+  });
+
+  test('without data the editor offers a retry that returns to it', async () => {
+    served = null;
+    render(<App seed={SEED} />);
+    await click(UI.myPool);
+    expect(heading().textContent).toBe(UI.noData);
+    served = meta;
+    await click(UI.retry);
+    expect(heading().textContent).toBe(UI.myPool);
+  });
 });

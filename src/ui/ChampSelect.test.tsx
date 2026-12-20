@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { UI } from '../i18n/es';
 import type { ChampId, Draft, Meta } from '../shared/types';
@@ -56,16 +56,22 @@ function advance(ms: number) {
   });
 }
 
-function setup(strict = false) {
+function Screen({ onDone, initialPool }: { onDone: (champ: ChampId | null) => void; initialPool: ChampId[] }) {
+  const [pool, setPool] = useState(initialPool);
+  const toggle = (c: ChampId) => setPool((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
+  return <ChampSelect draft={draft} meta={meta} totalMs={30_000} pool={pool} onTogglePool={toggle} onDone={onDone} />;
+}
+
+function setup(strict = false, pool: ChampId[] = []) {
   const onDone = vi.fn<(champ: ChampId | null) => void>();
-  const screenEl = <ChampSelect draft={draft} meta={meta} totalMs={30_000} onDone={onDone} />;
+  const screenEl = <Screen onDone={onDone} initialPool={pool} />;
   const view = render(strict ? <StrictMode>{screenEl}</StrictMode> : screenEl);
   return { ...view, onDone };
 }
 
 const grid = () => screen.getByRole('list', { name: UI.champions });
 const champ = (name: string) => within(grid()).getByRole<HTMLButtonElement>('button', { name });
-const champNames = () => within(grid()).queryAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+const champNames = () => [...grid().querySelectorAll('.champ')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
 const search = () => screen.getByRole<HTMLInputElement>('searchbox', { name: UI.search });
 const lockButton = () => screen.getByRole<HTMLButtonElement>('button', { name: UI.lock });
 const role = (name: string) => screen.getByRole('button', { name });
@@ -290,4 +296,86 @@ test('the name stays readable when a portrait fails to load', () => {
   fireEvent.error(slot().querySelector('img')!);
   fireEvent.click(champ('Cassiopeia'));
   expect(slot().querySelector('img')).not.toBeNull();
+});
+
+const star = (name: string) => within(grid()).getByRole<HTMLButtonElement>('button', { name: UI.poolStar(name, 'Mid') });
+const pressed = (el: Element) => el.getAttribute('aria-pressed');
+
+test('star toggles the pool without selecting the champion', () => {
+  setup();
+  expect(pressed(star('Vladimir'))).toBe('false');
+  expect(star('Vladimir').closest('.champ')).toBeNull();
+  fireEvent.click(star('Vladimir'));
+  expect(pressed(star('Vladimir'))).toBe('true');
+  expect(pressed(star('Cassiopeia'))).toBe('false');
+  expect(pressed(champ('Vladimir'))).toBe('false');
+  expect(lockButton().disabled).toBe(true);
+  fireEvent.click(star('Vladimir'));
+  expect(pressed(star('Vladimir'))).toBe('false');
+});
+
+test('star works on banned champions and marks for the player role under any filter', () => {
+  setup();
+  fireEvent.click(star('Ahri'));
+  expect(pressed(star('Ahri'))).toBe('true');
+  fireEvent.click(role('Top'));
+  fireEvent.click(star('Ornn'));
+  fireEvent.click(role(UI.myPool));
+  expect(champNames()).toEqual(['Ahri, baneado', 'Ornn']);
+});
+
+test('after clicking a star with the mouse, Enter locks the selection', () => {
+  const { onDone } = setup();
+  fireEvent.click(champ('Vladimir'));
+  act(() => search().focus());
+  fireEvent.mouseDown(star('Cassiopeia'));
+  fireEvent.click(star('Cassiopeia'));
+  expect(document.activeElement).toBe(root());
+  enter(document.activeElement!);
+  expect(onDone.mock.calls).toEqual([[key('Vladimir')]]);
+  expect(pressed(star('Cassiopeia'))).toBe('true');
+});
+
+test('Enter on a star does not lock', () => {
+  const { onDone } = setup();
+  fireEvent.click(champ('Vladimir'));
+  act(() => star('Cassiopeia').focus());
+  enter(star('Cassiopeia'));
+  expect(onDone).not.toHaveBeenCalled();
+});
+
+test('pool filter shows only starred champions', () => {
+  setup(false, [key('Vladimir'), key('Ornn'), 'desconocido']);
+  fireEvent.click(role(UI.myPool));
+  expect(pressed(role(UI.myPool))).toBe('true');
+  expect(pressed(role('Mid'))).toBe('false');
+  expect(champNames()).toEqual(['Ornn', 'Vladimir']);
+  fireEvent.change(search(), { target: { value: 'xyz' } });
+  expect(screen.getByText(UI.noResults)).toBeTruthy();
+});
+
+test('an empty pool says how to add champions', () => {
+  setup(false, ['desconocido']);
+  fireEvent.click(role(UI.myPool));
+  expect(screen.getByText(UI.poolEmpty('Mid'))).toBeTruthy();
+});
+
+test('removing a star under the pool filter keeps the keyboard working', () => {
+  const { onDone } = setup(false, [key('Vladimir'), key('Cassiopeia')]);
+  fireEvent.click(champ('Cassiopeia'));
+  fireEvent.click(role(UI.myPool));
+  act(() => star('Vladimir').focus());
+  fireEvent.click(star('Vladimir'));
+  expect(champNames()).toEqual(['Cassiopeia']);
+  expect(document.activeElement).toBe(root());
+  enter(document.activeElement!);
+  expect(onDone.mock.calls).toEqual([[key('Cassiopeia')]]);
+});
+
+test('removing a star under the pool filter clears its preview', () => {
+  setup(false, [key('Vladimir')]);
+  fireEvent.click(role(UI.myPool));
+  fireEvent.mouseOver(champ('Vladimir'));
+  fireEvent.click(star('Vladimir'));
+  expect(slot().textContent).not.toContain('Vladimir');
 });

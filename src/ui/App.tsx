@@ -7,6 +7,8 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role } from '../shared
 import { ChampSelect } from './ChampSelect';
 import { Footer } from './Footer';
 import { loadMeta, loadRole, NoDataError } from './loadData';
+import { isEmptyPool, loadPool, loadUsePool, savePool, saveUsePool, type Pool } from './pool';
+import { PoolEditor } from './PoolEditor';
 import { Result } from './Result';
 import { Setup, type RoleChoice, type Seconds } from './Setup';
 import { sound } from './sound';
@@ -18,10 +20,13 @@ interface Round {
   meta: Meta;
   draft: Draft;
   ranking: Ranking;
+  pool: ChampId[] | null; // el del inicio del draft; null: no se usa
 }
 
 type Screen =
-  | { kind: 'setup' | 'loading' | 'noData' }
+  | { kind: 'setup' | 'loading' }
+  | { kind: 'noData'; retry: 'draft' | 'pool' }
+  | { kind: 'pool'; meta: Meta }
   | { kind: 'pick'; round: Round }
   | { kind: 'result'; round: Round; champ: ChampId | null };
 
@@ -35,6 +40,8 @@ export function App({ seed }: { seed?: number }) {
   const [rng] = useState(() => mulberry32(seed ?? seedFromUrl() ?? Date.now()));
   const [choice, setChoice] = useState<RoleChoice>('RANDOM');
   const [seconds, setSeconds] = useState<Seconds>(30);
+  const [pool, setPool] = useState(loadPool);
+  const [usePool, setUsePool] = useState(() => loadUsePool() && !isEmptyPool(pool));
   const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
   const heading = useRef<HTMLHeadingElement>(null);
   const runId = useRef(0); // solo la última carga iniciada puede cambiar la pantalla
@@ -54,32 +61,56 @@ export function App({ seed }: { seed?: number }) {
     heading.current?.focus({ preventScroll: true });
   }, [screen.kind]);
 
-  const start = async () => {
+  const changeUsePool = (on: boolean) => {
+    setUsePool(on);
+    saveUsePool(on);
+  };
+
+  const togglePool = (role: Role, champ: ChampId) => {
+    const ids = pool[role];
+    const next: Pool = { ...pool, [role]: ids.includes(champ) ? ids.filter((c) => c !== champ) : [...ids, champ] };
+    setPool(next);
+    savePool(next);
+    changeUsePool(usePool && !isEmptyPool(next)); // vacío se apaga, para que no se active solo al volver a marcar
+  };
+
+  // `prepare` devuelve null si se abandonó la carga.
+  const load = async (retry: 'draft' | 'pool', prepare: (left: () => boolean) => Promise<Screen | null>) => {
     const id = ++runId.current;
     const left = () => id !== runId.current;
-    sound.unlock();
     setScreen({ kind: 'loading' });
-    let next: Screen;
+    let next: Screen | null;
     try {
+      next = await prepare(left);
+    } catch (error) {
+      if (!left() && !(error instanceof NoDataError)) console.error(error);
+      next = { kind: 'noData', retry };
+    }
+    if (next && !left()) setScreen(next);
+  };
+
+  const editPool = () => load('pool', async () => ({ kind: 'pool', meta: await loadMeta() }));
+
+  const start = () => {
+    sound.unlock();
+    return load('draft', async (left) => {
       const meta = await loadMeta();
-      if (left()) return;
+      if (left()) return null;
       const roles = ROLES.filter((r) => eligibleCount(meta, r) >= 1);
       const role: Role | undefined = choice === 'RANDOM'
         ? roles[Math.floor(rng() * roles.length)]
         : roles.find((r) => r === choice);
       if (!role) throw new NoDataError();
       const data = await loadRole(role);
-      if (left()) return;
+      if (left()) return null;
       const draft = generateDraft(meta, rng, role);
       const ranking = scoreDraft(draft, meta, data);
       if (!ranking) throw new NoDataError();
-      next = { kind: 'pick', round: { id, meta, draft, ranking } };
-    } catch (error) {
-      if (left()) return;
-      if (!(error instanceof NoDataError)) console.error(error);
-      next = { kind: 'noData' };
-    }
-    setScreen(next);
+      return {
+        kind: 'pick',
+        round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null },
+      };
+    });
   };
 
   const backToSetup = () => {
@@ -98,6 +129,10 @@ export function App({ seed }: { seed?: number }) {
           seconds={seconds}
           onRole={setChoice}
           onSeconds={setSeconds}
+          usePool={usePool}
+          poolEmpty={isEmptyPool(pool)}
+          onUsePool={changeUsePool}
+          onEditPool={editPool}
           onStart={start}
         />
       )}
@@ -111,9 +146,12 @@ export function App({ seed }: { seed?: number }) {
         <main className="notice">
           <h1 ref={heading} tabIndex={-1}>{UI.noData}</h1>
           <p>{UI.noDataDetail}</p>
-          <button type="button" className="primary" onClick={start}>{UI.retry}</button>
+          <button type="button" className="primary" onClick={screen.retry === 'pool' ? editPool : start}>{UI.retry}</button>
           {back}
         </main>
+      )}
+      {screen.kind === 'pool' && (
+        <PoolEditor headingRef={heading} meta={screen.meta} pool={pool} onToggle={togglePool} onBack={backToSetup} />
       )}
       {screen.kind === 'pick' && (
         <ChampSelect
@@ -121,6 +159,8 @@ export function App({ seed }: { seed?: number }) {
           draft={screen.round.draft}
           meta={screen.round.meta}
           totalMs={seconds * 1000}
+          pool={pool[screen.round.draft.playerRole]}
+          onTogglePool={(champ) => togglePool(screen.round.draft.playerRole, champ)}
           onDone={(champ) => {
             pause.current = setTimeout(
               () => setScreen({ kind: 'result', round: screen.round, champ }),
@@ -136,6 +176,7 @@ export function App({ seed }: { seed?: number }) {
           draft={screen.round.draft}
           ranking={screen.round.ranking}
           champ={screen.champ}
+          pool={screen.round.pool}
           onAgain={start}
           onBack={backToSetup}
         />

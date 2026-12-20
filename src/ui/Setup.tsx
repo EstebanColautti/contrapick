@@ -40,12 +40,16 @@ const ROLE_OPTIONS: [RoleChoice, string][] = [
 ];
 const TIME_OPTIONS = SECONDS.map((n) => [n, UI.seconds(n)] as const);
 
-export function Setup({ headingRef, role, seconds, onRole, onSeconds, onStart }: {
+export function Setup({ headingRef, role, seconds, usePool, poolEmpty, onRole, onSeconds, onUsePool, onEditPool, onStart }: {
   headingRef: Ref<HTMLHeadingElement>;
   role: RoleChoice;
   seconds: Seconds;
+  usePool: boolean;
+  poolEmpty: boolean;
   onRole: (role: RoleChoice) => void;
   onSeconds: (seconds: Seconds) => void;
+  onUsePool: (on: boolean) => void;
+  onEditPool: () => void;
   onStart: () => void;
 }) {
   return (
@@ -60,6 +64,22 @@ export function Setup({ headingRef, role, seconds, onRole, onSeconds, onStart }:
       >
         <Options name="role" legend={UI.role} options={ROLE_OPTIONS} value={role} onChange={onRole} />
         <Options name="time" legend={UI.time} options={TIME_OPTIONS} value={seconds} onChange={onSeconds} />
+        <div className="pool-options">
+          <button type="button" className="secondary" onClick={onEditPool}>{UI.myPool}</button>
+          <div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={usePool}
+                disabled={poolEmpty}
+                aria-describedby="pool-hint"
+                onChange={(e) => onUsePool(e.target.checked)}
+              />
+              {UI.usePool}
+            </label>
+            <p id="pool-hint">{poolEmpty ? UI.emptyPoolHint : UI.usePoolHint}</p>
+          </div>
+        </div>
         <button type="submit" className="primary">{UI.start}</button>
       </form>
     </main>

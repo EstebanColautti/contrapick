@@ -376,7 +376,7 @@ button {
 }
 
 .filters input[type='search'] {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
   min-width: 0;
   height: 40px;
   padding: 0 12px;
@@ -397,7 +397,7 @@ button {
 
 .roles button {
   height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
   background: var(--panel);
   font-stretch: 87%;
 }
@@ -417,7 +417,7 @@ button {
   outline-color: var(--text);
 }
 
-.hide {
+.check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -426,7 +426,7 @@ button {
   cursor: pointer;
 }
 
-.hide input {
+.check input {
   width: 20px;
   height: 20px;
   margin: 0;
@@ -516,6 +516,100 @@ button {
   color: var(--muted);
 }
 
+.grid li {
+  position: relative;
+}
+
+.star-icon {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.star {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: var(--base);
+  color: var(--muted);
+}
+
+.star:hover {
+  color: var(--text);
+}
+
+.star[aria-pressed='true'] {
+  color: var(--teal);
+}
+
+.star[aria-pressed='true'] .star-icon,
+.champ-pool .star-icon {
+  fill: currentColor;
+}
+
+.star:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Con mouse, las vacías solo aparecen al pasar por el campeón. */
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  .star[aria-pressed='false'] {
+    opacity: 0;
+  }
+
+  .grid li:hover .star,
+  .grid li:focus-within .star {
+    opacity: 1;
+  }
+}
+
+/* Mi pool */
+
+.pool-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100dvh;
+  min-height: 520px;
+  max-width: 1100px;
+}
+
+.pool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+
+.pool-editor h1 {
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.champ-pool .star-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  background: var(--teal);
+  color: var(--base);
+}
+
+.champ-pool[aria-pressed='true'] .champ-portrait,
+.champ-pool[aria-pressed='true'] .champ-name {
+  background: var(--teal);
+}
+
 /* Fijar */
 
 .lock-bar {
@@ -563,6 +657,18 @@ button {
   /* Deja libre la esquina cortada. */
   .slot-player .slot-text {
     padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 599px) {
+  .roles {
+    flex: 1 0 100%;
+  }
+
+  .roles button {
+    flex: 1 1 auto;
+    padding: 0 2px;
+    font-stretch: 75%;
   }
 }
 
@@ -880,6 +986,39 @@ h1:focus {
   outline-offset: 5px;
 }
 
+.pool-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.pool-options p {
+  color: var(--muted);
+}
+
+.pool-options .check {
+  color: var(--text);
+}
+
+.check:has(:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.secondary {
+  height: 56px;
+  padding: 0 24px;
+  background: var(--panel);
+  font-size: 20px;
+  font-stretch: 75%;
+  font-weight: 600;
+}
+
+.secondary:hover {
+  background: var(--line);
+}
+
 /* Resultado */
 
 .result {
@@ -968,6 +1107,31 @@ h1:focus {
 .verdict > .reasons {
   display: grid;
   gap: 4px;
+}
+
+.pool-verdict {
+  padding: 2px 0 2px 12px;
+  border-left: 4px solid var(--teal);
+}
+
+.pool-verdict dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 16px;
+  margin: 0;
+}
+
+.pool-verdict dt,
+.pool-verdict dl + p {
+  color: var(--muted);
+}
+
+.pool-verdict dd {
+  margin: 0;
+}
+
+.pool-verdict dl + p {
+  margin-top: 6px;
 }
 
 .actions {
@@ -1095,6 +1259,12 @@ h1:focus {
 
   .options-role > div {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .pool-editor {
+    flex: 1 1 0;
+    height: auto;
+    padding-bottom: 0;
   }
 
   .result {

@@ -3,15 +3,14 @@ import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
 import { ChampImage } from './ChampImage';
+import { matches, sortedByName } from './champions';
 import { sound } from './sound';
 import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
 
 const URGENT_SECONDS = 10;
 
-// "Kai'Sa" y "kaisa" quedan iguales.
-const normalize = (s: string): string =>
-  s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+type Filter = Role | 'POOL' | null; // null: todos
 
 function unavailableIn(draft: Draft): Unavailable {
   const out = new Map<ChampId, 'banned' | 'picked'>();
@@ -34,10 +33,12 @@ function Bans({ side, draft, meta }: { side: Side; draft: Draft; meta: Meta }) {
   );
 }
 
-export function ChampSelect({ draft, meta, totalMs, onDone }: {
+export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }: {
   draft: Draft;
   meta: Meta;
   totalMs: number;
+  pool: ChampId[]; // el del rol del jugador
+  onTogglePool: (champ: ChampId) => void;
   onDone: (champ: ChampId | null) => void;
 }) {
   const root = useRef<HTMLElement>(null);
@@ -46,7 +47,7 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
   const [selected, setSelected] = useState<ChampId | null>(null);
   const [preview, setPreview] = useState<ChampId | null>(null);
   const [query, setQuery] = useState('');
-  const [role, setRole] = useState<Role | null>(draft.playerRole); // null: todos
+  const [filter, setFilter] = useState<Filter>(draft.playerRole);
   const [hideUnavailable, setHideUnavailable] = useState(false);
   const [muted, setMuted] = useState(sound.muted);
   const [announcement, setAnnouncement] = useState('');
@@ -95,18 +96,22 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
   useEffect(() => root.current?.focus({ preventScroll: true }), []);
 
   const unavailable = useMemo(() => unavailableIn(draft), [draft]);
-  const sorted = useMemo(
-    () => Object.keys(meta.champions).sort((a, b) =>
-      meta.champions[a]!.name.localeCompare(meta.champions[b]!.name, 'es')),
-    [meta],
-  );
+  const sorted = useMemo(() => sortedByName(meta), [meta]);
   const visible = useMemo(() => {
-    const wanted = normalize(query);
+    const inFilter = (c: ChampId) =>
+      filter === null || (filter === 'POOL' ? pool.includes(c) : (meta.pick[filter][c] ?? 0) > 0);
     return sorted.filter((c) =>
-      (role === null || (meta.pick[role][c] ?? 0) > 0)
-      && !(hideUnavailable && unavailable.has(c))
-      && normalize(meta.champions[c]!.name).includes(wanted));
-  }, [sorted, meta, query, role, hideUnavailable, unavailable]);
+      inFilter(c) && !(hideUnavailable && unavailable.has(c)) && matches(meta, c, query));
+  }, [sorted, meta, query, filter, pool, hideUnavailable, unavailable]);
+  const poolEmpty = filter === 'POOL' && !sorted.some((c) => pool.includes(c));
+
+  const togglePool = useCallback((champ: ChampId) => {
+    onTogglePool(champ);
+    if (filter !== 'POOL') return;
+    // Al quitarla con este filtro, la fila desaparece con el foco y la vista previa dentro.
+    setPreview(null);
+    root.current?.focus({ preventScroll: true });
+  }, [onTogglePool, filter]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing) return;
@@ -134,7 +139,11 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
     () => ({ role: draft.playerRole, champ: shown, state: slotState }),
     [draft, shown, slotState],
   );
-  const filters: [Role | null, string][] = [...ROLES.map((r): [Role, string] => [r, ROLE_NAMES[r]]), [null, UI.allRoles]];
+  const filters: [Filter, string][] = [
+    ...ROLES.map((r): [Filter, string] => [r, ROLE_NAMES[r]]),
+    [null, UI.allRoles],
+    ['POOL', UI.myPool],
+  ];
 
   return (
     <section
@@ -193,9 +202,9 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
               <button
                 key={label}
                 type="button"
-                aria-pressed={role === value}
+                aria-pressed={filter === value}
                 onClick={() => {
-                  setRole(value);
+                  setFilter(value);
                   setPreview(null);
                 }}
               >
@@ -203,7 +212,7 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
               </button>
             ))}
           </div>
-          <label className="hide">
+          <label className="check">
             <input type="checkbox" checked={hideUnavailable} onChange={(e) => setHideUnavailable(e.target.checked)} />
             {UI.hideUnavailable}
           </label>
@@ -214,8 +223,12 @@ export function ChampSelect({ draft, meta, totalMs, onDone }: {
             meta={meta}
             unavailable={unavailable}
             selected={selected}
+            pool={pool}
+            poolRole={draft.playerRole}
+            empty={poolEmpty ? UI.poolEmpty(ROLE_NAMES[draft.playerRole]) : UI.noResults}
             onSelect={select}
             onPreview={showPreview}
+            onTogglePool={togglePool}
           />
         </div>
       </div>
