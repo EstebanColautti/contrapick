@@ -6,6 +6,7 @@ import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampImage } from './ChampImage';
 import { Explain } from './Explain';
+import { JungleDuel } from './JungleDuel';
 
 const SHORT = 5;
 const LONG = 20;
@@ -116,6 +117,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         </div>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
+        {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
         <div className="actions">
           <button type="button" className="primary" onClick={onAgain}>{UI.again}</button>
           <button type="button" className="quiet" onClick={onBack}>{UI.backToSetup}</button>

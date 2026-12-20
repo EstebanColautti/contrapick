@@ -1,9 +1,12 @@
 import { MIN_GAMES } from '../src/engine/config';
-import { ROLES, type ChampId, type ChampInfo, type Meta, type Role, type RoleData } from '../src/shared/types';
+import {
+  JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type JungleProfile, type Meta, type Role, type RoleData,
+} from '../src/shared/types';
 import type { Counts, WL } from './counts';
 
 export const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
+const JUNGLE_MIN_GAMES = 100;
 export const K_RANGE: [number, number] = [100, 20_000];
 
 // Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
@@ -134,13 +137,19 @@ export function buildPublished(
     }
   }
 
+  const jungle: Record<ChampId, JungleProfile> = {};
+  for (const [id, [g = 0, ...sums]] of Object.entries(c.jungle)) {
+    if (!known(id) || g < JUNGLE_MIN_GAMES) continue;
+    jungle[id] = Object.fromEntries(JUNGLE_STATS.map((s, i) => [s, round2(sums[i]! / g)])) as JungleProfile;
+  }
+
   const ban: Record<ChampId, number> = {};
   for (const [id, n] of Object.entries(c.ban)) {
     if (known(id)) ban[id] = c.games > 0 ? n / c.games : 0;
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100) },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };

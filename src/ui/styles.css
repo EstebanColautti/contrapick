@@ -1153,6 +1153,48 @@ h1:focus {
   white-space: nowrap;
 }
 
+.duel {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel caption {
+  padding-bottom: 4px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.duel th,
+.duel td {
+  padding: 4px 0 4px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 450;
+  text-align: right;
+}
+
+.duel thead :is(th, td) {
+  border-top: 0;
+  color: var(--text);
+}
+
+.duel tbody th {
+  padding-left: 0;
+  color: var(--text);
+  text-align: left;
+}
+
+.duel tbody th span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.duel .wins {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .ability {
   --bevel: 0.35em;
   position: relative;

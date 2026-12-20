@@ -13,7 +13,18 @@ describe('parseMatch', () => {
       red: { TOP: '122', JUNGLE: '254', MIDDLE: '238', BOTTOM: '81', UTILITY: '555' },
       blueWin: true,
       bans: expect.any(Array),
+      jungle: {
+        blue: { clear: 62.5, ganks: 2, duels: 1, presence: 0.55, objectives: 6, invade: 8 },
+        red: { clear: 58, ganks: 1, duels: 0, presence: 0.4, objectives: 2, invade: 12.5 },
+      },
     });
+  });
+
+  it('keeps the match without jungle stats when any is missing', () => {
+    const d: Record<string, any> = clone();
+    delete d.info.participants.find((p: any) => p.teamPosition === 'JUNGLE').challenges.soloKills;
+    expect(parseMatch(d)).not.toBeNull();
+    expect(parseMatch(d)).not.toHaveProperty('jungle');
   });
 
   it('takes blueWin from team 100', () => {

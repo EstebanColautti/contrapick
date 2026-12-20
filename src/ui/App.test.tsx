@@ -13,7 +13,7 @@ const perRole = <T,>(value: T) => Object.fromEntries(ROLES.map((r) => [r, value]
 const perChamp = (value: number) => Object.fromEntries(IDS.map((c) => [c, value]));
 
 const meta: Meta = {
-  generated: '2026-12-20T12:00:00Z', patch: '16.24', ddragon: '16.24.1', off_role: -3, games: 20_000,
+  generated: '2026-12-20T12:00:00Z', patch: '16.24', ddragon: '16.24.1', off_role: -3, jungle: {}, games: 20_000,
   champions: Object.fromEntries(IDS.map((c) => [c, { id: `Id${c}`, name: `Campeón ${c}` }])),
   pick: perRole(perChamp(0.1)), games_in_role: perRole(perChamp(500)), ban: perChamp(0.1),
 };

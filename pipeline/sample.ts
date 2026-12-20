@@ -64,7 +64,16 @@ for (let i = 0; i < GAMES; i++) {
   const p = Math.min(0.9, Math.max(0.1, 0.5 + strength(blue, red) - strength(red, blue)));
   const blueWin = rng() < p;
   const bans = Array.from({ length: 10 }, () => draw(ids, used));
-  addMatch(counts, { patch, blue, red, blueWin, bans });
+  const jungle = (champ: ChampId) => {
+    const stat = (name: string, mean: number) => mean * (1 + effect(`${name}|${champ}`, 0.3));
+    return {
+      clear: stat('clear', 60), ganks: stat('ganks', 1), duels: stat('duels', 1.2),
+      presence: stat('presence', 0.5), objectives: stat('objectives', 3), invade: stat('invade', 10),
+    };
+  };
+  addMatch(counts, {
+    patch, blue, red, blueWin, bans, jungle: { blue: jungle(blue.JUNGLE), red: jungle(red.JUNGLE) },
+  });
 }
 
 const published = buildPublished(counts, champions, version, new Date().toISOString());

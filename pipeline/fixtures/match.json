@@ -17,7 +17,18 @@
         "teamPosition": "JUNGLE",
         "teamId": 100,
         "win": true,
-        "gameEndedInEarlySurrender": false
+        "gameEndedInEarlySurrender": false,
+        "challenges": {
+          "jungleCsBefore10Minutes": 62.5,
+          "killsOnLanersEarlyJungleAsJungler": 2,
+          "soloKills": 1,
+          "killParticipation": 0.55,
+          "dragonTakedowns": 2,
+          "riftHeraldTakedowns": 0,
+          "baronTakedowns": 1,
+          "voidMonsterKill": 3,
+          "enemyJungleMonsterKills": 8
+        }
       },
       {
         "championId": 103,
@@ -52,7 +63,18 @@
         "teamPosition": "JUNGLE",
         "teamId": 200,
         "win": false,
-        "gameEndedInEarlySurrender": false
+        "gameEndedInEarlySurrender": false,
+        "challenges": {
+          "jungleCsBefore10Minutes": 58,
+          "killsOnLanersEarlyJungleAsJungler": 1,
+          "soloKills": 0,
+          "killParticipation": 0.4,
+          "dragonTakedowns": 1,
+          "riftHeraldTakedowns": 1,
+          "baronTakedowns": 0,
+          "voidMonsterKill": 0,
+          "enemyJungleMonsterKills": 12.5
+        }
       },
       {
         "championId": 238,

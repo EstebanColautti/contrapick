@@ -8,6 +8,10 @@ export interface ChampInfo {
   name: string; // es_MX ("Wukong")
   abilities?: Record<AbilityKey, { name: string; img: string }>; // falta en datos viejos
 }
+export const JUNGLE_STATS = ['clear', 'ganks', 'duels', 'presence', 'objectives', 'invade'] as const;
+export type JungleStat = (typeof JUNGLE_STATS)[number];
+/** Promedios por partida de un campeón como jungla. */
+export type JungleProfile = Record<JungleStat, number>;
 export interface Meta {
   generated: string; // ISO
   patch: string; // "16.24"
@@ -18,6 +22,7 @@ export interface Meta {
   games_in_role: Record<Role, Record<ChampId, number>>;
   ban: Record<ChampId, number>; // banrate 0..1
   off_role: number; // base de un campeón sin partidas en el rol, en puntos
+  jungle: Record<ChampId, JungleProfile>; // solo campeones con muestra suficiente
 }
 export interface RoleData {
   role: Role;

@@ -15,7 +15,11 @@ const perRole = <T,>(value: T) => Object.fromEntries(ROLES.map((r) => [r, value]
 const champions: Record<string, ChampInfo> = { 32: { id: 'Amumu', name: 'Amumu', abilities }, 50: { id: 'TestX', name: 'Equis' } };
 for (let c = 1; c <= 9; c++) champions[c] = { id: `Test${c}`, name: `Campeón ${c}` };
 const meta: Meta = {
-  generated: '', patch: '16.24', ddragon: '16.24.1', off_role: -3, games: 1, champions, pick: perRole({}), games_in_role: perRole({}), ban: {},
+  generated: '', patch: '16.24', ddragon: '16.24.1', off_role: -3, jungle: {}, games: 1, champions, pick: perRole({}), games_in_role: perRole({}), ban: {},
+};
+meta.jungle = {
+  50: { clear: 60, ganks: 1.2, duels: 1, presence: 0.5, objectives: 3, invade: 9 },
+  6: { clear: 55, ganks: 1.4, duels: 1.01, presence: 0.45, objectives: 2.5, invade: 10 },
 };
 const draft: Draft = {
   playerSide: 'blue', playerRole: 'JUNGLE', bans: { blue: [], red: [] },
@@ -96,4 +100,17 @@ test('an icon stays with the characters attached to it, and the text is unchange
   render(<Explain meta={meta} champ="32" explanation={explained({ plan })} />);
   expect([...document.querySelectorAll('.keep')].map((e) => e.textContent)).toEqual(['(Q),', 'W/E', 'R.']);
   expect(document.querySelector('.plan')!.textContent).toBe('Con (Q), W/E y R. Fin');
+});
+
+test('a jungle pick is compared with the enemy jungler', () => {
+  show(cand('50'));
+  const rows = within(screen.getByRole('table', { name: UI.jungleDuel })).getAllByRole('row').slice(1);
+  expect(rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent + (td.className && '*')))).toEqual([
+    ['60*', '55'], ['1,2', '1,4*'], ['1,0', '1,0'], ['50\u00a0%*', '45\u00a0%'], ['3,0*', '2,5'], ['9,0', '10,0*'],
+  ]);
+});
+
+test('without data for both junglers there is no comparison', () => {
+  show(cand('32'));
+  expect(screen.queryByRole('table')).toBeNull();
 });

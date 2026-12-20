@@ -3,7 +3,7 @@ import { ROLES, type Meta } from '../shared/types';
 import { playsRole } from './roles';
 
 const meta = (pick: Partial<Meta['pick']>): Meta => ({
-  generated: '', patch: '', ddragon: '', off_role: -3, games: 10_000, champions: {}, ban: {},
+  generated: '', patch: '', ddragon: '', off_role: -3, jungle: {}, games: 10_000, champions: {}, ban: {},
   pick: { ...Object.fromEntries(ROLES.map((r) => [r, {}])), ...pick } as Meta['pick'],
   games_in_role: Object.fromEntries(ROLES.map((r) => [r, {}])) as Meta['games_in_role'],
 });
