@@ -1,0 +1,145 @@
+import { describe, expect, test } from 'vitest';
+import type { ChampAttrs, ChampId } from '../shared/types';
+import { NEUTRAL } from './config';
+import { compositionRules, isCarry, type RuleId } from './rules';
+
+const attrs = (a: Partial<ChampAttrs> = {}): ChampAttrs => ({ ...NEUTRAL, ...a });
+const four = (a: Partial<ChampAttrs> = {}): [ChampId, ChampAttrs][] =>
+  ['1', '2', '3', '4'].map((id) => [id, attrs(a)]);
+const five = (a: Partial<ChampAttrs> = {}): ChampAttrs[] => Array.from({ length: 5 }, () => attrs(a));
+const CARRY = { ranged: true, scaling: 'late', style: 'sustained' } as const;
+
+function hit(
+  rule: RuleId,
+  allies: [ChampId, ChampAttrs][],
+  cand: Partial<ChampAttrs>,
+  enemies: ChampAttrs[] = five(),
+) {
+  return compositionRules(allies, ['99', attrs(cand)], enemies).find((h) => h.rule === rule);
+}
+
+test('a neutral candidate in a neutral game triggers nothing', () => {
+  expect(compositionRules(four(), ['99', attrs()], five())).toEqual([]);
+});
+
+test('isCarry needs ranged, late and sustained', () => {
+  expect(isCarry(attrs(CARRY))).toBe(true);
+  expect(isCarry(attrs({ ...CARRY, ranged: false }))).toBe(false);
+  expect(isCarry(attrs({ ...CARRY, scaling: 'mid' }))).toBe(false);
+  expect(isCarry(attrs({ ...CARRY, style: 'burst' }))).toBe(false);
+});
+
+describe('dmgBalance', () => {
+  test('all-AD team penalizes AD candidate and rewards AP', () => {
+    const fix = hit('dmgBalance', four({ ap: 0 }), { ap: 1 });
+    expect(fix).toMatchObject({ effect: 'fixes', dmg: 'AD' });
+    expect(fix!.points).toBeCloseTo(0.6, 9);
+    const lack = hit('dmgBalance', four({ ap: 0 }), { ap: 0 });
+    expect(lack).toMatchObject({ effect: 'lacks', dmg: 'AD' });
+    expect(lack!.points).toBeCloseTo(-0.6, 9);
+  });
+
+  test('all-AP team mirrors it', () => {
+    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 0 })).toMatchObject({ effect: 'fixes', dmg: 'AP' });
+    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 1 })).toMatchObject({ effect: 'lacks', dmg: 'AP' });
+  });
+
+  test('a mixed team is not affected', () => {
+    expect(hit('dmgBalance', four(), { ap: 1 })).toBeUndefined();
+  });
+});
+
+test('frontline missing', () => {
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 3 })).toEqual({ rule: 'frontline', points: 1, effect: 'fixes' });
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 0 })).toEqual({ rule: 'frontline', points: -0.5, effect: 'lacks' });
+  expect(hit('frontline', four({ frontline: 1 }), { frontline: 0 })).toBeUndefined();
+});
+
+test('no engage', () => {
+  expect(hit('engage', four({ engage: 0 }), { engage: 3 })).toEqual({ rule: 'engage', points: 1, effect: 'fixes' });
+  expect(hit('engage', four({ engage: 0 }), { engage: 0 })).toEqual({ rule: 'engage', points: -0.5, effect: 'lacks' });
+  expect(hit('engage', four({ engage: 1 }), { engage: 0 })).toBeUndefined();
+});
+
+describe('peel', () => {
+  const withCarry = (): [ChampId, ChampAttrs][] => {
+    const allies = four({ peel: 0 });
+    allies[3] = ['4', attrs({ ...CARRY, peel: 0 })];
+    return allies;
+  };
+
+  test('peel only with late ranged carry', () => {
+    const fix = hit('peel', withCarry(), { peel: 3 });
+    expect(fix).toMatchObject({ effect: 'fixes', ref: '4' });
+    expect(fix!.points).toBeCloseTo(0.8, 9);
+    const lack = hit('peel', withCarry(), { peel: 0 });
+    expect(lack).toMatchObject({ effect: 'lacks', ref: '4' });
+    expect(lack!.points).toBeCloseTo(-0.4, 9);
+    expect(hit('peel', four({ peel: 0 }), { peel: 3 })).toBeUndefined();
+    expect(hit('peel', four({ peel: 0 }), { peel: 0 })).toBeUndefined();
+  });
+
+  test('candidate as the only carry with low peel gets negative peel and ref = candidate', () => {
+    const h = hit('peel', four({ peel: 0 }), { ...CARRY, peel: 0 });
+    expect(h).toMatchObject({ effect: 'lacks', ref: '99' });
+    expect(h!.points).toBeCloseTo(-1.2, 9);
+  });
+
+  test('ref is the first allied carry even if the candidate is one too', () => {
+    const allies = withCarry();
+    allies[1] = ['2', attrs({ ...CARRY, peel: 0 })];
+    expect(hit('peel', allies, { ...CARRY, peel: 0 })!.ref).toBe('2');
+  });
+});
+
+describe('enemyDmg', () => {
+  test('enemyDmg only when enemy is mono-damage', () => {
+    expect(hit('enemyDmg', four(), { frontline: 3 }, five({ ap: 0.3 }))).toEqual({ rule: 'enemyDmg', points: 0.4, effect: 'counters', dmg: 'AD' });
+    expect(hit('enemyDmg', four(), { frontline: 0 }, five({ ap: 0.7 }))).toEqual({ rule: 'enemyDmg', points: -0.2, effect: 'counters', dmg: 'AP' });
+    expect(hit('enemyDmg', four(), { frontline: 3 }, five({ ap: 0.31 }))).toBeUndefined();
+    expect(hit('enemyDmg', four(), { frontline: 3 }, five({ ap: 0.69 }))).toBeUndefined();
+    expect(hit('enemyDmg', four(), { frontline: 1 }, five({ ap: 0 }))).toBeUndefined();
+  });
+
+  // 0.1 + 0.2 + … puede dar 0.30000000000000004 según el orden.
+  test('the threshold does not depend on the order of the enemies', () => {
+    const apSets = [[0.1, 0.1, 0.1, 0.2, 1], [1, 0.2, 0.1, 0.1, 0.1], [0.9, 0.1, 0.2, 0.2, 0.1], [0.9, 0.8, 0.9, 0.8, 0.1], [0.1, 0.8, 0.8, 0.9, 0.9]];
+    for (const aps of apSets) {
+      expect(hit('enemyDmg', four(), { frontline: 2 }, aps.map((ap) => attrs({ ap }))), aps.join()).toBeDefined();
+    }
+  });
+});
+
+// Reparte `total` entre los 5 enemigos, en niveles de 0 a 3.
+const spread = (key: 'sustain' | 'shields' | 'frontline' | 'dive' | 'poke', total: number): ChampAttrs[] =>
+  Array.from({ length: 5 }, (_, i) =>
+    attrs({ frontline: 0, [key]: Math.floor(total / 5) + (i < total % 5 ? 1 : 0) }));
+
+describe('each enemy threat rule fires at its threshold and not below', () => {
+  test.each([
+    ['enemyHeal', 'sustain', 6, { antiHeal: 3 }, 0.6],
+    ['enemyShields', 'shields', 6, { shieldBreak: 2 }, 0.4],
+    ['enemyTanks', 'frontline', 7, { trueDamage: 3 }, 0.6],
+    ['enemyDive', 'dive', 9, { peel: 3 }, 0.4],
+    ['enemyDive', 'dive', 9, { peel: 0 }, -0.2],
+    ['enemyPoke', 'poke', 6, { engage: 3, dive: 0 }, 0.4],
+    ['enemyPoke', 'poke', 6, { engage: 0, dive: 2 }, 0.2],
+    ['enemyPoke', 'poke', 6, { engage: 0, dive: 0 }, -0.2],
+  ] as const)('%s (%s >= %i) with %o', (rule, key, min, cand, points) => {
+    const h = hit(rule, four(), cand, spread(key, min));
+    expect(h).toMatchObject({ rule, effect: 'counters' });
+    expect(h!.points).toBeCloseTo(points, 9);
+    expect(hit(rule, four(), cand, spread(key, min - 1))).toBeUndefined();
+  });
+
+  test('a candidate without the answer gets no hit', () => {
+    expect(hit('enemyHeal', four(), { antiHeal: 0 }, spread('sustain', 6))).toBeUndefined();
+    expect(hit('enemyDive', four(), { peel: 1 }, spread('dive', 9))).toBeUndefined();
+  });
+});
+
+test('empty teams do not break the rules', () => {
+  const hits = compositionRules([], ['99', attrs({ ap: 1, frontline: 3 })], []);
+  expect(hits.every((h) => Number.isFinite(h.points))).toBe(true);
+  expect(hits.some((h) => h.effect === 'counters')).toBe(false);
+});
