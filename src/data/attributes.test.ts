@@ -53,7 +53,7 @@ describe('known facts', () => {
     ['Xerath', { ap: 1, poke: 3 }],
     ['Blitzcrank', { shieldBreak: 2 }],
     ['Varus', { antiHeal: 2 }],
-    ['Yuumi', { engage: 0, frontline: 0 }],
+    ['Yuumi', { engage: 0, frontline: 0, cc: 0 }],
   ])('%s matches %o', (id, expected) => {
     expect(get(id)).toMatchObject(expected);
   });
