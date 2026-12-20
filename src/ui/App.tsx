@@ -181,7 +181,7 @@ export function App({ seed }: { seed?: number }) {
           onBack={backToSetup}
         />
       )}
-      <Footer />
+      {screen.kind !== 'pick' && <Footer />}
     </>
   );
 }
