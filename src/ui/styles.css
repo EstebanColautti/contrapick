@@ -1100,13 +1100,87 @@ h1:focus {
   color: var(--muted);
 }
 
-.reasons li {
+.picked-winrate {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-stretch: 100%;
+}
+
+/* Explicación: el plan manda; las razones van con su rótulo en una columna propia. */
+
+.explain {
+  display: grid;
+  gap: 8px;
+  line-height: 1.6; /* alto del ícono de habilidad: las líneas quedan parejas */
   overflow-wrap: anywhere;
 }
 
-.verdict > .reasons {
+.plan {
+  font-size: 20px;
+  font-weight: 550;
+  text-wrap: pretty;
+}
+
+.reasons {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 4.3em minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.reasons dt {
+  grid-column: 1;
+  font-stretch: 87%;
+  font-weight: 650;
+}
+
+.reasons dd {
+  grid-column: 2;
+  margin: 0;
+}
+
+.reasons dd + dt,
+.reasons dd + dt + dd {
+  margin-top: 6px;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.keep {
+  white-space: nowrap;
+}
+
+.ability {
+  --bevel: 0.35em;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin: -0.3em 0.1em;
+  overflow: hidden;
+  background: var(--line);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  color: var(--text);
+  contain: layout; /* misma línea base con imagen o con la letra sola */
+  vertical-align: -0.15em; /* centrado con las mayúsculas */
+}
+
+.ability-key {
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ability img + .ability-key {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 0.05em 0.15em 0;
+  background: var(--base);
+  font-size: 0.8em;
 }
 
 .pool-verdict {
@@ -1202,7 +1276,7 @@ h1:focus {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: start;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 10px 12px 10px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -1241,9 +1315,34 @@ h1:focus {
   font-size: 14px;
 }
 
-.ranking .reasons {
+.rank-winrate {
   color: var(--muted);
   font-size: 14px;
+}
+
+.ranking .explain {
+  grid-column: 1 / -1;
+  gap: 2px;
+}
+
+.ranking .plan {
+  font-size: 16px;
+}
+
+.ranking .reasons {
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (min-width: 600px) {
+  .rank-portrait {
+    grid-row: span 2;
+  }
+
+  .ranking .explain {
+    grid-column: 2 / -1;
+  }
 }
 
 .data-date {

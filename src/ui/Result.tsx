@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
-import { explain } from '../engine/explain';
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { metConditions } from '../engine/conditions';
+import { explain, explainRanking, guideOf, PICK_LIMITS } from '../engine/explain';
 import { gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampImage } from './ChampImage';
+import { Explain } from './Explain';
 
 const SHORT = 5;
 const LONG = 20;
@@ -18,15 +20,8 @@ function dataText(meta: Meta): string {
   return UI.dataFrom(date.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }), meta.patch);
 }
 
-function Reasons({ candidate, meta }: { candidate: Candidate; meta: Meta }) {
-  return (
-    <ul className="reasons">
-      {explain(candidate, meta).map((line) => (
-        <li key={line}>{line.replace(' %', '\u00a0%')}</li> // el número no se separa del signo
-      ))}
-    </ul>
-  );
-}
+// El número no se separa del signo.
+const winrateText = (winrate: number): string => UI.winrate(oneDecimal(winrate)).replace(' %', '\u00a0%');
 
 function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
   const { reference, absoluteBest, poolUsed, pick } = result;
@@ -86,6 +81,13 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const result = gradePick(ranking, champ, pool ?? []);
   const { grade, pick } = result;
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
+  const explained = useMemo(() => {
+    const met = metConditions(draft, meta);
+    return {
+      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met }, PICK_LIMITS),
+      rows: explainRanking(candidates.slice(0, LONG), meta, met),
+    };
+  }, [draft, meta, ranking, champ]);
 
   return (
     <main className="result">
@@ -102,6 +104,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
               <p>
                 <span className="picked-role">{ROLE_NAMES[draft.playerRole]}</span>
                 <span className="picked-name">{meta.champions[pick.champ]!.name}</span>
+                {explained.pick!.winrate !== null && <span className="picked-winrate">{winrateText(explained.pick!.winrate)}</span>}
               </p>
             </div>
           ) : (
@@ -112,7 +115,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
           )}
         </div>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
-        {pick && <Reasons candidate={pick} meta={meta} />}
+        {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
         <div className="actions">
           <button type="button" className="primary" onClick={onAgain}>{UI.again}</button>
           <button type="button" className="quiet" onClick={onBack}>{UI.backToSetup}</button>
@@ -125,6 +128,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         <ol aria-labelledby="ranking">
           {candidates.slice(0, expanded ? LONG : SHORT).map((c, i) => {
             const mine = c.champ === champ;
+            const explanation = explained.rows[i]!;
             return (
               <li
                 key={c.champ}
@@ -138,9 +142,10 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
                     {meta.champions[c.champ]!.name}
                     {mine && <span className="rank-mine">{UI.yourPick}</span>}
                   </p>
-                  <Reasons candidate={c} meta={meta} />
+                  {explanation.winrate !== null && <p className="rank-winrate">{winrateText(explanation.winrate)}</p>}
                 </div>
                 <span className="rank-grade">{oneDecimal(c.grade)}</span>
+                <Explain explanation={explanation} meta={meta} champ={c.champ} />
               </li>
             );
           })}

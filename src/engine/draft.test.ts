@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } from '../shared/types';
 import { MIN_GAMES } from './config';
 import { eligibleCount, generateDraft, MIN_CANDIDATES } from './draft';
-import { explain } from './explain';
+import { metConditions } from './conditions';
+import { explainRanking } from './explain';
 import { mulberry32 } from './rng';
 import { gradePick, scoreDraft } from './score';
 
@@ -166,8 +167,8 @@ describe('integration', () => {
       const ranking = scoreDraft(draft, meta, data)!;
       expect(ranking).not.toBeNull();
       expect(gradePick(ranking, ranking.best.champ).grade).toBe(5);
-      for (const c of ranking.eligible.slice(0, 5)) {
-        expect(explain(c, meta).length).toBeGreaterThan(0);
+      for (const e of explainRanking(ranking.eligible.slice(0, 5), meta, metConditions(draft, meta))) {
+        expect(e.pros.length > 0 || e.cons.length > 0 || e.plan !== null || e.note !== null).toBe(true);
       }
     }
   });

@@ -1,0 +1,63 @@
+{
+  "Amumu": {
+    "plan": "Busca peleas en grupo: entra con {Q} y atrapa a todos los que puedas con {R}.",
+    "good": [
+      { "when": "laneNoEscape", "text": "{who} no tiene cómo escapar si lo encuentras en su jungla y aciertas {Q}." },
+      { "when": "enemyMelee", "text": "{who} tienen que pelear de cerca, justo donde alcanza {R}." },
+      { "when": "enemyTanks", "text": "{W} daña según la vida máxima: {who} no te aguantan peleas largas." },
+      { "when": "allyBurst", "text": "{R} inmoviliza a los enemigos para que {who} hagan su daño de una vez." },
+      { "when": "allyNoEngage", "text": "Con dos cargas de {Q} le das al equipo la entrada que no tiene." }
+    ],
+    "bad": [
+      { "when": "laneEarly", "text": "{who} te puede invadir: tu jungla es lenta y débil hasta tener {R}." },
+      { "when": "enemyMobile", "text": "{who} esquivan {Q} con facilidad y salen del alcance de {R}." },
+      { "when": "enemyPeel", "text": "{who} cortan tu entrada y protegen a su tirador después de {R}." },
+      { "when": "allyNoPeel", "text": "Cuando entras con {Q}, nadie se queda a cuidar a tu tirador." }
+    ]
+  },
+  "Ahri": {
+    "plan": "Atrapa a un rival aislado con {E}, descarga el resto y sal con {R}.",
+    "good": [
+      { "when": "laneNoEscape", "text": "{who} no puede esquivar {E} con un desplazamiento: cada acierto es media vida." },
+      { "when": "laneMelee", "text": "Desgasta a {who} con {Q} cada vez que se acerque a los súbditos." },
+      { "when": "enemySquishy", "text": "{who} caen con un solo combo si aciertas {E}." },
+      { "when": "allyCC", "text": "El control de {who} te deja acertar {E} y las dos pasadas de {Q}." }
+    ],
+    "bad": [
+      { "when": "laneSustain", "text": "{who} recupera lo que le quitas con {Q} y alarga la línea." },
+      { "when": "enemyTanks", "text": "{who} aguantan tu combo completo y tapan {E} con el cuerpo." },
+      { "when": "enemyBurst", "text": "{who} te matan si gastas las cargas de {R} para entrar." },
+      { "when": "allyNoTank", "text": "Sin nadie delante, te toca usar {R} para huir y no para atacar." }
+    ]
+  },
+  "Darius": {
+    "plan": "Alarga cada intercambio hasta cinco cargas de {P} y remata con {R}.",
+    "good": [
+      { "when": "laneMelee", "text": "{who} tiene que acercarse a pelear, y ahí acumulas {P} más rápido que nadie." },
+      { "when": "laneNoEscape", "text": "Si {who} se adelanta, {E} lo trae de vuelta y no tiene cómo salir." },
+      { "when": "enemyTanks", "text": "{R} hace daño verdadero: la resistencia de {who} no los salva del remate." },
+      { "when": "allyEngage", "text": "{who} te dejan a los rivales al alcance de {Q} sin que tengas que llegar solo." }
+    ],
+    "bad": [
+      { "when": "laneRanged", "text": "{who} te golpea desde lejos y se queda fuera del alcance de {E}." },
+      { "when": "laneMobile", "text": "{who} sale de la pelea antes de que completes las cargas de {P}." },
+      { "when": "enemyRanged", "text": "{who} te desgastan en las peleas antes de que llegues con {E}." },
+      { "when": "allyNoEngage", "text": "Nadie te abre el camino, y por tu cuenta solo te acercas con {E}." }
+    ]
+  },
+  "Lulu": {
+    "plan": "Pégate a tu tirador: {E} y {R} lo mantienen vivo mientras hace daño.",
+    "good": [
+      { "when": "laneMelee", "text": "Castiga a {who} con ataques y {Q} cada vez que intente acercarse." },
+      { "when": "enemyDive", "text": "{W} anula al primero que entre y {R} levanta a {who} si caen sobre tu tirador." },
+      { "when": "allyCarry", "text": "{who} aprovecha como pocos la velocidad de ataque de {W} y el escudo de {E}." },
+      { "when": "allyDive", "text": "{R} sobre {who} en plena entrada levanta a todos los que tenga cerca." }
+    ],
+    "bad": [
+      { "when": "laneEngage", "text": "Si {who} te alcanza primero, caes antes de poder usar {W}." },
+      { "when": "enemyPoke", "text": "{who} gastan tu {E} desde lejos y llegas a la pelea sin maná." },
+      { "when": "enemyTanks", "text": "{who} no se asustan de tu daño: dependes por completo de tu tirador." },
+      { "when": "allyNoTank", "text": "Puedes proteger a uno con {R}, pero el equipo sigue sin nadie delante." }
+    ]
+  }
+}
