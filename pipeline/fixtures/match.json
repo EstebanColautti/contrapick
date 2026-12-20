@@ -1,0 +1,122 @@
+{
+  "info": {
+    "queueId": 420,
+    "gameDuration": 1843,
+    "gameEndTimestamp": 1766000000000,
+    "gameVersion": "16.24.700.1234",
+    "participants": [
+      {
+        "championId": 266,
+        "teamPosition": "TOP",
+        "teamId": 100,
+        "win": true,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 64,
+        "teamPosition": "JUNGLE",
+        "teamId": 100,
+        "win": true,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 103,
+        "teamPosition": "MIDDLE",
+        "teamId": 100,
+        "win": true,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 22,
+        "teamPosition": "BOTTOM",
+        "teamId": 100,
+        "win": true,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 412,
+        "teamPosition": "UTILITY",
+        "teamId": 100,
+        "win": true,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 122,
+        "teamPosition": "TOP",
+        "teamId": 200,
+        "win": false,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 254,
+        "teamPosition": "JUNGLE",
+        "teamId": 200,
+        "win": false,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 238,
+        "teamPosition": "MIDDLE",
+        "teamId": 200,
+        "win": false,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 81,
+        "teamPosition": "BOTTOM",
+        "teamId": 200,
+        "win": false,
+        "gameEndedInEarlySurrender": false
+      },
+      {
+        "championId": 555,
+        "teamPosition": "UTILITY",
+        "teamId": 200,
+        "win": false,
+        "gameEndedInEarlySurrender": false
+      }
+    ],
+    "teams": [
+      {
+        "teamId": 100,
+        "bans": [
+          {
+            "championId": 157
+          },
+          {
+            "championId": -1
+          },
+          {
+            "championId": 777
+          },
+          {
+            "championId": 238
+          },
+          {
+            "championId": 11
+          }
+        ]
+      },
+      {
+        "teamId": 200,
+        "bans": [
+          {
+            "championId": 157
+          },
+          {
+            "championId": 84
+          },
+          {
+            "championId": -1
+          },
+          {
+            "championId": 99
+          },
+          {
+            "championId": 2
+          }
+        ]
+      }
+    ]
+  }
+}
