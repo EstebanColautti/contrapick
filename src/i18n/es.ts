@@ -18,8 +18,8 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
   bad: (x: string, p: string) => string;
 }> = {
   lane: {
-    good: (x, p) => `Gana la línea contra ${x} (${p} % de winrate)`,
-    bad: (x, p) => `Pierde la línea contra ${x} (${p} %)`,
+    good: (x, p) => `Buen matchup contra ${x} (${p} % de winrate)`,
+    bad: (x, p) => `Mal matchup contra ${x} (${p} %)`,
   },
   vs: {
     good: (x, p) => `Le va bien contra ${x} (${p} %)`,

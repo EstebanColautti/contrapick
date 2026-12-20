@@ -75,7 +75,7 @@ describe('factors', () => {
       rule({ rule: 'frontline', points: 1.6 }), rule({ rule: 'engage', points: -2 }),
     ]);
     expect(out.pros).toEqual([
-      'Gana la línea contra Zed (+2,0 % de winrate)',
+      'Buen matchup contra Zed (+2,0 % de winrate)',
       'Aporta la primera línea que le faltaba al equipo',
       'Buena sinergia con Jinx (+1,0 %)',
     ]);
@@ -93,12 +93,12 @@ describe('factors', () => {
   });
 
   test('uses the id when the champion is missing from meta', () => {
-    expect(run([stat('lane', 2.1, '999')]).pros).toEqual(['Gana la línea contra 999 (+2,1 % de winrate)']);
+    expect(run([stat('lane', 2.1, '999')]).pros).toEqual(['Buen matchup contra 999 (+2,1 % de winrate)']);
   });
 
   test.each([
-    ['lane', 2.1, 'Gana la línea contra Zed (+2,1 % de winrate)'],
-    ['lane', -2.1, 'Pierde la línea contra Zed (-2,1 %)'],
+    ['lane', 2.1, 'Buen matchup contra Zed (+2,1 % de winrate)'],
+    ['lane', -2.1, 'Mal matchup contra Zed (-2,1 %)'],
     ['vs', 2.1, 'Le va bien contra Zed (+2,1 %)'],
     ['vs', -2.1, 'Le cuesta contra Zed (-2,1 %)'],
     ['syn', 2.1, 'Buena sinergia con Zed (+2,1 %)'],
@@ -174,10 +174,10 @@ describe('guide tips', () => {
   test('alternate with grade factors, so both appear', () => {
     const factors = [stat('syn', 1, '2'), stat('lane', 2, '1')];
     expect(run(factors, GUIDE, all).pros).toEqual([
-      'Castiga a Zed con [Q]', 'Gana la línea contra Zed (+2,0 % de winrate)', '[P] derrite a Annie y Azir',
+      'Castiga a Zed con [Q]', 'Buen matchup contra Zed (+2,0 % de winrate)', '[P] derrite a Annie y Azir',
     ]);
     expect(run(factors, GUIDE, all, ROW_LIMITS).pros).toEqual([
-      'Castiga a Zed con [Q]', 'Gana la línea contra Zed (+2,0 % de winrate)',
+      'Castiga a Zed con [Q]', 'Buen matchup contra Zed (+2,0 % de winrate)',
     ]);
   });
 
@@ -218,8 +218,8 @@ describe('ranking', () => {
   test('a generic reason already used gives way to the next one', () => {
     const others = [stat('lane', 1.5, '2'), stat('vs', 1, '3')];
     expect(rank([cand([engage, ...others], false, '1'), cand([engage, ...others], false, '4')])).toEqual([
-      ['Aporta engage para iniciar peleas', 'Gana la línea contra Jinx (+1,5 % de winrate)'],
-      ['Gana la línea contra Jinx (+1,5 % de winrate)', 'Le va bien contra Annie (+1,0 %)'],
+      ['Aporta engage para iniciar peleas', 'Buen matchup contra Jinx (+1,5 % de winrate)'],
+      ['Buen matchup contra Jinx (+1,5 % de winrate)', 'Le va bien contra Annie (+1,0 %)'],
     ]);
   });
 
@@ -244,7 +244,7 @@ describe('ranking', () => {
     const out = rank(
       [cand([engage], false, '1'), cand([engage, stat('lane', 1, '2')], false, '4')], conditions, { 4: GUIDE },
     );
-    expect(out[1]).toEqual(['Castiga a Jinx con [Q]', 'Gana la línea contra Jinx (+1,0 % de winrate)']);
+    expect(out[1]).toEqual(['Castiga a Jinx con [Q]', 'Buen matchup contra Jinx (+1,0 % de winrate)']);
   });
 });
 
