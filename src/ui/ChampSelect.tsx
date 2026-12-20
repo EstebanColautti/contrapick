@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { playsRole } from '../engine/roles';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
@@ -99,7 +100,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
   const sorted = useMemo(() => sortedByName(meta), [meta]);
   const visible = useMemo(() => {
     const inFilter = (c: ChampId) =>
-      filter === null || (filter === 'POOL' ? pool.includes(c) : (meta.pick[filter][c] ?? 0) > 0);
+      filter === null || (filter === 'POOL' ? pool.includes(c) : playsRole(meta, c, filter));
     return sorted.filter((c) =>
       inFilter(c) && !(hideUnavailable && unavailable.has(c)) && matches(meta, c, query));
   }, [sorted, meta, query, filter, pool, hideUnavailable, unavailable]);

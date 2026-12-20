@@ -1,4 +1,5 @@
 import { useMemo, useState, type Ref } from 'react';
+import { playsRole } from '../engine/roles';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Meta, type Role } from '../shared/types';
 import { ChampImage } from './ChampImage';
@@ -20,7 +21,7 @@ export function PoolEditor({ headingRef, meta, pool, onToggle, onBack }: {
 
   const sorted = useMemo(() => sortedByName(meta), [meta]);
   const visible = useMemo(() => {
-    const ofRole = (c: ChampId) => (meta.pick[role][c] ?? 0) > 0 || kept[role].includes(c);
+    const ofRole = (c: ChampId) => playsRole(meta, c, role) || kept[role].includes(c);
     const rest = all ? sorted.filter((c) => !ofRole(c)) : [];
     return [...sorted.filter(ofRole), ...rest].filter((c) => matches(meta, c, query));
   }, [sorted, meta, role, all, kept, query]);

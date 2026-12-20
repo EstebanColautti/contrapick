@@ -84,6 +84,16 @@ describe('generateDraft', () => {
     }
   });
 
+  test('champions are never placed in a role they barely play', () => {
+    const m = makeMeta(60);
+    m.ban = {};
+    m.pick.TOP['60'] = 0.2; // en los otros cuatro roles tiene 1
+    for (let seed = 0; seed < 200; seed++) {
+      const d = generateDraft(m, mulberry32(seed), 'MIDDLE');
+      expect([d.blue.TOP, d.red.TOP]).not.toContain('60');
+    }
+  });
+
   test('popular champions are picked more often', () => {
     const m = makeMeta(60);
     m.ban = {};
