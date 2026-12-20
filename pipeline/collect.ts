@@ -4,6 +4,7 @@ import { host, PLATFORMS, type Cluster } from './regions';
 import { DeadlineError, RiotAuthError, type RiotClient } from './riot';
 
 export const MAX_CONSECUTIVE_FAILURES = 20;
+const MAX_SEED_FAILURES = 2; // por plataforma
 
 const QUEUE = 'RANKED_SOLO_5x5';
 export const CHALLENGER_PATH = `/lol/league/v4/challengerleagues/by-queue/${QUEUE}`;
@@ -61,15 +62,17 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
   const seedPlayers = async (cluster: Cluster): Promise<string[]> => {
     const puuids = new Set<string>();
     for (const platform of PLATFORMS[cluster]) {
-      try {
-        for (const path of SEED_PATHS) {
+      let failures = 0;
+      for (const path of SEED_PATHS) {
+        try {
           const data = await request<Entry[] | { entries?: Entry[] }>(platform, path);
           const entries = Array.isArray(data) ? data : (data?.entries ?? []);
           for (const { puuid } of entries) if (typeof puuid === 'string') puuids.add(puuid);
+        } catch (e) {
+          if (e instanceof Stop) throw e;
+          log(`Semillas de ${platform}: ${message(e)}`);
+          if (++failures >= MAX_SEED_FAILURES) break;
         }
-      } catch (e) {
-        if (e instanceof Stop) throw e;
-        log(`Semillas de ${platform}: ${message(e)}`);
       }
     }
     return shuffle([...puuids], mulberry32(o.seed));

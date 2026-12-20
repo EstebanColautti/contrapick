@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -31,6 +31,7 @@ describe('run', () => {
   let logs: string[];
   let env: Record<string, string>;
   let clock: number;
+  let waits: number[];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'contrapick-main-'));
@@ -39,6 +40,7 @@ describe('run', () => {
     logs = [];
     env = { RIOT_API_KEY: KEY, GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary') };
     clock = START;
+    waits = [];
   });
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
@@ -53,6 +55,7 @@ describe('run', () => {
       calls,
       now: () => clock,
       log: (m) => void logs.push(m),
+      sleep: async (ms) => void waits.push(ms),
       champions: async () => ({ version: '16.24.1', champions, tags: {} }),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {
@@ -166,7 +169,29 @@ describe('run', () => {
   it('exits 1 when the state cannot be saved', async () => {
     await mkdir(`${state}.tmp`);
     expect(await run(args(), env, deps(2))).toBe(1);
+    expect(waits).toHaveLength(2);
     expect(await exists(env.GITHUB_OUTPUT!)).toBe(false);
+  });
+
+  it('retries the final save', async () => {
+    await mkdir(`${state}.tmp`);
+    const d = deps(2);
+    d.sleep = async (ms) => {
+      waits.push(ms);
+      if (waits.length === 2) await rmdir(`${state}.tmp`);
+    };
+    expect(await run(args(), env, d)).toBe(0);
+    expect(waits).toHaveLength(2);
+    expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(2);
+    expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
+  });
+
+  it('logs the summary when its file cannot be written', async () => {
+    await mkdir(env.GITHUB_STEP_SUMMARY!);
+    expect(await run(args(), env, deps(2))).toBe(0);
+    expect(logs.join('\n')).toContain('fetched: 2');
+    await mkdir(`${state}.tmp`);
+    expect(await run(args(), env, deps(2))).toBe(1);
   });
 
   it('a corrupt state exits 1 and is left as it was', async () => {

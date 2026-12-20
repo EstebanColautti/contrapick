@@ -3,6 +3,7 @@ dist/
 public/data/
 .cache/
 *.gz
+*.gz.tmp
 docs/superpowers/
 CLAUDE.md
 .superpowers/

@@ -111,6 +111,54 @@ describe('RiotClient', () => {
     expect(sleeps).toEqual([]);
   });
 
+  describe('after a rejected key', () => {
+    const OTHER = 'kr.api.riotgames.com';
+
+    // La espera de OTHER queda abierta hasta release(); HOST responde 403 mientras tanto.
+    async function abortWhileWaiting(other: () => Reply, before = 0) {
+      let release = () => {};
+      let sleeps = 0;
+      const urls: string[] = [];
+      const client = new RiotClient(KEY, {
+        fetchFn: (async (url: unknown) => {
+          urls.push(String(url));
+          const r = String(url).includes(HOST) ? status(403) : other();
+          if (r instanceof Error) throw r;
+          return r;
+        }) as typeof fetch,
+        now: () => 0,
+        sleep: () => {
+          if (++sleeps > 1) throw new Error('segunda espera');
+          return new Promise((resolve) => (release = resolve));
+        },
+      });
+      for (let i = 0; i < before; i++) await client.get(OTHER, '/x');
+      const waiting = client.get(OTHER, '/x').catch((e: unknown) => e);
+      await vi.waitFor(() => expect(sleeps).toBe(1));
+      await expect(client.get(HOST, '/x')).rejects.toBeInstanceOf(RiotAuthError);
+      const sent = urls.length;
+      release();
+      expect(await waiting).toBeInstanceOf(RiotAuthError);
+      expect(urls).toHaveLength(sent);
+      return { client, urls };
+    }
+
+    it.each([
+      ['rate limit', () => ok(1), 19],
+      ['Retry-After', () => status(429, { 'Retry-After': '60' }), 0],
+      ['backoff', () => status(503), 0],
+    ])('a request waiting on %s is not sent', async (_name, other, before) => {
+      await abortWhileWaiting(other, before);
+    });
+
+    it('new requests are not sent', async () => {
+      const { client, fetchFn } = setup(() => status(401));
+      await expect(client.get(HOST, '/x')).rejects.toBeInstanceOf(RiotAuthError);
+      await expect(client.get(OTHER, '/x')).rejects.toBeInstanceOf(RiotAuthError);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('adopts X-App-Rate-Limit per host', async () => {
     const { client, sleeps } = setup((_n, url) =>
       url.includes(HOST) ? ok(1, { 'X-App-Rate-Limit': '500:10' }) : ok(1),
