@@ -276,7 +276,8 @@ h1:focus {
 .setup-intro {
   max-width: 34em;
   color: var(--muted);
-  font-size: var(--t-md);
+  font-size: var(--t-xl);
+  font-stretch: 87%;
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -1900,23 +1901,47 @@ h1:focus {
   }
 }
 
-/* Pie */
+/* Pie: solo el acceso al aviso legal. */
 
 .footer {
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 14px 16px;
+  padding: 8px 16px 16px;
+  text-align: right;
+}
+
+.legal-toggle {
+  min-height: 32px;
+  padding: 0;
+  background: none;
   color: rgb(159 179 188 / 0.7);
   font-size: var(--t-xs);
-  font-stretch: 75%;
-  line-height: 1.35;
+  transition: color 0.2s;
+}
+
+.legal-toggle:hover,
+.legal-toggle[aria-expanded='true'] {
+  color: var(--text);
+}
+
+.legal {
+  display: grid;
+  gap: 6px;
+  max-width: 60em;
+  margin: 8px 0 0 auto;
+  padding: 14px 16px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  text-align: left;
+  animation: enter 0.25s var(--ease);
 }
 
 @media (min-width: 900px) {
   .footer {
-    padding: 14px 32px;
-    text-align: center;
+    padding: 8px 32px 16px;
   }
 }
 

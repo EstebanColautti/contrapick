@@ -240,8 +240,11 @@ test('an invalid date shows only the patch', async () => {
   expect(screen.getByText('Parche 16.24')).toBeTruthy();
 });
 
-test('legal footer is always rendered', async () => {
-  const legal = () => LEGAL.forEach((text) => expect(screen.getByText(text)).toBeTruthy());
+test('the legal notice is one click away outside the pick screen', async () => {
+  const legal = () => {
+    if (!screen.queryByText(LEGAL[0])) fireEvent.click(screen.getByRole('button', { name: UI.legal }));
+    LEGAL.forEach((text) => expect(screen.getByText(text)).toBeTruthy());
+  };
   let open = () => {};
   gate = new Promise((resolve) => { open = resolve; });
   served = null;
@@ -257,7 +260,7 @@ test('legal footer is always rendered', async () => {
   served = meta;
   await click(UI.retry);
   expect(picking()).toBe(true);
-  legal();
+  expect(screen.queryByRole('button', { name: UI.legal })).toBeNull();
   await expire();
   expect(rows()).toHaveLength(5);
   legal();
