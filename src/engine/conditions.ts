@@ -4,9 +4,8 @@ import { attrsOf, filled } from './score';
 
 type Check = (a: ChampAttrs) => boolean;
 
-const mobility = (a: ChampAttrs): number => a.mobility ?? 1;
-const noEscape: Check = (a) => mobility(a) === 0;
-const mobile: Check = (a) => mobility(a) >= 2;
+const noEscape: Check = (a) => a.mobility === 0;
+const mobile: Check = (a) => a.mobility >= 2;
 const tank: Check = (a) => a.frontline >= 2;
 const hasCC: Check = (a) => a.cc >= 2;
 const engages: Check = (a) => a.engage >= 2;

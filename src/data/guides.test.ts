@@ -19,8 +19,7 @@ function checkText(text: string, allowed: string[]) {
   expect(text.replace(/\{[^{}]*\}/g, ''), text).not.toMatch(/[{}]/); // llave suelta
 }
 
-// La activa quien complete los datos de todos los campeones.
-test.skip('all champions have a guide', () => {
+test('all champions have a guide', () => {
   expect(ids.filter((id) => !(id in guides))).toEqual([]);
 });
 

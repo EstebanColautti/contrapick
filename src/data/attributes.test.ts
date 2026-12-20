@@ -7,7 +7,7 @@ const attributes = raw as Record<string, ChampAttrs>;
 const ids = champions.map((c) => c.id);
 const LEVELS = [
   'engage', 'peel', 'cc', 'frontline', 'waveclear', 'sustain',
-  'antiHeal', 'shields', 'shieldBreak', 'trueDamage', 'poke', 'dive',
+  'antiHeal', 'shields', 'shieldBreak', 'trueDamage', 'poke', 'dive', 'mobility',
 ] as const;
 const KEYS = ['ap', ...LEVELS, 'ranged', 'scaling', 'style'].sort();
 
@@ -27,12 +27,11 @@ test('no extra ids', () => {
 
 test('values are in range', () => {
   for (const [id, a] of Object.entries(attributes)) {
-    const { review, mobility = 1, ...rest } = a;
+    const { review, ...rest } = a;
     expect(Object.keys(rest).sort(), id).toEqual(KEYS);
     expect(a.ap, id).toBeGreaterThanOrEqual(0);
     expect(a.ap, id).toBeLessThanOrEqual(1);
     for (const k of LEVELS) expect([0, 1, 2, 3], `${id}.${k}`).toContain(a[k]);
-    expect([0, 1, 2, 3], `${id}.mobility`).toContain(mobility);
     expect(typeof a.ranged, id).toBe('boolean');
     expect(['early', 'mid', 'late'], id).toContain(a.scaling);
     expect(['burst', 'sustained', 'utility'], id).toContain(a.style);

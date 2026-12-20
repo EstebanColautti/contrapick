@@ -35,7 +35,7 @@ export interface ChampAttrs {
   // niveles 0..3; 0 = no tiene
   sustain: 0 | 1 | 2 | 3; antiHeal: 0 | 1 | 2 | 3; shields: 0 | 1 | 2 | 3; shieldBreak: 0 | 1 | 2 | 3;
   trueDamage: 0 | 1 | 2 | 3; poke: 0 | 1 | 2 | 3; dive: 0 | 1 | 2 | 3;
-  mobility?: 0 | 1 | 2 | 3; // 0 = sin escape; si falta, 1. No afecta la nota
+  mobility: 0 | 1 | 2 | 3; // 0 = sin escape. No afecta la nota
   review?: true; // campeón nuevo o dudoso, por revisar
 }
 export type Team = Record<Role, ChampId | null>;
