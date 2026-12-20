@@ -177,6 +177,12 @@ describe('gradePick', () => {
     expect(gradePick(r, '21', ['1', '22'])).toMatchObject({ poolUsed: true, reference: { champ: '22' } });
   });
 
+  test('low-sample pool members are never the reference', () => {
+    const low = ranked({ '20': 2, '21': 8, '22': 1 }, { '21': 30 });
+    expect(gradePick(low, '20', ['20', '21'])).toMatchObject({ grade: 5, poolUsed: true, reference: { champ: '20' } });
+    expect(gradePick(low, '22', ['21'])).toMatchObject({ grade: 4, poolUsed: false, reference: { champ: '20' } });
+  });
+
   test('a champion outside the ranking throws', () => {
     expect(() => gradePick(r, '10')).toThrow('10');
   });

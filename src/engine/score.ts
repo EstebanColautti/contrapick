@@ -105,7 +105,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
 }
 
 export function gradePick(r: Ranking, champ: ChampId | null, pool: ChampId[] = []): PickResult {
-  const poolBest = [...r.all.values()].find((c) => pool.includes(c.champ)); // `all` va de mejor a peor
+  const poolBest = r.eligible.find((c) => pool.includes(c.champ));
   const reference = poolBest ?? r.best;
   const pick = champ === null ? null : r.all.get(champ);
   if (pick === undefined) throw new Error(`Campeón no disponible en este draft: ${champ}`);
