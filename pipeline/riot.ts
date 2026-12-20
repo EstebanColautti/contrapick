@@ -19,6 +19,7 @@ export class RiotClient {
   private readonly deadline: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private rejected: RiotAuthError | null = null;
   private readonly hosts = new Map<string, { limiter: RateLimiter; adopted: boolean }>();
 
   constructor(private readonly apiKey: string, opts: RiotClientOptions = {}) {
@@ -27,8 +28,10 @@ export class RiotClient {
     this.now = opts.now ?? Date.now;
     const sleep = opts.sleep ?? realSleep;
     this.sleep = async (ms) => {
+      this.checkKey();
       if (this.now() + ms > this.deadline) throw new DeadlineError('Tiempo agotado');
       await sleep(ms);
+      this.checkKey(); // otro host pudo recibir el rechazo durante la espera
     };
   }
 
@@ -38,6 +41,7 @@ export class RiotClient {
     let failures = 0;
     for (;;) {
       await h.limiter.acquire();
+      this.checkKey();
       if (this.now() >= this.deadline) throw new DeadlineError('Tiempo agotado');
 
       let reason: string;
@@ -51,7 +55,8 @@ export class RiotClient {
         await res.body?.cancel().catch(() => {});
         if (res.status === 404) return null;
         if (res.status === 401 || res.status === 403) {
-          throw new RiotAuthError(`Riot API ${host}: ${res.status}, clave sin permiso o vencida`);
+          this.rejected = new RiotAuthError(`Riot API ${host}: ${res.status}, clave sin permiso o vencida`);
+          throw this.rejected;
         }
         if (res.status === 429) {
           if (++throttled >= MAX_THROTTLED) throw new RequestError(`Riot API ${host}: 429 repetido`);
@@ -70,6 +75,10 @@ export class RiotClient {
       if (wait === undefined) throw new RequestError(`Riot API ${host}: ${reason}`);
       await this.sleep(wait);
     }
+  }
+
+  private checkKey(): void {
+    if (this.rejected) throw this.rejected;
   }
 
   private hostState(host: string) {

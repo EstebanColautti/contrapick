@@ -1,0 +1,95 @@
+name: Datos y sitio
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      budget_min:
+        description: Minutos de recolección (máximo 300)
+        default: '300'
+permissions: {}
+jobs:
+  data:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.PUBLIC_SITE == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    concurrency:
+      group: data
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Descargar estado
+        id: state
+        run: bash .github/scripts/state.sh download
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Recolectar partidas
+        id: pipeline
+        run: npm run pipeline -- --state .cache/state.json.gz --out public/data --budget-min "$BUDGET_MIN"
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          BUDGET_MIN: ${{ inputs.budget_min || '300' }}
+      - name: Subir estado
+        if: always() && steps.pipeline.outputs.saved == 'true'
+        run: bash .github/scripts/state.sh upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.state.outputs.release }}
+
+  site:
+    needs: data
+    if: ${{ !cancelled() && vars.PUBLIC_SITE == 'true' && needs.data.result != 'failure' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      contents: write # ver un release borrador lo requiere
+      pages: read # configure-pages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Descargar estado
+        run: bash .github/scripts/state.sh download
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm run pipeline -- --state .cache/state.json.gz --out public/data --publish-only
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

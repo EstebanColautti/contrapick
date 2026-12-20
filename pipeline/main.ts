@@ -8,6 +8,7 @@ import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
 import type { ParsedMatch } from './parse';
+import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
 import { loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
@@ -17,6 +18,8 @@ import { validate, type Accuracy } from './validate';
 const DAY_MS = 86_400_000;
 const CHECKPOINT_MS = 30 * 60_000;
 const MAX_VALIDATION = 5_000;
+const FINAL_SAVE_ATTEMPTS = 3;
+const FINAL_SAVE_WAIT_MS = 2_000;
 
 type Env = Record<string, string | undefined>;
 type Published = ReturnType<typeof buildPublished>;
@@ -24,6 +27,7 @@ type Published = ReturnType<typeof buildPublished>;
 export interface Deps {
   now?: () => number;
   log?: (message: string) => void;
+  sleep?: (ms: number) => Promise<void>;
   createClient?: (apiKey: string, deadline: number) => Pick<RiotClient, 'get'>;
   champions?: typeof fetchChampions;
 }
@@ -36,6 +40,7 @@ interface Context extends Args {
   today: string;
   now: () => number;
   log: (message: string) => void;
+  sleep: (ms: number) => Promise<void>;
   createClient: NonNullable<Deps['createClient']>;
   champions: typeof fetchChampions;
 }
@@ -51,6 +56,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       today: new Date(start).toISOString().slice(0, 10),
       now,
       log,
+      sleep: deps.sleep ?? realSleep,
       createClient: deps.createClient ?? ((key, deadline) => new RiotClient(key, { deadline })),
       champions: deps.champions ?? fetchChampions,
     };
@@ -195,7 +201,11 @@ async function collectDay(
     });
   } finally {
     await saving;
-    saved = await save();
+    for (let attempt = 1; ; attempt++) {
+      saved = await save();
+      if (saved || attempt >= FINAL_SAVE_ATTEMPTS) break;
+      await ctx.sleep(FINAL_SAVE_WAIT_MS);
+    }
   }
   return { result, matches, saved };
 }
@@ -254,8 +264,15 @@ function validationLines(matches: ParsedMatch[], held: Published): string[] {
 
 async function writeSummary(ctx: Context, lines: string[]): Promise<void> {
   const file = ctx.env.GITHUB_STEP_SUMMARY;
-  if (file) await appendFile(file, lines.map((l) => `- ${l}\n`).join(''));
-  else ctx.log(lines.join('\n'));
+  if (file) {
+    try {
+      await appendFile(file, lines.map((l) => `- ${l}\n`).join(''));
+      return;
+    } catch (e) {
+      ctx.log(`No se pudo escribir el resumen: ${message(e)}`);
+    }
+  }
+  ctx.log(lines.join('\n'));
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));

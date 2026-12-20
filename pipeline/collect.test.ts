@@ -121,9 +121,40 @@ describe('collect', () => {
     });
     const r = await s.run();
     expect(s.matches).toHaveLength(1);
-    expect(r).toMatchObject({ fetched: 1, failed: 3 });
-    expect(s.logs).toHaveLength(3);
+    expect(r).toMatchObject({ fetched: 1, failed: 6 });
+    for (const platform of ['oc1', 'sg2', 'tw2']) {
+      expect(s.requests.filter((x) => x.startsWith(host(platform)))).toHaveLength(2);
+    }
+    expect(s.logs).toHaveLength(6);
     expect(s.logs[0]).toContain('oc1');
+  });
+
+  it('one failed seed request keeps the other seeds of its platform', async () => {
+    const s = setup({
+      seeds: (h, path) => {
+        if (h !== host('oc1')) return [];
+        return path.includes('grandmaster') ? new Error('503') : [{ puuid: path.includes('/IV?') ? 'last' : 'first' }];
+      },
+      ids: (_h, p) => [p],
+    });
+    const r = await s.run();
+    expect(s.requests.filter((x) => x.startsWith(host('oc1')))).toHaveLength(11);
+    expect([...s.seen].sort()).toEqual(['first', 'last']);
+    expect(r).toMatchObject({ failed: 1 });
+  });
+
+  it('two failed seed requests move on to the next platform but keep its players', async () => {
+    const s = setup({
+      seeds: (h, path) => {
+        if (h !== host('oc1')) return [];
+        return /grandmaster|EMERALD\/I\?/.test(path) ? new Error('503') : [{ puuid: 'p1' }];
+      },
+      ids: () => ['a'],
+    });
+    await s.run();
+    expect(s.requests.filter((x) => x.startsWith(host('oc1')))).toHaveLength(4);
+    expect(s.requests.filter((x) => x.startsWith(host('sg2')))).toHaveLength(11);
+    expect(s.matches).toHaveLength(1);
   });
 
   it('RiotAuthError stops all clusters and returns what was collected', async () => {
