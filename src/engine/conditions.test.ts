@@ -106,8 +106,8 @@ describe('teams', () => {
 });
 
 test('every condition is listed once, and specificity goes lane, named, absence', () => {
-  expect(CONDITIONS).toHaveLength(43);
-  expect(new Set(CONDITIONS).size).toBe(43);
+  expect(CONDITIONS).toHaveLength(47);
+  expect(new Set(CONDITIONS).size).toBe(47);
   expect(Object.keys(met({})).sort()).toEqual([...CONDITIONS].sort());
   expect((['laneCC', 'enemyTanks', 'allyCarry', 'allyNoPeel'] as const).map(specificity)).toEqual([0, 1, 1, 2]);
 });

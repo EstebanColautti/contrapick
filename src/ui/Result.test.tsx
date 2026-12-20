@@ -59,15 +59,6 @@ test('below 2.5 the reasons against go first, only for the pick', () => {
   expect([...document.querySelectorAll('.ranking li:first-child dt')].map((e) => e.textContent)).toEqual([UI.pros, UI.cons]);
 });
 
-test('the guide plan appears in the ranking with its abilities', () => {
-  show(cand('50'));
-  const row = screen.getByRole('list', { name: UI.ranking }).children[0] as HTMLElement;
-  expect(row.querySelector('.plan')).not.toBeNull();
-  const icon = within(row).getAllByRole('img', { name: 'Q, Habilidad Q' })[0]!;
-  expect(icon.title).toBe('Q, Habilidad Q');
-  expect(icon.querySelector('img')!.src).toBe('https://ddragon.leagueoflegends.com/cdn/16.24.1/img/spell/ImgQ.png');
-});
-
 test('low sample has no winrate, and a neutral pick says so without empty groups', () => {
   show(cand('50', [], true));
   expect(document.querySelector('.verdict')!.textContent).not.toContain('winrate');
