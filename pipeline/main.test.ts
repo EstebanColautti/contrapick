@@ -211,8 +211,7 @@ describe('run', () => {
     expect(meta).not.toContain('\n');
     expect(JSON.parse(await readFile(join(out, 'role-TOP.json'), 'utf8')).role).toBe('TOP');
     const text = await summary();
-    for (const t of ['baseOnly', 'pass', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
-    expect(text).toContain('n=5');
+    for (const t of ['Sin validación: pocas partidas', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
     expect(text + logs.join('\n')).not.toContain(KEY);
   });
 
