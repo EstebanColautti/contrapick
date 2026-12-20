@@ -1,0 +1,46 @@
+import { memo } from 'react';
+import { ROLE_NAMES, UI } from '../i18n/es';
+import { ROLES, type ChampId, type Meta, type Role, type Side, type Team } from '../shared/types';
+import { ChampImage } from './ChampImage';
+
+export interface PlayerSlot {
+  role: Role;
+  champ: ChampId | null;
+  state: 'preview' | 'selected' | 'locked';
+}
+
+export const TeamColumn = memo(function TeamColumn({ side, team, meta, player }: {
+  side: Side;
+  team: Team;
+  meta: Meta;
+  player: PlayerSlot | null; // null: el jugador está en el otro equipo
+}) {
+  return (
+    <section className={`team team-${side}`}>
+      <h2 id={`team-${side}`}>{UI.teams[side]}</h2>
+      <ul aria-labelledby={`team-${side}`}>
+        {ROLES.map((role) => {
+          const mine = player?.role === role ? player : null;
+          const champ = mine ? mine.champ : team[role];
+          return (
+            <li
+              key={role}
+              className={mine ? `slot slot-player is-${mine.champ ? mine.state : 'empty'}` : 'slot'}
+              data-testid={mine ? 'player-slot' : undefined}
+            >
+              <div className="slot-body">
+                <span className="slot-portrait">
+                  {champ && <ChampImage key={champ} meta={meta} champ={champ} />}
+                </span>
+                <span className="slot-text">
+                  <span className="slot-role">{ROLE_NAMES[role]}</span>
+                  <span className="slot-name">{champ ? meta.champions[champ]!.name : UI.yourPick}</span>
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+});
