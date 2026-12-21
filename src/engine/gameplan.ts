@@ -18,9 +18,13 @@ interface PlanLine { text: string; tone: 'good' | 'bad' }
 export interface GamePlan {
   ally: TeamRead; // con el candidato
   enemy: TeamRead;
-  phases: Record<Phase, Edge>;
+  phases: Record<Phase, PhasePlan>;
   measured: boolean; // fases medidas por duración para la mayoría de los diez
-  lines: PlanLine[];
+}
+interface PhasePlan {
+  edge: Edge;
+  lead: number; // suma de curvas propia menos la rival, en puntos de winrate
+  steps: PlanLine[]; // qué hacer, lo más importante primero
 }
 
 type Member = [ChampId, ChampAttrs];
@@ -79,17 +83,22 @@ export function curveOf(meta: Meta, champ: ChampId, role: Role, a: ChampAttrs): 
 const earlyish = (k: Curve) => k[0] - k[2] >= 2;
 const lateish = (k: Curve) => k[2] - k[0] >= 2;
 
-export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, Edge> {
-  const edge = (i: number): Edge => {
-    const d = ally.reduce((t, k) => t + k[i]!, 0) - enemy.reduce((t, k) => t + k[i]!, 0);
-    return d >= EDGE ? 'ally' : d <= -EDGE ? 'enemy' : 'even';
+const LANE_CLEAR = 0.12; // ventaja de línea desde la que las razones ya la nombran (0,15 con su peso)
+const PHASE_STEPS = 2; // más pasos por fase cansan de leer
+
+export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, { edge: Edge; lead: number }> {
+  const read = (i: number): { edge: Edge; lead: number } => {
+    const lead = ally.reduce((t, k) => t + k[i]!, 0) - enemy.reduce((t, k) => t + k[i]!, 0);
+    return { lead, edge: lead >= EDGE ? 'ally' : lead <= -EDGE ? 'enemy' : 'even' };
   };
-  return { early: edge(0), mid: edge(1), late: edge(2) };
+  return { early: read(0), mid: read(1), late: read(2) };
 }
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
 
-export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = draft.playerRole): GamePlan {
+/** `lane`: ventaja medida contra el rival directo, en puntos de winrate. */
+export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0): GamePlan {
+  const role = draft.playerRole;
   const mine = draft.playerSide;
   const theirs = mine === 'blue' ? 'red' : 'blue';
   const attrs = (c: ChampId, r: Role) => attrsOf(c, meta, r);
@@ -102,8 +111,8 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = 
   const name = (c: ChampId) => meta.champions[c]?.name ?? c;
   const names = (cs: ChampId[]) => joinNames(cs.map(name));
   const T = PLAN_TEXTS;
-  const lines: PlanLine[] = [];
-  const add = (tone: PlanLine['tone'], text: string | null) => { if (text) lines.push({ tone, text }); };
+  const steps: Record<Phase, PlanLine[]> = { early: [], mid: [], late: [] };
+  const add = (phase: Phase, tone: PlanLine['tone'], text: string) => { steps[phase].push({ tone, text }); };
 
   const allyRead = readTeam(ally);
   const enemyRead = readTeam(enemy);
@@ -116,67 +125,95 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = 
   const mine_ = curve(champ);
   const c = name(champ);
 
-  // Encaje con el plan del propio equipo, el mismo que se muestra; si no hay, con el de los otros cuatro.
-  const ownRead = allyRead.style ? allyRead : readTeam(others);
-  const helpers = ownRead.who.filter((x) => x !== champ);
-  if (ownRead.style && helpers.length > 0) {
-    const fits = keyOf[ownRead.style](me);
-    const clash = (ownRead.style === 'poke' && !me.ranged && me.poke === 0 && me.dive >= 2)
-      || (ownRead.style === 'teamfight' && me.split >= 2)
-      || (ownRead.style === 'protect' && me.dive >= 2 && me.peel === 0);
-    if (fits) add('good', T.fits[ownRead.style](names(helpers), c));
-    else if (clash) add('bad', T.clash[ownRead.style](names(helpers), c));
-  }
-
-  // Fases: su curva frente a la del rival.
   const pick = (team: Member[], f: (k: Curve) => boolean) => team.filter(([x]) => f(curve(x))).map(([x]) => x);
-  const enemyEarly = pick(enemy, earlyish);
-  if (ph.early === 'enemy' && lateish(mine_) && enemyEarly.length > 0) add('bad', T.surviveEarly(names(enemyEarly), c));
-  else if (ph.early === 'enemy' && earlyish(mine_) && enemyEarly.length > 0) add('good', T.matchEarly(names(enemyEarly), c));
-  const enemyLate = pick(enemy, lateish);
-  if (ph.late === 'enemy' && earlyish(mine_) && enemyLate.length > 0) add('good', T.closeEarly(names(enemyLate), c));
-  else if (ph.late === 'enemy' && lateish(mine_) && enemyLate.length > 0) add('good', T.matchLate(names(enemyLate), c));
-  const allyEarly = pick(others, earlyish);
-  if (ph.early === 'ally' && earlyish(mine_) && allyEarly.length > 0) add('good', T.pushEarly(names(allyEarly), c));
-  const allyLate = pick(others, lateish);
-  if (ph.late === 'ally' && earlyish(mine_) && allyLate.length > 0) add('good', T.bridgeLate(names(allyLate), c));
+  const top = (team: Member[], score: (a: ChampAttrs) => number) =>
+    [...team].sort((x, y) => score(y[1]) - score(x[1]))[0];
 
-  // Prioridad de líneas: quién limpia rápido y gana su línea temprano.
+  // Early: su curva frente a la del rival, y después la línea o la ruta.
+  const enemyEarly = pick(enemy, earlyish);
+  const allyEarly = pick(others, earlyish);
+  if (ph.early.edge === 'enemy' && lateish(mine_) && enemyEarly.length > 0) add('early', 'bad', T.surviveEarly(names(enemyEarly), c));
+  else if (ph.early.edge === 'enemy' && earlyish(mine_) && enemyEarly.length > 0) add('early', 'good', T.matchEarly(names(enemyEarly), c));
+  else if (ph.early.edge === 'ally' && earlyish(mine_) && allyEarly.length > 0) add('early', 'good', T.pushEarly(names(allyEarly), c));
+
+  const rival = draft[theirs][role];
   const prio = (a: ChampAttrs) => a.waveclear >= 2 && a.scaling !== 'late';
   if (role === 'JUNGLE') {
-    const lanes = allySlots.filter(([r, x]) => r !== 'JUNGLE' && r !== 'UTILITY' && prio(attrs(x, r))).map(([, x]) => x);
-    if (lanes.length >= 2) add('good', T.junglePrio(names(lanes)));
-    else if (lanes.length === 0) add('bad', T.jungleNoPrio);
-  } else if (role === 'MIDDLE' && prio(me)) {
-    const jungler = draft[mine].JUNGLE;
-    if (jungler) add('good', T.midPrio(c, name(jungler)));
-  }
-
-  // Invasiones, con lo medido en jungla.
-  if (role === 'JUNGLE') {
-    const rival = draft[theirs].JUNGLE;
+    // Invasiones, con lo medido en jungla.
     const all = Object.values(meta.jungle ?? {});
     const own = meta.jungle?.[champ];
     const other = rival ? meta.jungle?.[rival] : undefined;
-    if (own && other && rival && all.length > 0) {
-      const mid = median(all.map((j) => j.invade));
+    if (own && other && rival) {
+      const often = median(all.map((j) => j.invade)) * 1.15;
       const fmt = (v: number) => v.toLocaleString('es', { maximumFractionDigits: 1 });
-      if (own.invade >= mid * 1.15 && own.invade > other.invade) add('good', T.invades(c, fmt(own.invade), name(rival), fmt(other.invade)));
-      if (other.invade >= mid * 1.15) {
-        add(own.duels >= other.duels ? 'good' : 'bad',
+      if (other.invade >= often) {
+        add('early', own.duels >= other.duels ? 'good' : 'bad',
           (own.duels >= other.duels ? T.holdsInvade : T.losesInvade)(name(rival), fmt(other.invade), c));
-      }
+      } else if (own.invade >= often) add('early', 'good', T.invades(c, fmt(own.invade), name(rival), fmt(other.invade)));
     }
+    // La línea más fácil de gankear: un rival sin escape y un aliado que lo sujete.
+    const lanes = (['TOP', 'MIDDLE', 'BOTTOM'] as const).flatMap((r) => {
+      const [a, b] = [draft[mine][r], draft[theirs][r]];
+      if (!a || !b) return [];
+      const [us, them] = [attrs(a, r), attrs(b, r)];
+      return us.cc >= 1 && them.mobility <= 1 ? [{ r, a, b, ease: us.cc - them.mobility * 2 + (us.scaling === 'early' ? 1 : 0) }] : [];
+    }).sort((x, y) => y.ease - x.ease);
+    if (lanes[0]) add('early', 'good', T.gank(T.lanes[lanes[0].r], name(lanes[0].a), name(lanes[0].b)));
+    const strong = allySlots.filter(([r, x]) => r !== 'JUNGLE' && r !== 'UTILITY' && prio(attrs(x, r))).map(([, x]) => x);
+    if (strong.length >= 2) add('early', 'good', T.junglePrio(names(strong)));
+    else if (strong.length === 0) add('early', 'bad', T.jungleNoPrio);
+  } else if (rival) {
+    const duo = role === 'UTILITY';
+    const jungler = draft[theirs].JUNGLE;
+    const ganker = jungler && attrs(jungler, 'JUNGLE');
+    const ownJungler = draft[mine].JUNGLE;
+    if (lane >= LANE_CLEAR) add('early', 'good', (duo ? T.duoAhead : T.laneAhead)(name(rival)));
+    else if (lane <= -LANE_CLEAR) add('early', 'bad', (duo ? T.duoBehind : T.laneBehind)(name(rival)));
+    else add('early', 'good', (duo ? T.duoEven : T.laneEven)(name(rival)));
+    if (ganker && me.mobility <= 1 && (ganker.dive >= 2 || ganker.engage >= 2)) add('early', 'bad', T.gankRisk(name(jungler)));
+    else if (role === 'MIDDLE' && prio(me) && ownJungler) add('early', 'good', T.midPrio(c, name(ownJungler)));
   }
 
-  // Cortar canalizaciones y que se las corten.
-  const channelers = enemy.filter(([, a]) => a.channel >= 1).map(([x]) => x);
-  if (me.interrupt >= 2 && channelers.length > 0) add('good', T.interrupts(c, names(channelers)));
+  // Mid: el plan del propio equipo, el mismo que se muestra (si no hay, el de los otros cuatro), y cómo negar el del rival.
+  const ownRead = allyRead.style ? allyRead : readTeam(others);
+  // En el plan de proteger se nombra a quienes protegen, no al tirador.
+  const keepers = (read: TeamRead, team: Member[]) => {
+    const peel = team.filter(([x, a]) => read.who.includes(x) && a.peel >= 2).map(([x]) => x);
+    return read.style === 'protect' && peel.length > 0 ? peel : read.who;
+  };
+  const helpers = keepers(ownRead, ally).filter((x) => x !== champ);
+  if (ownRead.style && helpers.length > 0) {
+    const s = ownRead.style;
+    const clash = (s === 'poke' && !me.ranged && me.poke === 0 && me.dive >= 2)
+      || (s === 'teamfight' && me.split >= 2)
+      || (s === 'protect' && me.dive >= 2 && me.peel === 0);
+    if (keyOf[s](me)) add('mid', 'good', T.fits[s](names(helpers), c));
+    else if (clash) add('mid', 'bad', T.clash[s as keyof typeof T.clash](names(helpers), c));
+    else add('mid', 'good', T.follow[s](names(helpers), c));
+  } else add('mid', 'good', me.split >= 2 ? T.splits(c) : ownRead.style ? T.alone(c) : T.noPlan(c));
+  if (enemyRead.style) add('mid', 'bad', T.deny[enemyRead.style](names(keepers(enemyRead, enemy))));
+
+  // Late: el trabajo del pick en la pelea, y después lo que cambia con el tiempo o las canalizaciones.
+  const target = top(enemy, (a) => (isCarry(a) ? 4 : 0) + (a.style === 'utility' ? -4 : 0) + (a.ranged ? 1 : 0) - a.frontline * 2);
+  const threat = top(enemy, (a) => a.dive * 2 + a.engage);
+  const adc = others.find(([x]) => x === draft[mine].BOTTOM);
+  const ward = adc && adc[1].frontline === 0 ? adc : top(others, (a) => (isCarry(a) ? 4 : 0) + (a.ranged && a.style !== 'utility' ? 2 : 0) - a.frontline);
+  const enemyLate = pick(enemy, lateish);
+  const allyLate = pick(others, lateish);
+  if (ph.late.edge === 'enemy' && earlyish(mine_) && enemyLate.length > 0) add('late', 'bad', T.closeEarly(names(enemyLate), c));
+  if (ward && threat && me.peel >= 2 && threat[1].dive >= 2) add('late', 'good', T.guard(c, name(ward[0]), name(threat[0])));
+  else if (target && me.engage >= 2 && me.frontline >= 2) add('late', 'good', T.open(c, name(target[0])));
+  else if (target && me.dive >= 2) add('late', 'good', T.reach(c, name(target[0])));
+  else if (threat && me.frontline === 0 && threat[1].dive >= 2) add('late', 'bad', T.beware(c, name(threat[0])));
+  else if (me.frontline >= 2 && ward) add('late', 'good', T.front(c, name(ward[0])));
+  else if (target) add('late', 'good', T.steady(c, name(target[0])));
+  const channelers = enemy.filter(([, a]) => a.channel >= 2).map(([x]) => x);
   const interrupters = enemy.filter(([, a]) => a.interrupt >= 2).map(([x]) => x);
-  if (me.channel >= 2 && interrupters.length >= 2) add('bad', T.interrupted(names(interrupters), c));
+  if (me.channel >= 2 && interrupters.length >= 2) add('late', 'bad', T.interrupted(names(interrupters), c));
+  if (me.interrupt >= 2 && channelers.length > 0) add('late', 'good', T.interrupts(c, names(channelers)));
+  if (ph.late.edge === 'enemy' && lateish(mine_) && enemyLate.length > 0) add('late', 'good', T.matchLate(names(enemyLate), c));
+  else if (ph.late.edge === 'ally' && allyLate.length > 0) add('late', 'good', (earlyish(mine_) ? T.bridgeLate : T.waitLate)(names(allyLate), c));
 
-  // Presión lateral.
-  if (me.split >= 2 && enemyRead.style !== 'split') add('good', T.splits(c));
-
-  return { ally: allyRead, enemy: enemyRead, phases: ph, measured, lines };
+  const plan = (p: Phase): PhasePlan => ({ ...ph[p], steps: steps[p].slice(0, PHASE_STEPS) });
+  return { ally: allyRead, enemy: enemyRead, phases: { early: plan('early'), mid: plan('mid'), late: plan('late') }, measured };
 }

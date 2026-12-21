@@ -32,19 +32,19 @@ export function Explain({ explanation, meta, champ, grade = 5 }: {
   grade?: number;
 }) {
   const { plan, pros, cons, note } = explanation;
-  const groups: [string, Line[]][] = [[UI.pros, pros], [UI.cons, cons]];
+  const groups: [string, string, Line[]][] = [[UI.pros, 'tone-good', pros], [UI.cons, 'tone-bad', cons]];
   if (grade < CONS_FIRST_BELOW) groups.reverse();
-  const shown = groups.filter(([, lines]) => lines.length > 0);
+  const shown = groups.filter(([, , lines]) => lines.length > 0);
   return (
     <div className="explain">
       {plan && <p className="plan"><Rich parts={plan} meta={meta} champ={champ} /></p>}
       {shown.length > 0 && (
         <dl className="reasons">
-          {shown.map(([label, lines]) => (
+          {shown.map(([label, tone, lines]) => (
             <Fragment key={label}>
               <dt>{label}</dt>
               {lines.map((line, i) => (
-                <dd key={i}>
+                <dd key={i} className={tone}>
                   <Rich parts={line.parts} meta={meta} champ={champ} />
                   {line.why && <span className="why">{line.why}</span>}
                 </dd>

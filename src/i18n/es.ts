@@ -137,6 +137,7 @@ export const PAIR_TEXTS = {
   sameAD: (a, b, v) => `Imagina que ${v} compra armadura: ${a} y ${b} pegan AD, y ese único ítem frena a los dos.`,
   sameAP: (a, b, v) => `Imagina que ${v} compra resistencia mágica: ${a} y ${b} pegan AP, y ese único ítem frena a los dos.`,
 } satisfies Record<string, Scene>;
+export const PAIR_TRAIT = (x: string, good: boolean) => (good ? `Se complementa con ${x}` : `Puede chocar con ${x}`);
 export const SOME_RIVAL = 'un rival';
 export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo claro de los dos lo explica.';
 
@@ -169,39 +170,82 @@ export const STYLE_NAMES: Record<Style, string> = {
 };
 export const PHASE_NAMES: Record<Phase, string> = { early: 'Early', mid: 'Mid', late: 'Late' };
 
-type Pair = (who: string, c: string) => string | null;
+type Pair = (who: string, c: string) => string;
 export const PLAN_TEXTS = {
+  // Cómo gana un equipo con ese estilo; sirve para los dos.
+  wins: {
+    teamfight: 'Gana si pelean los cinco juntos en un espacio cerrado.',
+    poke: 'Gana si desgasta antes de cada objetivo y nadie lo alcanza.',
+    pick: 'Gana si atrapa a alguien solo antes de que empiece la pelea.',
+    dive: 'Gana si llega a los de atrás con la primera entrada.',
+    protect: 'Gana si su tirador pega durante toda la pelea.',
+    split: 'Gana si obliga al otro a repartirse por el mapa.',
+  } satisfies Record<Style, string>,
+  noStyle: 'No destaca en nada concreto: depende de quién llegue con ventaja.',
   fits: {
-    teamfight: (w, c) => `Tu equipo pelea de frente con ${w}, y ${c} suma a esa pelea en grupo. Ejemplo: esperan juntos en el dragón, entran a la vez y nadie pelea solo`,
-    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, y ${c} suma alcance al asedio. Ejemplo: frente a una torre, el rival pierde vida sin poder responder y termina cediéndola`,
-    pick: (w, c) => `Tu equipo caza rivales sueltos con ${w}, y ${c} suma control o daño para rematarlos. Ejemplo: esperan en un arbusto sin visión, cae uno y el objetivo se juega cinco contra cuatro`,
-    dive: (w, c) => `Tu equipo se lanza sobre la retaguardia con ${w}, y ${c} llega con ellos. Ejemplo: entran a la vez por los lados y el tirador rival no tiene a dónde ir`,
-    protect: (w, c) => `Tu equipo juega a proteger al tirador con ${w}, y ${c} encaja en ese plan. Ejemplo: dejan que el rival entre primero, lo frenan y el tirador pega con calma`,
-    split: (w, c) => `${w} presionan solos un costado, y ${c} también puede hacerlo. Ejemplo: uno empuja arriba y otro abajo, y el rival no alcanza a cubrir las dos torres`,
+    teamfight: (w, c) => `Pelea junto a ${w}: ${c} suma a esa pelea en grupo. Ejemplo: esperan juntos en el dragón, entran a la vez y nadie pelea solo`,
+    poke: (w, c) => `Desgasta de lejos junto a ${w}: ${c} suma alcance al asedio. Ejemplo: frente a una torre, el rival pierde vida sin poder responder y termina cediéndola`,
+    pick: (w, c) => `Caza rivales sueltos junto a ${w}: ${c} suma control o daño para rematarlos. Ejemplo: esperan en un arbusto sin visión, cae uno y el objetivo se juega cinco contra cuatro`,
+    dive: (w, c) => `Entra a la retaguardia junto a ${w}. Ejemplo: ${c} llega por un lado y el resto por el otro, y el tirador rival no tiene a dónde ir`,
+    protect: (w, c) => `Protege al tirador junto a ${w}: ${c} encaja en ese plan. Ejemplo: dejan que el rival entre primero, lo frenan y el tirador pega con calma`,
+    split: (w, c) => `Presiona un costado mientras otro lo hace en el opuesto, con ${w}. Ejemplo: ${c} empuja abajo, el rival no alcanza a cubrir las dos torres y una cae`,
+  } satisfies Record<Style, Pair>,
+  // Cuando el campeón no es parte del estilo del equipo, pero tampoco lo estorba.
+  follow: {
+    teamfight: (w, c) => `Quédate cerca de ${w}: cuando empiece la pelea, ${c} tiene que estar ahí y no en una línea lejana`,
+    poke: (w, c) => `Da tiempo a ${w} para desgastar: ${c} cuida que nadie llegue hasta ahí y pelea cuando el rival ya perdió vida`,
+    pick: (w, c) => `Muévete con ${w}: si atrapan a alguien, ${c} llega rápido y la baja se cambia por un dragón o una torre`,
+    dive: (w, c) => `Entra justo después de ${w}: el rival gasta su defensa en esa primera entrada y ${c} pega con menos riesgo`,
+    protect: (w, c) => `Pelea cerca de ${w}: ahí está la protección del equipo, y lejos de ella ${c} corre más riesgo`,
+    split: (w, c) => `Aguanta con el resto mientras presionan el costado con ${w}: ${c} no debe forzar una pelea de cuatro contra cinco`,
   } satisfies Record<Style, Pair>,
   clash: {
     teamfight: (w, c) => `Tu equipo quiere pelear junto con ${w}, y ${c} rinde más solo en un costado. Ejemplo: si empieza la pelea del dragón mientras empuja lejos, son cuatro contra cinco`,
     poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, pero ${c} quiere pelear de cerca. Ejemplo: si entra antes de que el rival pierda vida, entra solo`,
-    pick: () => null,
-    dive: () => null,
     protect: (w, c) => `Tu equipo juega a proteger con ${w}, y ${c} se lanza adelante sin cubrir a nadie. Ejemplo: mientras persigue a uno, otro rival llega libre al tirador`,
-    split: () => null,
-  } satisfies Record<Style, Pair>,
-  surviveEarly: (w: string, c: string) => `El rival es más fuerte en early (${w}): ${c} debe aguantar hasta su late`,
-  matchEarly: (w: string, c: string) => `El rival es fuerte en early (${w}), y ${c} le responde en esa misma fase`,
-  closeEarly: (w: string, c: string) => `El rival escala mejor (${w}): ${c} debe cerrar la partida antes`,
-  matchLate: (w: string, c: string) => `El rival escala (${w}), y ${c} también llega fuerte al late`,
-  pushEarly: (w: string, c: string) => `Con ${w}, tu equipo pega más en early, y ${c} ayuda a sacar ventaja antes`,
-  bridgeLate: (w: string, c: string) => `${c} da fuerza temprana mientras ${w} llegan a su late`,
-  junglePrio: (w: string) => `${w} ganan prioridad en sus líneas: puedes invadir y pelear los primeros objetivos`,
-  jungleNoPrio: 'Ninguna línea tiene prioridad clara: invadir es arriesgado y conviene jugar del lado propio',
-  midPrio: (c: string, j: string) => `${c} limpia rápido la oleada y deja a ${j} llegar primero al río`,
-  invades: (c: string, v: string, r: string, rv: string) => `${c} invade mucho: ${v} campamentos rivales por partida, contra ${rv} de ${r}`,
-  holdsInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida), pero ${c} gana más duelos y puede defenderse`,
-  losesInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida) y ${c} pierde el duelo: necesita a su mid cerca`,
-  interrupts: (c: string, w: string) => `${c} tiene control para cortar las canalizaciones de ${w}`,
-  interrupted: (w: string, c: string) => `${w} tienen control de sobra para cortar lo que ${c} canaliza`,
-  splits: (c: string) => `${c} puede presionar solo un costado y obligar a un rival a responderle`,
+  } satisfies Partial<Record<Style, Pair>>,
+  alone: (c: string) => `El plan del equipo depende de ${c}: muévete siempre con un aliado, porque si caes antes de la pelea nadie más puede hacerlo`,
+  noPlan: (c: string) => `Tu equipo no tiene un plan marcado: con ${c}, llega antes al dragón, pon visión y pelea solo si son más`,
+  // Cómo negar lo que quiere el rival.
+  deny: {
+    teamfight: (w) => `El rival quiere a los cinco juntos, con ${w} al frente. No pelees en pasillos: abre espacio o cambia el objetivo por otro`,
+    poke: (w) => `El rival quiere tiempo para desgastar con ${w}. No te quedes parado frente a la torre: pelea pronto o retírate con vida`,
+    pick: (w) => `El rival busca a alguien suelto para ${w}. No entres solo a una zona sin visión, sobre todo antes de un objetivo`,
+    dive: (w) => `El rival quiere caer sobre los de atrás con ${w}. Guarda tu control para su entrada: si la frenas, quedan en medio de tu equipo`,
+    protect: (w) => `El rival cuida a su tirador con ${w}. Oblígalos a gastar esa protección primero y pelea de nuevo antes de que vuelva`,
+    split: (w) => `El rival presiona los costados con ${w}. Decide antes quién responde: si nadie va, pierdes torres sin pelear`,
+  } satisfies Record<Style, (who: string) => string>,
+  lanes: { TOP: 'top', MIDDLE: 'mid', BOTTOM: 'bot' },
+  gank: (lane: string, a: string, r: string) => `Mira primero ${lane}: ${a} puede sujetar a ${r}, que tiene poco con que escapar`,
+  laneAhead: (r: string) => `Juega agresivo contra ${r}: el matchup te favorece. Pégale cuando vaya por un súbdito y usa la ventaja para empujar`,
+  laneBehind: (r: string) => `Ten paciencia contra ${r}: el matchup te cuesta. Cede algún súbdito, pelea cerca de tu torre y no regales la primera baja`,
+  laneEven: (r: string) => `La línea contra ${r} es pareja: gana quien falle menos. Cambia golpes cuando gaste una habilidad importante`,
+  duoAhead: (r: string) => `Toma los arbustos y busca pelea contra ${r}: el matchup te favorece, y cada retirada suya es oro para tu tirador`,
+  duoBehind: (r: string) => `Juega detrás de tus súbditos contra ${r}: el matchup te cuesta. Que tu tirador farmee tranquilo ya es ganar`,
+  duoEven: (r: string) => `La línea contra ${r} es pareja: controla la visión del río y pelea cuando gaste una habilidad importante`,
+  gankRisk: (j: string) => `${j} entra con fuerza y te cuesta escapar: pon visión en el río antes de empujar`,
+  surviveEarly: (w: string, c: string) => `El rival es más fuerte ahora (${w}): ${c} solo tiene que llegar a su late sin regalar bajas`,
+  matchEarly: (w: string, c: string) => `El rival es fuerte ahora (${w}), pero ${c} también: responde a sus peleas en vez de cederlas`,
+  pushEarly: (w: string, c: string) => `Busca peleas ya: con ${w} y ${c}, este es el mejor momento de tu equipo`,
+  closeEarly: (w: string, c: string) => `No alargues la partida: el rival escala mejor (${w}) y ${c} pierde fuerza. Convierte cada ventaja en torres`,
+  matchLate: (w: string, c: string) => `No hay prisa: el rival escala (${w}), pero ${c} también llega fuerte`,
+  waitLate: (w: string, c: string) => `El tiempo juega a favor: con ${w}, tu equipo pega más ahora. ${c} no necesita forzar una pelea dudosa`,
+  bridgeLate: (w: string, c: string) => `Da paso a ${w}: su momento es ahora, y ${c} abre espacio en vez de buscar la baja`,
+  guard: (c: string, w: string, t: string) => `No te separes de ${w}: guarda el control de ${c} para cuando entre ${t}`,
+  open: (c: string, t: string) => `Abre tú la pelea con ${c}, sobre ${t} si queda a tu alcance, y solo cuando tu equipo esté cerca para seguirte`,
+  reach: (c: string, t: string) => `Busca a ${t} con ${c}: es quien más daño hace desde atrás. Espera a que gasten su control antes de entrar`,
+  beware: (c: string, t: string) => `Cuidado con ${t}: ${c} aguanta poco. Pega desde el fondo y no avances hasta que gaste su entrada`,
+  front: (c: string, w: string) => `Ponte delante de ${w}: ${c} recibe los golpes y no debe perseguir a nadie lejos de su equipo`,
+  steady: (c: string, t: string) => `Pega a quien tengas más cerca sin exponer a ${c}, y cambia a ${t} apenas quede a tu alcance`,
+  junglePrio: (w: string) => `Invade y pelea los primeros objetivos: ${w} ganan prioridad en sus líneas y llegan antes`,
+  jungleNoPrio: 'Juega de tu lado del mapa: ninguna línea tiene prioridad clara, e invadir es arriesgado',
+  midPrio: (c: string, j: string) => `Limpia la oleada y muévete: ${c} lo hace rápido y deja a ${j} llegar primero al río`,
+  invades: (c: string, v: string, r: string, rv: string) => `Roba campamentos: ${c} se lleva ${v} del rival por partida, contra ${rv} de ${r}`,
+  holdsInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida). Defiéndelos: ${c} gana más duelos`,
+  losesInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida) y ${c} pierde el duelo: pide ayuda a tu mid antes de responder`,
+  interrupts: (c: string, w: string) => `Guarda un control de ${c} para cortar lo que canaliza ${w}`,
+  interrupted: (w: string, c: string) => `Espera a que gasten su control antes de canalizar con ${c}: lo pueden cortar ${w}`,
+  splits: (c: string) => `Presiona un costado con ${c}: obliga a un rival a responder y tu equipo pelea contra uno menos`,
 };
 
 export const OFF_ROLE_TEXT = (p: string) => `Casi no se juega en este rol, y ahí rinde peor (${p} % de winrate)`;
@@ -302,11 +346,16 @@ export const UI = {
   planTitle: 'Plan de partida',
   planAlly: 'Tu equipo',
   planEnemy: 'Rival',
-  planNone: 'Sin plan claro',
-  planPhases: 'Quién pega más en cada fase',
-  planMeasured: 'Medido con la duración de partidas de solo/duo',
-  planTheory: 'Según el escalado de cada campeón',
-  planEdge: { ally: 'Tu equipo', enemy: 'Rival', even: 'Parejo' },
+  planNone: 'Sin estilo claro',
+  planPhases: 'Qué hacer en cada fase',
+  planKey: 'Campeones clave',
+  planMeasured: 'La barra compara cómo rinde cada equipo en partidas cortas, medias y largas de solo/duo',
+  planTheory: 'La barra compara el escalado de cada campeón',
+  planEdge: (lead: number) => {
+    const size = Math.abs(lead);
+    if (size < 2) return 'Parejo';
+    return `${size < 4 ? 'Leve ventaja' : 'Ventaja'} ${lead > 0 ? 'tuya' : 'rival'}`;
+  },
   role: 'Rol',
   randomRole: 'Aleatorio',
   time: 'Tiempo',

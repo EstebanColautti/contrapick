@@ -4,7 +4,7 @@ import attributes from '../data/attributes.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { joinNames } from './explain';
 import { GRADE_SLOPE } from './config';
-import { gapText, whyOf } from './reasons';
+import { gapText, traitReasons, whyOf } from './reasons';
 import type { Candidate, Factor, PickResult } from './score';
 
 const IDS: Record<ChampId, string> = { 1: 'Malphite', 2: 'Jinx', 3: 'Ashe', 4: 'Zed', 5: 'Lux' };
@@ -54,6 +54,18 @@ test('few pairs are left without an explanation', () => {
   let unknown = 0;
   for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Set()) === PAIR_UNKNOWN) unknown++;
   expect(unknown / (ids.length * (ids.length - 1))).toBeLessThan(0.1);
+});
+
+test('traits complete the reasons without repeating a champion or going against the data', () => {
+  const draftOf = (factors: Factor[], said = '') => traitReasons({
+    champ: '1', role: 'TOP', good: true, factors, meta, seen: new Set(), said,
+    enemies: { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: null },
+    allies: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: '2', UTILITY: null },
+  }).map((r) => r.text);
+  expect(draftOf([])).toHaveLength(3); // Zed, Ashe y la escena con Jinx
+  expect(draftOf([], 'habla de Zed')).toHaveLength(2);
+  expect(draftOf([{ kind: 'vs', champ: '3', role: 'BOTTOM', points: -0.1 } as Factor]).join()).not.toContain('Ashe');
+  expect(draftOf([]).at(-1)).toBe('Se complementa con Jinx');
 });
 
 test('the gap names what the best had, and a 0 says how it gets there', () => {

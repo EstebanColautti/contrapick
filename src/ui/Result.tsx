@@ -150,8 +150,9 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
     const enemies = draft[draft.playerSide === 'blue' ? 'red' : 'blue'];
-    const full = (c: Candidate, g: number) =>
-      explain({ candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole, enemies }, pickLimits(g));
+    const full = (c: Candidate, g: number) => explain(
+      { candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole, enemies, allies: draft[draft.playerSide] }, pickLimits(g),
+    );
     return {
       pick: pick && full(pick, grade),
       best: other && full(other, 5),
@@ -224,7 +225,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
             {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
           </>
         )}
-        {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}
+        {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={pick.factors.find((f) => f.kind === 'lane')?.raw} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
       </section>
 

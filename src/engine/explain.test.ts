@@ -90,8 +90,8 @@ describe('factors', () => {
   test('keep their order on ties and respect the limits', () => {
     const many = ['1', '2', '3', '4'].flatMap((c) => [stat('vs', 1, c), stat('vs', -1, c)]);
     const pick = run(many);
-    expect(pick.pros).toEqual(['Zed', 'Jinx', 'Annie'].map((x) => `Le va bien contra ${x} (+1,0 %)`));
-    expect(pick.cons).toEqual(['Zed', 'Jinx'].map((x) => `Le cuesta contra ${x} (-1,0 %)`));
+    expect(pick.pros).toEqual(['Zed', 'Jinx', 'Annie', 'Irelia'].map((x) => `Le va bien contra ${x} (+1,0 %)`));
+    expect(pick.cons).toEqual(['Zed', 'Jinx', 'Annie'].map((x) => `Le cuesta contra ${x} (-1,0 %)`));
     const row = run(many, undefined, met(), ROW_LIMITS);
     expect([row.pros.length, row.cons.length]).toEqual([2, 1]);
   });
@@ -197,7 +197,7 @@ describe('guide tips', () => {
   test('a measured matchup is explained with the tip about that rival, measured first', () => {
     const factors = [stat('syn', 1, '2'), stat('lane', 2, '1')];
     expect(run(factors, GUIDE, all).pros).toEqual([
-      'Castiga a Zed con [Q] (+2,0 %)', '[P] derrite a Annie y Azir', 'Buena sinergia con Jinx (+1,0 %)',
+      'Castiga a Zed con [Q] (+2,0 %)', '[P] derrite a Annie y Azir', 'Buena sinergia con Jinx (+1,0 %)', 'Zed, Annie e Irelia quedan cerca de [R]',
     ]);
     expect(run(factors, GUIDE, all, ROW_LIMITS).pros).toEqual(['Castiga a Zed con [Q] (+2,0 %)', '[P] derrite a Annie y Azir']);
   });
