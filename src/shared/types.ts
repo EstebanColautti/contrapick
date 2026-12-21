@@ -13,8 +13,8 @@ export const JUNGLE_STATS = ['clear', 'ganks', 'duels', 'presence', 'objectives'
 export type JungleStat = (typeof JUNGLE_STATS)[number];
 /** Promedios por partida de un campeón como jungla. */
 export type JungleProfile = Record<JungleStat, number>;
-// Ítems que responden a algo del rival.
-const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist'] as const;
+// Ítems que responden a algo del rival; `lifesteal` y `shield` son los que piden una respuesta a quien los lleva.
+const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist', 'lifesteal', 'shield'] as const;
 export type ItemCat = (typeof ITEM_CATS)[number];
 export interface Meta {
   generated: string; // ISO
@@ -74,6 +74,9 @@ export interface ChampAttrs {
   // Fracción del daño a campeones que es verdadero. No está en attributes.json: la pone attrsOf.
   trueShare?: number;
   percentHp?: number; // fracción de partidas con un ítem de daño por % de vida; también la pone attrsOf
+  // Curación y escudos que el rival debe contestar (0..3) y cuánto los contesta este campeón (0..1). Las pone attrsOf.
+  healing?: number; attackHealing?: number; shielding?: number;
+  cutsHeal?: number; cutsShields?: number; thorns?: number;
 }
 export type Team = Record<Role, ChampId | null>;
 export interface Draft {

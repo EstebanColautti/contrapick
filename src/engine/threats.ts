@@ -1,0 +1,80 @@
+import appliesData from '../data/applies.json';
+import threatsData from '../data/threats.json';
+import type { AbilityKey, ChampId, ItemCat, Meta, Role } from '../shared/types';
+
+export type Effect = 'heal' | 'shield';
+export type How = 'area' | 'far' | 'repeat' | 'attacks';
+/** De dónde sale la curación o el escudo de un campeón. Nivel: 1 algo, 2 bastante, 3 es la base de su kit. */
+export type Source = { effect: Effect; level: number } & ({ keys: AbilityKey[]; to: 'self' | 'team' } | { item: string });
+
+// Los tres archivos de datos salen de leer las habilidades del parche 16.24: revisarlos en cada parche.
+const KITS = threatsData as unknown as Record<Effect, Record<string, [string, 'self' | 'team', number] | undefined>>;
+// Con qué aplica cada campeón un cortacuras o cortaescudos. Quien no está no lo aplica bien, aunque lo arme.
+const APPLIES = appliesData as unknown as Record<string, [string, How] | undefined>;
+const INNATE: Partial<Record<ItemCat, Record<string, AbilityKey | undefined>>> = {
+  antiHeal: { Katarina: 'R', Singed: 'R', Varus: 'E' },
+  shieldBreak: { Blitzcrank: 'R', Rell: 'Q', Renekton: 'W' },
+};
+
+// La Cota de Espinas solo hiere a quien da ataques básicos: contra quien cura con hechizos no hace nada.
+export const THORNMAIL = '3075';
+const ATTACK_HEALERS = new Set([
+  'Belveth', 'Briar', 'Fiora', 'Gwen', 'Irelia', 'MasterYi', 'Nasus', 'Nilah', 'Olaf', 'Renekton', 'Trundle', 'Udyr', 'Viego', 'Volibear',
+  'Warwick', 'XinZhao', 'Yorick', 'Zaahen',
+]);
+
+// Traerlo en el kit no ocupa un ítem, pero depende de acertar una sola habilidad: cuenta algo más que medio ítem.
+const INNATE_RATE = 0.15;
+const OFTEN = 0.25; // fracción de partidas desde la que un ítem cuenta como habitual
+const BIG_SHIELDS = new Set(['3040', '3053', '6673']); // Serafín, Sterak y Arcoescudo: el escudo salva a quien lo lleva
+const ITEM_CAT: Record<Effect, ItemCat> = { heal: 'lifesteal', shield: 'shield' };
+
+const idOf = (champ: ChampId, meta: Meta) => meta.champions[champ]?.id ?? '';
+const buildsOf = (champ: ChampId, role: Role, meta: Meta): [string, number][] =>
+  Object.entries(meta.kit?.[`${champ}|${role}`]?.builds ?? {}).sort(([, a], [, b]) => b - a);
+const has = (meta: Meta, item: string, cat: ItemCat) => meta.items?.[item]?.cats.includes(cat) ?? false;
+
+/** Curación o escudos del campeón: los de su kit y el ítem que más suele armar para eso. */
+export function sourcesOf(champ: ChampId, role: Role, meta: Meta, effect: Effect): Source[] {
+  const kit = KITS[effect][idOf(champ, meta)];
+  const item = buildsOf(champ, role, meta).find(([i, rate]) => rate >= OFTEN && has(meta, i, ITEM_CAT[effect]));
+  return [
+    ...(kit ? [{ effect, level: kit[2], keys: [...kit[0]] as AbilityKey[], to: kit[1] }] : []),
+    ...(item ? [{ effect, level: BIG_SHIELDS.has(item[0]) && item[1] >= 2 * OFTEN ? 2 : 1, item: item[0] }] : []),
+  ];
+}
+export const levelOf = (sources: Source[]): number => Math.min(3, sources.reduce((t, s) => t + s.level, 0));
+/** Nivel de curación que la Cota de Espinas sí corta. */
+export const attackHealing = (champ: ChampId, role: Role, meta: Meta): number =>
+  levelOf(sourcesOf(champ, role, meta, 'heal').filter((s) => 'item' in s || ATTACK_HEALERS.has(idOf(champ, meta))));
+
+/** Cuánto pide respuesta un equipo: desde 1 la merece. Basta un campeón que vive de eso o dos que tienen bastante. */
+export const need = (levels: number[]): number =>
+  Math.max(levels.filter((l) => l >= 2).reduce((a, b) => a + b, 0) / 4, Math.max(0, ...levels) / 3);
+
+export interface Answer { item?: string; rate: number; use?: { keys: AbilityKey[]; how?: How } }
+/** Cómo responde el campeón a curación o escudos: con su kit o con el ítem que arma y sabe aplicar. Sin la Cota de Espinas. */
+export function answerTo(champ: ChampId, role: Role, meta: Meta, cat: 'antiHeal' | 'shieldBreak'): Answer | null {
+  const id = idOf(champ, meta);
+  const own = INNATE[cat]![id];
+  if (own) return { rate: INNATE_RATE, use: { keys: [own] } };
+  const use = APPLIES[id];
+  const item = use && buildsOf(champ, role, meta).find(([i]) => i !== THORNMAIL && has(meta, i, cat));
+  return item ? { item: item[0], rate: item[1], use: { keys: [...use![0]] as AbilityKey[], how: use![1] } } : null;
+}
+
+const FULL_RATE = 0.25; // armarlo en 1 de cada 4 partidas ya es saber armarlo cuando toca
+const usual = (rate = 0) => Math.min(1, rate / FULL_RATE);
+
+/** Lo mismo en números, para la nota. */
+export function itemAttrs(champ: ChampId, role: Role, meta: Meta) {
+  const builds = buildsOf(champ, role, meta);
+  return {
+    healing: levelOf(sourcesOf(champ, role, meta, 'heal')),
+    attackHealing: attackHealing(champ, role, meta),
+    shielding: levelOf(sourcesOf(champ, role, meta, 'shield')),
+    cutsHeal: usual(answerTo(champ, role, meta, 'antiHeal')?.rate),
+    cutsShields: usual(answerTo(champ, role, meta, 'shieldBreak')?.rate),
+    thorns: usual(builds.find(([i]) => i === THORNMAIL)?.[1]),
+  };
+}

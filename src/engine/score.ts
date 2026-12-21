@@ -7,6 +7,7 @@ import {
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
+import { itemAttrs } from './threats';
 
 export interface Factor {
   kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule';
@@ -53,7 +54,7 @@ const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) =
 export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
   const hand = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
   if (!role) return hand;
-  let a = hand;
+  let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand };
   const m = meta.damage?.[`${champ}|${role}`];
   if (m) {
     const t0 = TRUE_PRIOR[a.trueDamage];

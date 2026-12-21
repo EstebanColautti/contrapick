@@ -1,0 +1,12 @@
+{
+  "Akshan": ["Q", "area"], "Ambessa": ["QE", "area"], "Aphelios": ["R", "area"], "Ashe": ["W", "area"],
+  "Brand": ["WR", "area"], "Caitlyn": ["Q", "far"], "Gangplank": ["E", "area"], "Garen": ["E", "area"],
+  "Graves": ["QR", "area"], "Heimerdinger": ["Q", "repeat"], "JarvanIV": ["Q", "area"], "Jayce": ["Q", "far"],
+  "Jhin": ["WR", "far"], "Karthus": ["ER", "area"], "Kayn": ["QW", "area"], "Khazix": ["W", "far"],
+  "Kindred": ["Q", "area"], "Kled": ["E", "area"], "Malzahar": ["E", "repeat"], "MissFortune": ["R", "area"],
+  "MonkeyKing": ["R", "area"], "Naafiri": ["Q", "far"], "Nilah": ["Q", "area"], "Nocturne": ["Q", "far"],
+  "Olaf": ["Q", "area"], "Pantheon": ["Q", "far"], "Qiyana": ["QR", "area"], "Quinn": ["Q", "area"],
+  "Rengar": ["E", "far"], "Senna": ["QR", "far"], "Sivir": ["QW", "area"], "Talon": ["WR", "area"],
+  "Tryndamere": ["", "attacks"], "Vi": ["QE", "area"], "Viego": ["", "attacks"], "Yone": ["Q", "area"],
+  "Zed": ["QE", "far"], "Zeri": ["Q", "repeat"], "Ziggs": ["QR", "far"], "Zilean": ["Q", "area"]
+}

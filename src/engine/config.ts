@@ -6,11 +6,14 @@ import type { RuleId } from './rules';
 // lane: 1,25 por decisión de diseño, para que la línea pese más frente a las reglas de equipo. Con 76 655 partidas
 // no predice ni mejor ni peor que 1.
 export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
-// Multiplica los puntos de cada regla; sin entrada vale 1. enemyShields: medido negativo (-20.7 ± 6.7).
+// Multiplica los puntos de cada regla; sin entrada vale 1. enemyHeal y enemyShields cuentan si el campeón arma
+// y aplica bien la respuesta, por decisión de diseño: con ellos la predicción no cambia (ganancia 0,00110 contra 0,00109 ± 0,00019).
+// Con 0,7 y 0,5 suman 0,4 notas de media y el mejor pick cambia en el 16 % de los drafts; con 1 o más, el ítem mandaba.
+// enemyShields pesa menos porque por sí sola midió -0,83 ± 0,83.
 // Los de 0,2 y 0,5 acercan la clase del mejor pick a lo que se juega en cada rol en 16.24, dentro del margen de lo
 // medido salvo engage (medido negativo). Son una decisión de diseño: predicen igual que con 1. Revisar en cada parche.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {
-  frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.5, enemyShields: 0, enemyTanks: 0.5,
+  frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.7, enemyShields: 0.5, enemyTanks: 0.5,
 };
 // Puntos de winrate que cuesta cada unidad de daño de un solo tipo por encima de `from`. Medido con 69 394 drafts
 // (45 ± 6 y 23 ± 6): lo físico concentrado cuesta más que lo mágico. Ajustada solo con 34 011 (40 y 11), predice
@@ -39,7 +42,7 @@ export const SHIELD_CUTS = [0.65, 0.83, 0.96] as const;
 // Fracción de partidas en que arma el ítem contra un rival que lo pide, para los niveles 1|2|3.
 export const ANSWER_CUTS = [0.12, 0.3, 0.5] as const;
 // Desde aquí el rival pide respuesta: fracción del daño de un solo tipo y suma de niveles de sus cinco campeones.
-export const THREATS = { damage: 0.7, heal: 6, shields: 6, tanks: 7 } as const;
+export const THREATS = { damage: 0.7, tanks: 7 } as const;
 export const MIN_GAMES = 200;
 export const NEUTRAL: ChampAttrs = {
   ap: 0.5, engage: 1, peel: 1, cc: 1, frontline: 1, waveclear: 1, ranged: false,

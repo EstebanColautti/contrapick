@@ -42,12 +42,20 @@ export function itemCats({ data }: ItemFile): Record<string, ItemCat[]> {
 const ARMOR_PEN = /\d% Armor Penetration|reduces (the target's|their) Armor/i;
 const MAGIC_PEN = /\d% (Armor Penetration and )?Magic Penetration|reduces (the target's|their) Magic Resist/i;
 
-/** Ítems que se pueden aconsejar: terminados (con receta y sin mejora), con categorías más estrictas. */
+// Los que curan a quien los lleva o ponen un escudo que un cortaescudos reduce: no el que bloquea una habilidad.
+const SERAPH = '3040';
+const LIFESTEAL = /\b[1-9]\d% (Life Steal|Omnivamp)|gain Omnivamp/i; // las botas con 5 % no cuentan
+const SHIELD = /(grants? (you |nearby allies )?an? (?!Spell)[^.]{0,20}Shield\b(?! Power)|gain a magic shield|to a Shield)/i;
+
+/** Ítems que se pueden aconsejar o que piden respuesta: terminados (con receta y sin mejora), con categorías más estrictas. */
 export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
   const out: Record<string, ItemCat[]> = {};
-  for (const [id, all] of Object.entries(itemCats(file))) {
-    const item = file.data[id]!;
-    if (Number(id) >= 100_000 || !item.gold?.purchasable || !item.from?.length || item.into?.length || item.tags?.includes('Boots')) continue;
+  const broad = itemCats(file);
+  for (const [id, item] of Object.entries(file.data)) {
+    if (Number(id) >= 100_000 || item.maps?.['11'] === false || item.into?.length || item.tags?.includes('Boots')) continue;
+    // El Abrazo de Serafín no se compra: el ítem anterior se convierte en él.
+    if (id !== SERAPH && (!item.gold?.purchasable || !item.from?.length)) continue;
+    const all = broad[id] ?? [];
     const text = plain(item.description);
     const cats = all.filter((cat) => {
       if (cat === 'armorPen') return ARMOR_PEN.test(text);
@@ -57,6 +65,8 @@ export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
       // Lo que da las dos resistencias se arma igual contra cualquier daño: no responde a uno solo.
       return cat !== 'armor' && cat !== 'magicResist' || !(all.includes('armor') && all.includes('magicResist'));
     });
+    if (LIFESTEAL.test(text)) cats.push('lifesteal');
+    if (id === SERAPH || SHIELD.test(text)) cats.push('shield');
     if (cats.length) out[id] = cats;
   }
   return out;

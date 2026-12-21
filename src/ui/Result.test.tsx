@@ -6,6 +6,7 @@ import { NEUTRAL_TEXT, UI } from '../i18n/es';
 import { ROLES, type AbilityKey, type ChampInfo, type Draft, type Meta, type Role } from '../shared/types';
 import { Explain } from './Explain';
 import { Result } from './Result';
+import { Rich } from './Rich';
 
 afterEach(cleanup);
 
@@ -167,13 +168,20 @@ test('the pick shows the item it builds against this draft', () => {
   meta.items = { 3033: { name: 'Recordatorio mortal', cats: ['antiHeal'] } };
   meta.kit = Object.fromEntries([['5|TOP', kit], ['6|JUNGLE', kit], ['50|JUNGLE', { ...kit, games: 0, builds: { 3033: 0.3 } }]]);
   try {
+    champions[50]!.id = 'Garen';
+    champions[5]!.id = 'Soraka';
     show(cand('50'));
-    expect(screen.getByText(UI.buildLabel).nextSibling!.textContent)
-      .toBe('Contra Campeón 5 y Campeón 6, arma Recordatorio mortal (lo lleva en el 30\u00a0% de sus partidas).');
+    const tip = screen.getByText(UI.items.title).parentElement!;
+    expect(within(tip).getByText('Recordatorio mortal')).toBeTruthy();
+    expect(within(tip).getByText(UI.items.cats.antiHeal)).toBeTruthy();
+    expect(within(tip).getByText(/cura a su equipo con/)).toBeTruthy();
+    expect(within(tip).getByText('Lo arma en el 30 % de sus partidas')).toBeTruthy();
     cleanup();
     show(cand('32'));
-    expect(screen.queryByText(UI.buildLabel)).toBeNull();
+    expect(screen.queryByText(UI.items.title)).toBeNull();
   } finally {
+    champions[50]!.id = 'TestX';
+    champions[5]!.id = 'Test5';
     delete meta.items;
     delete meta.kit;
   }
@@ -186,4 +194,17 @@ test('the best is explained next to the pick, and not twice when it was the pick
   expect(sides[0]!.querySelector('h3')!.textContent).toContain(UI.yourPick);
   expect(sides[1]!.querySelector('h3')!.textContent).toContain(UI.bestPick);
   expect(sides[1]!.querySelector('.explain')!.textContent).not.toBe('');
+});
+
+test('names of champions and stats get their icon, once, and "Heridas Graves" is not Graves', () => {
+  champions[104] = { id: 'Graves', name: 'Graves' };
+  try {
+    const fresh = { ...meta, champions: { ...champions } };
+    const { container } = render(<p><Rich parts={['Heridas Graves contra Campeón 5: Campeón 5 compra armadura']} meta={fresh} champ="50" /></p>);
+    expect(container.textContent).toBe('Heridas Graves contra Campeón 5: Campeón 5 compra armadura');
+    expect(container.querySelectorAll('.name-icon')).toHaveLength(1);
+    expect(container.querySelectorAll('.stat-icon')).toHaveLength(1);
+  } finally {
+    delete champions[104];
+  }
 });

@@ -3,6 +3,7 @@ import { gamePlan, PHASES, type TeamRead } from '../engine/gameplan';
 import { PHASE_NAMES, PLAN_TEXTS, STYLE_NAMES, UI } from '../i18n/es';
 import type { ChampId, Draft, Meta } from '../shared/types';
 import { ChampImage } from './ChampImage';
+import { Rich } from './Rich';
 
 const FULL_BAR = 8; // puntos de ventaja que llenan media barra
 
@@ -42,7 +43,7 @@ export function GamePlanView({ draft, meta, champ, lane }: { draft: Draft; meta:
                 <span className="phase-edge">{UI.planEdge(lead)}</span>
               </header>
               <ul className="plan-lines">
-                {steps.map((l) => <li key={l.text} className={`tone-${l.tone}`}>{l.text}</li>)}
+                {steps.map((l) => <li key={l.text} className={`tone-${l.tone}`}><Rich parts={[l.text]} meta={meta} champ={champ} /></li>)}
               </ul>
             </li>
           );

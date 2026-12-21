@@ -5,7 +5,7 @@ import { compositionRules, isCarry, type RuleId } from './rules';
 
 // Se prueba la forma de cada regla; los pesos se ajustan por parche en config.ts.
 vi.mock('./config', async (original) => ({
-  ...await original<typeof import('./config')>(), RULE_WEIGHTS: { enemyShields: 0 }, DAMAGE_SKEW: { from: 0.6, phys: 50, magic: 25 },
+  ...await original<typeof import('./config')>(), RULE_WEIGHTS: {}, DAMAGE_SKEW: { from: 0.6, phys: 50, magic: 25 },
 }));
 
 const attrs = (a: Partial<ChampAttrs> = {}): ChampAttrs => ({ ...NEUTRAL, ...a });
@@ -138,13 +138,12 @@ describe('enemyDmg', () => {
 });
 
 // Reparte `total` entre los 5 enemigos, en niveles de 0 a 3.
-const spread = (key: 'sustain' | 'shields' | 'frontline' | 'dive' | 'poke', total: number): ChampAttrs[] =>
+const spread = (key: 'frontline' | 'dive' | 'poke', total: number): ChampAttrs[] =>
   Array.from({ length: 5 }, (_, i) =>
     attrs({ frontline: 0, [key]: Math.floor(total / 5) + (i < total % 5 ? 1 : 0) }));
 
 describe('each enemy threat rule fires at its threshold and not below', () => {
   test.each([
-    ['enemyHeal', 'sustain', 6, { antiHeal: 3 }, 0.6],
     ['enemyTanks', 'frontline', 7, { trueDamage: 3 }, 0.6],
     ['enemyDive', 'dive', 9, { peel: 3 }, 0.4],
     ['enemyDive', 'dive', 9, { peel: 0 }, -0.2],
@@ -159,12 +158,24 @@ describe('each enemy threat rule fires at its threshold and not below', () => {
   });
 
   test('a candidate without the answer gets no hit', () => {
-    expect(hit('enemyHeal', four(), { antiHeal: 0 }, spread('sustain', 6))).toBeUndefined();
     expect(hit('enemyDive', four(), { peel: 1 }, spread('dive', 9))).toBeUndefined();
   });
 
-  test('enemyShields is off: in real games it did not help', () => {
-    expect(hit('enemyShields', four(), { shieldBreak: 3 }, spread('shields', 15))).toBeUndefined();
+  test('healing and shields ask for an answer from one champion that lives off them, or two that have plenty', () => {
+    const foes = (key: 'healing' | 'shielding' | 'attackHealing', ...levels: number[]) => [...levels, 0, 0, 0, 0].slice(0, 5).map((l) => attrs({ [key]: l }));
+    expect(hit('enemyHeal', four(), { cutsHeal: 1 }, foes('healing', 3))!.points).toBeCloseTo(1, 9);
+    expect(hit('enemyHeal', four(), { cutsHeal: 0.4 }, foes('healing', 2, 2))!.points).toBeCloseTo(0.4, 9);
+    expect(hit('enemyHeal', four(), { cutsHeal: 1 }, foes('healing', 3, 3, 3))!.points).toBeCloseTo(1.5, 9); // con tope
+    expect(hit('enemyHeal', four(), { cutsHeal: 1 }, foes('healing', 2, 1, 1, 1, 1))).toBeUndefined();
+    expect(hit('enemyHeal', four(), {}, foes('healing', 3, 3))).toBeUndefined();
+    expect(hit('enemyShields', four(), { cutsShields: 1 }, foes('shielding', 3))!.points).toBeCloseTo(1, 9);
+  });
+
+  test('Thornmail counts only on a tank and against those who heal by attacking', () => {
+    const drain = [attrs({ healing: 3, attackHealing: 3 })];
+    expect(hit('enemyHeal', four(), { thorns: 1, frontline: 3 }, drain)!.points).toBeCloseTo(1, 9);
+    expect(hit('enemyHeal', four(), { thorns: 1, frontline: 1 }, drain)).toBeUndefined();
+    expect(hit('enemyHeal', four(), { thorns: 1, frontline: 3 }, [attrs({ healing: 3, attackHealing: 0 })])).toBeUndefined();
   });
 });
 

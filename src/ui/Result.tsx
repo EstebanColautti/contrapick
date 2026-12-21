@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { buildTip } from '../engine/build';
+import { buildTips, type BuildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
 import { explain, explainRanking, guideOf, joinNames, pickLimits, type Explanation } from '../engine/explain';
 import { gapText } from '../engine/reasons';
@@ -9,6 +9,7 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from
 import { ChampArt, ChampImage } from './ChampImage';
 import { Explain } from './Explain';
 import { GamePlanView } from './GamePlanView';
+import { ItemTips } from './ItemTips';
 import { JungleDuel } from './JungleDuel';
 
 const SHORT = 5;
@@ -29,12 +30,8 @@ function dataText(meta: Meta): string {
 const strengthText = (winrate: number): string =>
   `${UI.strength(winrate)}: ${UI.winrate(oneDecimal(winrate))}`.replace(' %', '\u00a0%');
 
-function buildText(champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): string | null {
-  const tip = buildTip(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta);
-  if (!tip) return null;
-  const who = joinNames(tip.who.map((c) => meta.champions[c]!.name));
-  return UI.build(who, meta.items![tip.item]!.name, Math.round(tip.rate * 100)).replace(' %', '\u00a0%');
-}
+const tipsFor = (champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): BuildTip[] =>
+  buildTips(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta);
 
 // Cuenta hasta la nota una sola vez; sin animación si el sistema pide menos movimiento.
 function useCountUp(target: number): number {
@@ -110,8 +107,8 @@ function DraftStrip({ draft, meta, champ }: { draft: Draft; meta: Meta; champ: C
 }
 
 /** Un campeón explicado; con título propio cuando va junto a otro. */
-function Side({ label, meta, candidate, explanation, build, grade, limit }: {
-  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; build: string | null; grade: number; limit?: number;
+function Side({ label, meta, candidate, explanation, tips, grade, limit }: {
+  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; tips: BuildTip[]; grade: number; limit?: number;
 }) {
   return (
     <article className="side">
@@ -121,7 +118,7 @@ function Side({ label, meta, candidate, explanation, build, grade, limit }: {
         <strong>{oneDecimal(grade)}</strong>
       </header>
       <Explain explanation={explanation} meta={meta} champ={candidate.champ} grade={limit ?? grade} />
-      {build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{build}</dd></dl>}
+      <ItemTips tips={tips} meta={meta} champ={candidate.champ} />
     </article>
   );
 }
@@ -157,8 +154,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
       pick: pick && full(pick, grade),
       best: other && full(other, 5),
       gap: gapText(result, meta, joinNames),
-      build: pick && buildText(pick.champ, draft, meta),
-      bestBuild: other && buildText(other.champ, draft, meta),
+      tips: pick ? tipsFor(pick.champ, draft, meta) : [],
+      bestTips: other ? tipsFor(other.champ, draft, meta) : [],
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
   }, [draft, meta, ranking, champ, pool]);
@@ -217,13 +214,13 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
           {explained.gap && <p>{explained.gap}</p>}
           {other ? (
             <div className="sides">
-              {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} build={explained.build} grade={grade} />}
-              <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} build={explained.bestBuild} grade={other.grade} limit={5} />
+              {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}
+              <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={other.grade} limit={5} />
             </div>
           ) : (
             <>
               <Explain explanation={explained.pick!} meta={meta} champ={pick!.champ} grade={grade} />
-              {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
+              <ItemTips tips={explained.tips} meta={meta} champ={pick!.champ} />
             </>
           )}
           {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={pick.factors.find((f) => f.kind === 'lane')?.raw} />}

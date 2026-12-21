@@ -1,4 +1,5 @@
-import type { JungleStat, Role } from '../shared/types';
+import type { ItemCat, JungleStat, Role } from '../shared/types';
+import type { Effect, How } from '../engine/threats';
 import type { RuleId } from '../engine/rules';
 import type { Phase, Style } from '../engine/gameplan';
 
@@ -377,8 +378,49 @@ export const UI = {
   strengthNote: 'La nota mide qué tan bien encaja en este draft, y el 5 es un encaje perfecto. La fuerza general del campeón va aparte.',
   pros: 'A favor',
   cons: 'En contra',
-  buildLabel: 'Ítem',
-  build: (who: string, item: string, rate: number) => `Contra ${who}, arma ${item} (lo lleva en el ${rate} % de sus partidas).`,
+  items: {
+    title: 'Qué armar',
+    innate: 'Ya lo trae en su kit',
+    builds: 'suele armar',
+    source: {
+      heal: { self: 'se cura con', team: 'cura a su equipo con' },
+      shield: { self: 'se pone un escudo con', team: 'da escudos a su equipo con' },
+    } satisfies Record<Effect, Record<'self' | 'team', string>>,
+    against: 'Contra',
+    rate: (n: number) => `Lo arma en el ${n} % de sus partidas`,
+    cats: {
+      antiHeal: 'Cortacuras', shieldBreak: 'Cortaescudos', armorPen: 'Penetración de armadura', magicPen: 'Penetración mágica',
+      percentHp: 'Daño por % de vida', armor: 'Armadura', magicResist: 'Resistencia mágica',
+      lifesteal: 'Robo de vida', shield: 'Escudo',
+    } satisfies Record<ItemCat, string>,
+    // Por id de ítem, con el efecto que tiene en 16.24; los demás usan el texto de su categoría.
+    byItem: {
+      3033: 'Su daño físico deja Heridas Graves: cada curación rival rinde menos.',
+      3036: 'Pega más cuanta más vida extra tiene el rival, y además ignora parte de su armadura.',
+      3071: 'Cada golpe le baja la armadura al rival, y eso lo aprovecha todo aliado AD.',
+      3075: 'Le deja Heridas Graves a quien te pega con ataques básicos: si se cura golpeándote, se cura menos.',
+      3153: 'Cada ataque básico quita parte de la vida actual: rinde más contra quien tiene mucha.',
+      3165: 'Su daño mágico deja Heridas Graves: cada curación rival rinde menos.',
+      6653: 'Las habilidades queman según la vida máxima: a un tanque le duele más que a nadie.',
+      6695: 'Reduce los escudos que ya tienen puestos y los que reciben después.',
+      8010: 'Su daño le baja la resistencia mágica al rival, y cada golpe siguiente entra mejor.',
+    } as Record<string, string | undefined>,
+    byCat: {
+      antiHeal: 'Hace que cada curación rival rinda menos.',
+      shieldBreak: 'Reduce los escudos rivales.',
+      armorPen: 'Ignora parte de su armadura, que es lo que los hace aguantar.',
+      magicPen: 'Ignora parte de su resistencia mágica, que es lo que los hace aguantar.',
+      percentHp: 'Pega según la vida del rival: rinde más contra quien tiene mucha.',
+      armor: 'La mayor parte de su daño es AD: un ítem de armadura te cubre de casi todo.',
+      magicResist: 'La mayor parte de su daño es AP: un ítem de resistencia mágica te cubre de casi todo.',
+    } satisfies Partial<Record<ItemCat, string>> as Partial<Record<ItemCat, string>>,
+    how: {
+      area: (n: number) => (n > 1 ? ' lo aplican a varios a la vez.' : ' lo aplica a varios a la vez.'),
+      far: (n: number) => (n > 1 ? ' lo aplican desde lejos, antes de entrar.' : ' lo aplica desde lejos, antes de entrar.'),
+      repeat: () => ' pega seguido y mantiene el efecto activo.',
+      attacks: () => 'Sus ataques básicos lo mantienen sobre un solo objetivo.',
+    } satisfies Record<How, (n: number) => string>,
+  },
   ability: (key: string, name: string) => `${key}, ${name}`,
   ranking: 'Los que mejor encajan',
   more: 'Ver más',

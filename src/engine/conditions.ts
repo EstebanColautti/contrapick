@@ -48,8 +48,9 @@ const ENEMY = {
   enemyDive: [2, dives],
   enemyBurst: [2, bursts],
   enemyPoke: [2, pokes],
-  enemyHeal: [2, heals],
-  enemyShields: [1, shields],
+  // A quién se le corta la curación o se le rompe el escudo de verdad, contando sus ítems.
+  enemyHeal: [2, (a) => (a.healing ?? a.sustain) >= 2],
+  enemyShields: [1, (a) => (a.shielding ?? a.shields) >= 2],
   enemyPeel: [2, peels],
   enemyAD: [4, ad],
   enemyAP: [4, ap],
