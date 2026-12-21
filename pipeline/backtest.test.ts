@@ -166,6 +166,25 @@ describe('backtest', () => {
   });
 });
 
+describe('backtest with winners at random', () => {
+  it('a long history does not leak the outcome: the common scale is compatible with 0', () => {
+    const rng = mulberry32(11);
+    const days: Record<string, DayState> = {};
+    for (let i = 1; i <= 30; i++) {
+      days[date(i)] = dayOf(simulate(500, 100 + i).map((m) => ({ ...m, blueWin: rng() < 0.5 })));
+    }
+    const r = backtest({ version: 1, days }, champions, { days: 2 })!;
+    expect(Math.abs(r.scale.coef)).toBeLessThan(3 * r.scale.se);
+  });
+
+  it('calibrates only on days inside the counts window', () => {
+    const days: Record<string, DayState> = {};
+    for (let i = 1; i <= 30; i++) days[date(i)] = dayOf(simulate(5, i));
+    const b = splitByTime({ version: 1, days }, 2);
+    expect(b.calib).toHaveLength(14 * 5); // días 15 a 28: los 14 anteriores al primer día de prueba
+  });
+});
+
 describe('proposeWeights', () => {
   // Drafts simulados con pesos conocidos: x en puntos de valor, y ~ logística de sum(peso * 0.04 * x).
   const truth: Partial<Record<Feature, number>> = { lane: 1.5, vs: 0.5, syn: 0.5, base: 1, dmgBalance: 10 };

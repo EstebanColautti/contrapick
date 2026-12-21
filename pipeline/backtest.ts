@@ -32,7 +32,7 @@ function without(c: Counts, rows: DraftRow[]): Counts {
   for (const k of ['champ', 'lane', 'vs', 'syn'] as const) {
     for (const [key, [g, w]] of Object.entries(own[k])) {
       const e = out[k][key];
-      if (!e) continue; // un draft más viejo que la ventana de conteos
+      if (!e) continue;
       e[0] -= g;
       e[1] -= w;
       if (e[0] <= 0) delete out[k][key];
@@ -48,8 +48,9 @@ function without(c: Counts, rows: DraftRow[]): Counts {
 }
 
 /**
- * Prueba: los drafts de los últimos `days` días con drafts. Calibración: todos los drafts anteriores,
- * con validación cruzada por pliegues para que ningún draft vea conteos que lo incluyan.
+ * Prueba: los drafts de los últimos `days` días con drafts. Calibración: los drafts de los WINDOW_DAYS
+ * anteriores (los únicos que están en testCounts), con validación cruzada por pliegues para que ningún
+ * draft vea conteos que lo incluyan.
  */
 export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWindow, maxCalib = MAX_CALIB): Blocks {
   const withDrafts = Object.keys(s.days).filter((d) => s.days[d]!.drafts?.length).sort();
@@ -57,8 +58,10 @@ export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWin
   if (testDays.length === 0) return { calib: [], calibCounts: [], test: [], testCounts: emptyCounts() };
   const rows = (ds: string[]) =>
     ds.flatMap((d) => s.days[d]!.drafts!.map(decodeDraft)).filter((r): r is DraftRow => r !== null);
-  const calib = rows(withDrafts.slice(0, -days)).slice(-maxCalib);
-  const testCounts = countsOf(s, testDays[0]!);
+  const first = testDays[0]!;
+  const since = new Date(Date.parse(first) - WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const calib = rows(withDrafts.slice(0, -days).filter((d) => d >= since)).slice(-maxCalib);
+  const testCounts = countsOf(s, first);
   const calibCounts = Array.from({ length: FOLDS }, (_, f) => without(testCounts, calib.filter((_, i) => i % FOLDS === f)));
   return { calib, calibCounts, test: rows(testDays), testCounts };
 }
