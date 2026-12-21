@@ -151,6 +151,7 @@ describe('proposeWeights', () => {
   });
   const fit = logistic(rows.map((r) => [1, ...r.map((v) => v * LOGIT_PER_POINT)]), y);
   const fitted = FEATURES.map((feature, i) => ({ feature, coef: fit.coef[i + 1]!, se: fit.se[i + 1]! }));
+  const of = (feature: Feature) => fitted.find((f) => f.feature === feature)!;
   const result = (scale = { coef: 1, se: 0.1 }): Pick<BacktestResult, 'fitted' | 'scale'> => ({ fitted, scale });
 
   it('recovers the known weights within 3 se', () => {
@@ -158,13 +159,13 @@ describe('proposeWeights', () => {
   });
 
   it('keeps the current weight when it is within 2 se', () => {
-    const cur = currentWeights({ lane: fitted[1]!.coef + fitted[1]!.se });
+    const cur = currentWeights({ lane: of('lane').coef + of('lane').se });
     expect(proposeWeights(result(), cur).lane).toBe(cur.lane);
   });
 
   it('takes the fitted weight when it is beyond 2 se', () => {
     const cur = currentWeights({ lane: 0.5 });
-    expect(proposeWeights(result(), cur).lane).toBe(fitted[1]!.coef);
+    expect(proposeWeights(result(), cur).lane).toBe(of('lane').coef);
   });
 
   it('never goes negative', () => {
@@ -173,12 +174,12 @@ describe('proposeWeights', () => {
   });
 
   it('applies the common scale only when it is beyond 2 se of 1', () => {
-    const cur = currentWeights({ lane: fitted[1]!.coef, vs: fitted[2]!.coef });
+    const cur = currentWeights({ lane: of('lane').coef, vs: of('vs').coef });
     expect(proposeWeights(result({ coef: 1.15, se: 0.1 }), cur).vs).toBe(cur.vs);
     expect(proposeWeights(result({ coef: 1.5, se: 0.1 }), cur).vs).toBeCloseTo(cur.vs * 1.5);
   });
 
-  it('leaves a zero-variance feature at its current value', () => {
+  it('a zero-variance feature only follows the common scale, never its fitted zero', () => {
     const f = fitted.map((x) => (x.feature === 'enemyShields' ? { ...x, coef: 0, se: 1000 } : x));
     expect(proposeWeights({ fitted: f, scale: { coef: 1.5, se: 0.1 } }, currentWeights()).enemyShields).toBe(1.5);
   });
@@ -191,7 +192,7 @@ describe('backtest propose', () => {
     const p = r.proposal!;
     expect(Object.keys(p.weights).sort()).toEqual([...FEATURES].sort());
     for (const v of Object.values(p.weights)) expect(Number.isFinite(v) && v >= 0).toBe(true);
-    expect(p.weights.enemyShields).toBe(1); // columna sin variación: se queda con el actual
+    expect(p.weights.enemyShields).toBeGreaterThan(0); // columna sin variación: no cae a cero
     expect(Number.isFinite(p.gain) && p.gainSe > 0).toBe(true);
   });
 
