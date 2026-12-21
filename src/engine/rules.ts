@@ -11,6 +11,7 @@ export interface RuleHit {
   effect: 'fixes' | 'lacks' | 'counters'; // 'counters' puede restar: el candidato sufre la amenaza
   dmg?: 'AD' | 'AP';
   hybrid?: boolean; // dmgBalance: el candidato pega físico y mágico
+  via?: 'true' | 'percent'; // enemyTanks: qué aporta más, daño verdadero o ítems de % de vida
   ref?: ChampId;
 }
 
@@ -94,7 +95,11 @@ function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
   }
   if (sum(enemies, 'sustain') >= 6) add(counter('enemyHeal', 0.2 * cand.antiHeal));
   if (sum(enemies, 'shields') >= 6) add(counter('enemyShields', 0.2 * cand.shieldBreak));
-  if (sum(enemies, 'frontline') >= 7) add(counter('enemyTanks', 0.2 * Math.min(3, trueShareOf(cand) / 0.045)));
+  if (sum(enemies, 'frontline') >= 7) {
+    const fromTrue = trueShareOf(cand) / 0.045;
+    const fromItems = 3 * (cand.percentHp ?? 0);
+    add({ ...counter('enemyTanks', 0.2 * Math.min(3, fromTrue + fromItems)), via: fromItems > fromTrue ? 'percent' : 'true' });
+  }
   if (sum(enemies, 'dive') >= 9) add(counter('enemyDive', 0.2 * (cand.peel - 1)));
   if (sum(enemies, 'poke') >= 6) add(counter('enemyPoke', 0.2 * (Math.max(cand.engage, cand.dive) - 1)));
 

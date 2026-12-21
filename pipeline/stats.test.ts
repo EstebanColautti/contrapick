@@ -3,6 +3,7 @@ import { MIN_GAMES } from '../src/engine/config';
 import { ROLES, type ChampInfo, type Role } from '../src/shared/types';
 import { emptyCounts, type Counts, type WL } from './counts';
 import { mulberry32 } from '../src/engine/rng';
+import type { ItemCat } from './items';
 import { buildPublished, estimateK, K_RANGE, rareDelta, shrink } from './stats';
 
 const champs: Record<string, ChampInfo> = {
@@ -200,6 +201,27 @@ describe('buildPublished', () => {
     c.perf['3|JUNGLE'] = perf(40, 600, 300, 100);
     c.perf['1|MIDDLE'] = perf(19, 1, 1, 1);
     expect(build(c).meta.damage).toEqual({ '3|JUNGLE': [0.6, 0.3, 0.1, 40] });
+  });
+
+  it('measures healing, shields and the items each champion really builds', () => {
+    const c = base();
+    // [partidas, victorias, totalHeal, healsOnTeammates, shieldsOnTeammates, ...]
+    const perf = (g: number, heal: number, shield: number) => [g, 0, heal * g, 0, shield * g, 0, 0, 0, 1, 1, 0, 0];
+    c.perf['1|MIDDLE'] = perf(100, 900, 0); // el que más cura
+    c.perf['2|MIDDLE'] = perf(100, 10, 500); // el que más escuda
+    c.perf['3|JUNGLE'] = perf(100, 100, 50);
+    c.perf['2|JUNGLE'] = perf(5, 1, 1); // poca muestra: fuera
+    c.champ['3|JUNGLE'] = [200, 100]; // la mitad de sus partidas tienen estadísticas
+    c.item['3|JUNGLE|3075'] = [30, 15]; // cortacuras
+    c.vs['3|JUNGLE|1'] = [80, 40]; // 40 con estadísticas contra quien cura mucho
+    c.answer['3|JUNGLE|3075|1'] = [20, 10];
+    const cats = { '3075': ['antiHeal'] as ItemCat[] };
+    const kit = buildPublished(c, champs, '', '', cats).meta.kit!;
+    expect(Object.keys(kit).sort()).toEqual(['1|MIDDLE', '2|MIDDLE', '3|JUNGLE']);
+    expect(kit['1|MIDDLE']!.sustain).toBe(1);
+    expect(kit['2|MIDDLE']!.shields).toBe(1);
+    expect(kit['3|JUNGLE']).toMatchObject({ games: 100, sustain: 0.5, build: { antiHeal: 0.3, shieldBreak: 0, percentHp: 0 }, vsHeal: 0.5 });
+    expect(build(c).meta.kit!['3|JUNGLE']!.build).toEqual({}); // sin categorías, sin tasas
   });
 
   it('empty counts produce no NaN and every role', () => {
