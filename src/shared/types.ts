@@ -42,7 +42,7 @@ export interface Kit {
   sustain: number; // percentil de curación propia y a aliados por minuto
   shields: number; // percentil de escudos a aliados por minuto
   build: Partial<Record<'antiHeal' | 'shieldBreak' | 'percentHp', number>>; // fracción de partidas con ese ítem
-  builds?: Record<string, number>; // fracción de partidas con cada ítem de `Meta.items`, desde 0,05
+  builds?: Record<string, number>; // fracción de partidas con cada ítem de `Meta.items`, desde 0,1
   vsHeal?: number; // fracción con cortacuras cuando un rival cura mucho
   vsShield?: number; // fracción con rompe escudos cuando un rival escuda mucho
 }
