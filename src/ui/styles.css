@@ -699,6 +699,120 @@ h1:focus {
   }
 }
 
+/* Ban en primera plana: entra grande al centro, se sostiene y vuela hacia la fila de su equipo. */
+.is-revealing {
+  position: relative;
+}
+
+.ban-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ban-card {
+  --bevel: 22px;
+  position: relative;
+  width: min(620px, 80vw);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--panel);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  box-shadow: inset 0 -4px 0 var(--team);
+  animation: ban-fly 1s var(--ease) forwards;
+}
+
+.ban-blue .ban-card {
+  --team: var(--blue);
+  --fly-x: -38vw;
+}
+
+.ban-red .ban-card {
+  --team: var(--red);
+  --fly-x: 38vw;
+}
+
+.ban-art {
+  position: absolute;
+  inset: 0;
+  object-view-box: none;
+  animation: ban-gray 1s linear forwards;
+}
+
+/* El tachado cruza la imagen cuando el ban se confirma. */
+.ban-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(238 243 244 / 0.9);
+  clip-path: polygon(0 calc(100% - 4px), calc(100% - 4px) 0, 100% 0, 100% 4px, 4px 100%, 0 100%);
+  transform-origin: left bottom;
+  animation: ban-strike 1s var(--ease) forwards;
+}
+
+.ban-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 2px;
+  padding: 40px 22px 16px;
+  background: linear-gradient(to top, rgb(8 20 27 / 0.92), transparent);
+}
+
+.ban-team {
+  color: var(--team);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.ban-name {
+  font-size: var(--t-3xl);
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@keyframes ban-fly {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  14%,
+  62% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fly-x), -42vh) scale(0.08);
+  }
+}
+
+@keyframes ban-gray {
+  0%,
+  30% {
+    filter: none;
+  }
+  50%,
+  100% {
+    filter: grayscale(1) brightness(0.6);
+  }
+}
+
+@keyframes ban-strike {
+  0%,
+  30% {
+    transform: scale(0);
+  }
+  45%,
+  100% {
+    transform: scale(1);
+  }
+}
+
 .is-revealing .picker {
   opacity: 0.45;
   transition: opacity 0.3s;
