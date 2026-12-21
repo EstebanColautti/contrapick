@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../src/engine/rng';
 import { ROLES, type ChampId, type ChampInfo, type Role } from '../src/shared/types';
-import { backtest, FOLDS, MAX_CALIB, MIN_BACKTEST, splitByTime } from './backtest';
+import { backtest, currentWeights, FOLDS, MAX_CALIB, MIN_BACKTEST, proposeWeights, splitByTime, type BacktestResult } from './backtest';
 import { addMatch, emptyCounts, type Counts } from './counts';
 import type { ParsedMatch } from './parse';
 import { decodeDraft, encodeDraft, type DayState, type State } from './state';
+import { FEATURES, LOGIT_PER_POINT, logistic, type Feature } from './validate';
 
 const champions: Record<ChampId, ChampInfo> = Object.fromEntries(
   Array.from({ length: 50 }, (_, i) => [String(i), { id: `Test${i}`, name: `T${i}` }]),
@@ -135,5 +136,67 @@ describe('backtest', () => {
     drafts[0] = drafts[0]!.replace(/^\d+/, '999');
     const s: State = { version: 1, days: { ...big.days, [date(9)]: { ...last, drafts } } };
     expect(backtest(s, champions, { days: 3 })!.n).toBe(1349);
+  });
+});
+
+describe('proposeWeights', () => {
+  // Drafts simulados con pesos conocidos: x en puntos de valor, y ~ logística de sum(peso * 0.04 * x).
+  const truth: Partial<Record<Feature, number>> = { lane: 1.5, vs: 0.5, syn: 0.5, base: 1, dmgBalance: 10 };
+  const spread: Partial<Record<Feature, number>> = { lane: 6, vs: 6, syn: 6, base: 6, dmgBalance: 0.4 };
+  const rng = mulberry32(7);
+  const rows = Array.from({ length: 20_000 }, () => FEATURES.map((f) => (rng() * 2 - 1) * (spread[f] ?? 0)));
+  const y = rows.map((r) => {
+    const z = r.reduce((t, v, i) => t + v * (truth[FEATURES[i]!] ?? 0) * LOGIT_PER_POINT, 0);
+    return rng() < 1 / (1 + Math.exp(-z));
+  });
+  const fit = logistic(rows.map((r) => [1, ...r.map((v) => v * LOGIT_PER_POINT)]), y);
+  const fitted = FEATURES.map((feature, i) => ({ feature, coef: fit.coef[i + 1]!, se: fit.se[i + 1]! }));
+  const of = (feature: Feature) => fitted.find((f) => f.feature === feature)!;
+  const result = (scale = { coef: 1, se: 0.1 }): Pick<BacktestResult, 'fitted' | 'scale'> => ({ fitted, scale });
+
+  it('recovers the known weights within 3 se', () => {
+    for (const f of fitted.filter((x) => x.feature in truth)) expect(Math.abs(f.coef - truth[f.feature]!)).toBeLessThan(3 * f.se);
+  });
+
+  it('keeps the current weight when it is within 2 se', () => {
+    const cur = currentWeights({ lane: of('lane').coef + of('lane').se });
+    expect(proposeWeights(result(), cur).lane).toBe(cur.lane);
+  });
+
+  it('takes the fitted weight when it is beyond 2 se', () => {
+    const cur = currentWeights({ lane: 0.5 });
+    expect(proposeWeights(result(), cur).lane).toBe(of('lane').coef);
+  });
+
+  it('never goes negative', () => {
+    const f = fitted.map((x) => (x.feature === 'vs' ? { ...x, coef: -3, se: 0.1 } : x));
+    expect(proposeWeights({ fitted: f, scale: { coef: 1, se: 0.1 } }, currentWeights()).vs).toBe(0);
+  });
+
+  it('applies the common scale only when it is beyond 2 se of 1', () => {
+    const cur = currentWeights({ lane: of('lane').coef, vs: of('vs').coef });
+    expect(proposeWeights(result({ coef: 1.15, se: 0.1 }), cur).vs).toBe(cur.vs);
+    expect(proposeWeights(result({ coef: 1.5, se: 0.1 }), cur).vs).toBeCloseTo(cur.vs * 1.5);
+  });
+
+  it('a zero-variance feature only follows the common scale, never its fitted zero', () => {
+    const f = fitted.map((x) => (x.feature === 'enemyShields' ? { ...x, coef: 0, se: 1000 } : x));
+    expect(proposeWeights({ fitted: f, scale: { coef: 1.5, se: 0.1 } }, currentWeights()).enemyShields).toBe(1.5);
+  });
+});
+
+describe('backtest propose', () => {
+  it('gives finite weights and a paired gain', () => {
+    const r = backtest(state(() => 450), champions, { days: 3, propose: true })!;
+    expect(Number.isFinite(r.scale.coef)).toBe(true);
+    const p = r.proposal!;
+    expect(Object.keys(p.weights).sort()).toEqual([...FEATURES].sort());
+    for (const v of Object.values(p.weights)) expect(Number.isFinite(v) && v >= 0).toBe(true);
+    expect(p.weights.enemyShields).toBeGreaterThan(0); // columna sin variación: no cae a cero
+    expect(Number.isFinite(p.gain) && p.gainSe > 0).toBe(true);
+  });
+
+  it('no proposal without the option', () => {
+    expect(backtest(state(() => 450), champions, { days: 3 })!.proposal).toBeUndefined();
   });
 });
