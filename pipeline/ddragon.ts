@@ -1,4 +1,5 @@
 import type { ChampId, ChampInfo } from '../src/shared/types';
+import { realSleep } from './rateLimiter';
 
 export const BASE = 'https://ddragon.leagueoflegends.com';
 
@@ -14,20 +15,39 @@ interface ChampionFile {
 
 const ability = ({ name, image }: Ability) => ({ name, img: image.full });
 
-export async function getJson<T>(url: string, fetchFn: typeof fetch): Promise<T> {
-  const res = await fetchFn(url, { signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Data Dragon: ${res.status}`);
-  return (await res.json()) as T;
+const ATTEMPTS = 3;
+const RETRY_WAIT_MS = 2_000;
+
+/** Reintenta errores de red y 5xx (2 s, luego 4 s); un 4xx falla de inmediato. */
+export async function getJson<T>(url: string, fetchFn: typeof fetch, sleep = realSleep): Promise<T> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    if (attempt > 1) await sleep(RETRY_WAIT_MS * (attempt - 1));
+    let res: Response;
+    try {
+      res = await fetchFn(url, { signal: AbortSignal.timeout(30_000) });
+    } catch (e) {
+      last = e;
+      continue;
+    }
+    if (res.status >= 500) {
+      last = new Error(`Data Dragon: ${res.status}`);
+      continue;
+    }
+    if (!res.ok) throw new Error(`Data Dragon: ${res.status}`);
+    return (await res.json()) as T;
+  }
+  throw last;
 }
 
-export async function fetchChampions(fetchFn: typeof fetch = fetch): Promise<{
+export async function fetchChampions(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<{
   version: string;
   champions: Record<ChampId, ChampInfo>;
   tags: Record<ChampId, string[]>;
 }> {
-  const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn);
+  const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn, sleep);
   if (!version) throw new Error('Data Dragon: sin versiones');
-  const { data } = await getJson<ChampionFile>(`${BASE}/cdn/${version}/data/es_MX/championFull.json`, fetchFn);
+  const { data } = await getJson<ChampionFile>(`${BASE}/cdn/${version}/data/es_MX/championFull.json`, fetchFn, sleep);
   const champions: Record<ChampId, ChampInfo> = {};
   const tags: Record<ChampId, string[]> = {};
   for (const c of Object.values(data)) {

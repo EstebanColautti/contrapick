@@ -14,7 +14,7 @@ const DAMAGE_MIN_GAMES = 20;
 const KIT_MIN_GAMES = 20;
 const BUILD_MIN_RATE = 0.1; // con menos, no es algo que el campeón arme
 const HEAVY = 0.8; // percentil desde el que un rival "cura mucho" o "escuda mucho"
-const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
+const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos
 export const K_RANGE: [number, number] = [100, 20_000];
 const LEAD_K_RANGE: [number, number] = [5, 20_000]; // un par se nota mucho antes en súbditos que en victorias
 

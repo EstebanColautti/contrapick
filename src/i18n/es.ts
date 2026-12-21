@@ -43,7 +43,7 @@ export const LEAD_TEXTS = (role: Role, ahead: boolean, n: number, who: string): 
 
 // Alcance base propio y del rival de línea. Los soportes no toman súbditos: hostigan.
 export const RANGE_TEXTS = {
-  good: (own: number, other: number, who: string, lastHit: boolean) => `Pega desde ${own} de alcance contra ${other} de ${who}: ${lastHit ? 'castiga cada último golpe' : 'hostiga sin recibir golpes de vuelta'}`,
+  good: (own: number, other: number, who: string, lastHit: boolean) => `Pega desde ${own} de alcance contra ${other} de ${who}: ${lastHit ? 'castiga cada último golpe' : 'puede hostigar desde más lejos'}`,
   bad: (own: number, other: number, who: string) => `${who} pega desde ${other} de alcance contra sus ${own}: conviene cambiar golpes cuando gaste una habilidad`,
 };
 

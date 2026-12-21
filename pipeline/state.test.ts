@@ -1,7 +1,7 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyCounts, type Counts } from './counts';
 import { emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
@@ -74,6 +74,52 @@ describe('state', () => {
     const path = join(dir, 'state.json.gz');
     await saveState(path, s);
     expect(await loadState(path)).toEqual(s);
+  });
+
+  const three: State = {
+    version: 1,
+    days: { '2026-12-16': { ...day(1, ['a']), drafts: ['d1'] }, '2026-12-17': day(2, []), '2026-12-18': { ...day(3, ['b']), drafts: [] } },
+  };
+
+  it('saves a header and one JSON line per day', async () => {
+    const path = join(dir, 'state.json.gz');
+    await saveState(path, three);
+    const lines = gunzipSync(await readFile(path)).toString('utf8').trimEnd().split('\n');
+    expect(lines).toHaveLength(4);
+    expect(JSON.parse(lines[0]!)).toEqual({ version: 1, count: 3 });
+    expect(JSON.parse(lines[3]!)).toEqual(['2026-12-18', three.days['2026-12-18']]);
+    expect(await loadState(path)).toEqual(three);
+  });
+
+  it('loads the old single-object format', async () => {
+    const path = join(dir, 'old.gz');
+    await writeFile(path, gzipSync(JSON.stringify(three)));
+    expect(await loadState(path)).toEqual(three);
+  });
+
+  it('a truncated file fails instead of loading a partial state', async () => {
+    const path = join(dir, 'state.json.gz');
+    await saveState(path, three);
+    const raw = await readFile(path);
+    await writeFile(path, raw.subarray(0, raw.length - 10));
+    await expect(loadState(path)).rejects.toThrow();
+  });
+
+  it('a file with fewer or more days than its header says fails', async () => {
+    const lines = gunzipSync(gzipSync(JSON.stringify({ version: 1, count: 3 }))).toString();
+    const day2 = JSON.stringify(['2026-12-17', three.days['2026-12-17']]);
+    const short = join(dir, 'short.gz');
+    await writeFile(short, gzipSync(`${lines}\n${day2}\n`));
+    await expect(loadState(short)).rejects.toThrow(/días/);
+    const long = join(dir, 'long.gz');
+    await writeFile(long, gzipSync(`{"version":1,"count":0}\n${day2}\n`));
+    await expect(loadState(long)).rejects.toThrow(/días/);
+  });
+
+  it('a file without header fails', async () => {
+    const path = join(dir, 'empty.gz');
+    await writeFile(path, gzipSync(''));
+    await expect(loadState(path)).rejects.toThrow();
   });
 
   it('load of missing file returns empty state', async () => {

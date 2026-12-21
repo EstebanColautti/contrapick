@@ -368,7 +368,7 @@ describe('range', () => {
   });
 
   test('supports do not last hit', () => {
-    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: hostiga sin recibir golpes de vuelta']);
+    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: puede hostigar desde más lejos']);
   });
 
   test('does not touch the shared conditions', () => {
@@ -393,6 +393,14 @@ describe('range', () => {
   test('a measured matchup comes first and a contrary one hides the line', () => {
     expect(duel('2', [stat('lane', 2, '1')]).pros).toEqual(['Buen matchup contra Zed (+2,0 % de winrate)', GOOD]);
     expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Zed (-2,0 %)'] });
+  });
+
+  test('a lead line that says the opposite hides the range line, a small one does not', () => {
+    const lead = (raw: number, champ: '1' | '2'): Factor => ({ kind: 'lead', raw, points: 0, champ });
+    expect(duel('2', [lead(-6, '1')])).toMatchObject({ pros: [], cons: [expect.stringContaining('6 súbditos menos que Zed')] });
+    expect(duel('1', [lead(6, '2')])).toMatchObject({ pros: [expect.stringContaining('6 súbditos de ventaja sobre Jinx')], cons: [] });
+    expect(duel('2', [lead(-3.9, '1')]).pros).toEqual([GOOD]);
+    expect(duel('2', [lead(6, '1')]).pros).toEqual([expect.stringContaining('súbditos de ventaja'), GOOD]);
   });
 
   test('the ranking shows it once', () => {

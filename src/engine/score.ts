@@ -109,19 +109,21 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
   const totals = Object.fromEntries(ROLES.map((r) => [r, Object.values(meta.games_in_role[r]).reduce((a, b) => a + b, 0)]));
 
-  // Varianza de cada factor de tabla: 1e4 · 0.25 / (g + K) por su peso al cuadrado. Las reglas no suman.
-  const standardError = (champ: ChampId, factors: Factor[]): number => {
+  // Varianza de la base y de cada par con un rival o aliado, tenga o no entrada publicada: 1e4 · 0.25 / (g + K)
+  // por su peso al cuadrado. Sin la entrada, menos datos no deben dar menos error. Las reglas y `lead` no suman.
+  const standardError = (champ: ChampId): number => {
     const K = meta.K;
     if (!K) return 0;
-    let variance = 0;
-    for (const f of factors) {
-      if (f.kind === 'rule' || f.kind === 'lead') continue; // lead no tiene K
-      let g = games(champ);
-      if (f.kind !== 'base') {
-        const total = totals[f.role!]!;
-        g = total > 0 ? (g * (meta.games_in_role[f.role!][f.champ!] ?? 0)) / total : 0;
-      }
-      variance += (WEIGHTS[f.kind] ** 2 * 1e4 * 0.25) / (g + K[f.kind]);
+    const pairs: { kind: 'lane' | 'vs' | 'syn'; role: Role; champ: ChampId }[] = [
+      ...enemies.map(([role, c]) => ({ kind: role === playerRole ? 'lane' as const : 'vs' as const, role, champ: c })),
+      ...allies.map(([role, c]) => ({ kind: 'syn' as const, role, champ: c })),
+    ];
+    const g = games(champ);
+    let variance = (WEIGHTS.base ** 2 * 1e4 * 0.25) / (g + K.base);
+    for (const p of pairs) {
+      const total = totals[p.role]!;
+      const gp = total > 0 ? (g * (meta.games_in_role[p.role][p.champ] ?? 0)) / total : 0;
+      variance += (WEIGHTS[p.kind] ** 2 * 1e4 * 0.25) / (gp + K[p.kind]);
     }
     return Math.sqrt(variance);
   };
@@ -145,7 +147,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
     const lowSample = games(champ) < MIN_GAMES;
-    return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ, factors), factors, lowSample };
+    return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ), factors, lowSample };
   };
 
   const scored = available(draft, meta)

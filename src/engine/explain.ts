@@ -195,10 +195,11 @@ export function explain(
     if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good && !laneClash) {
       rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
     }
-    // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
+    // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo, y la ventaja medida no dice lo contrario.
+    const leadOpposes = leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 !== good;
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
+    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && !leadOpposes) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     return choose(rest, reasons, limit, used);

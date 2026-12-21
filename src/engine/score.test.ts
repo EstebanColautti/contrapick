@@ -239,9 +239,11 @@ describe('se and tie', () => {
   const withK = (games: Record<ChampId, number>): Meta => ({ ...meta(games), K });
 
   test('se is small with many games and large with few', () => {
-    const big = scoreDraft(draft(), withK({ '20': 100_000 }), data({ base: { '20': 1 } }))!;
+    const bigMeta = withK({ '20': 100_000 });
+    for (const r of ROLES) for (const c of TAKEN) bigMeta.games_in_role[r][c] = 100_000;
+    const big = scoreDraft(draft(), bigMeta, data({ base: { '20': 1 } }))!;
     expect(big.best.se).toBeGreaterThan(0);
-    expect(big.best.se).toBeLessThan(0.3);
+    expect(big.best.se).toBeLessThan(1);
     const small = scoreDraft(draft(), withK({ '20': 50 }), data({ base: { '20': 1 } }))!;
     expect(small.all.get('20')!.se).toBeGreaterThan(1);
   });
@@ -250,8 +252,8 @@ describe('se and tie', () => {
     const m = withK({ '20': 1000 });
     m.games_in_role.MIDDLE['7'] = 1000; // total 2000: g = 1000 * 1000 / 2000 = 500
     const c = scoreDraft(draft(), m, data({ lane: { '20': { '7': 1 } } }))!.all.get('20')!;
-    // base (off_role, g = 1000) y lane (g = 500), ambos con peso 1 y K = 500
-    expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1500 + 2500 / 1000), 6);
+    // base (g = 1000) y lane (g = 500), peso 1 y K = 500; los otros 4 rivales y 4 aliados, sin partidas: peso 0.5, g = 0
+    expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1500 + 2500 / 1000 + 8 * (625 / 500)), 6);
   });
 
   test('vs and syn use the games of the other champion in its own role', () => {
@@ -259,9 +261,18 @@ describe('se and tie', () => {
     m.games_in_role.JUNGLE = { '6': 300, '2': 100 }; // total 400
     const base = 2500 / 1500;
     const vs = scoreDraft(draft(), m, data({ vs: { '20': { '6': 1 } } }))!.all.get('20')!;
-    expect(vs.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (750 + 500)), 6); // g = 1000 * 300 / 400
+    // Con una sola de las dos tablas, el otro campeón de JUNGLE igual suma su parte; la línea y los 6 pares de otros roles tienen g = 0.
+    const rest = 2500 / 500 + 6 * (625 / 500);
+    expect(vs.se).toBeCloseTo(Math.sqrt(base + rest + 625 / (750 + 500) + 625 / (250 + 500)), 6); // g = 1000 * 300 / 400 y 1000 * 100 / 400
     const syn = scoreDraft(draft(), m, data({ syn: { '20': { JUNGLE: { '2': 1 } } } }))!.all.get('20')!;
-    expect(syn.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (250 + 500)), 6); // g = 1000 * 100 / 400
+    expect(syn.se).toBeCloseTo(vs.se, 6); // mismo draft: cada par suma su varianza exista o no la entrada
+  });
+
+  test('a pair without a published entry adds variance like one with it, so less data never lowers se', () => {
+    const m = withK({ '20': 1000 });
+    const none = scoreDraft(draft(), m, data({ base: { '20': 1 } }))!.all.get('20')!.se;
+    const some = scoreDraft(draft(), m, data({ base: { '20': 1 }, lane: { '20': { '7': 1 } }, syn: { '20': { TOP: { '1': 1 } } } }))!.all.get('20')!.se;
+    expect(none).toBe(some);
   });
 
   test('no games in the role gives a finite se', () => {
