@@ -122,6 +122,10 @@ export const PAIR_TEXTS = {
   chain: (a, b, v) => `Imagina que ${a} atrapa a ${v} en el río: cuando está por soltarse, ${b} encadena su control y ya no llega a responder.`,
   siege: (a, b, v) => `Imagina el asedio a una torre: ${a} y ${b} desgastan de lejos a ${v}, que tiene que irse o pelear a media vida.`,
   rush: (a, b, v) => `Imagina el primer dragón: ${a} y ${b} ya pegan fuerte cuando ${v} todavía junta oro, y pueden forzar la pelea.`,
+  catch: (a, b, v) => `Imagina que ${a} acierta su control sobre ${v}: ${b} aprovecha para pegarle mientras no se mueve, y ${v} sale con poca vida o no sale.`,
+  pincer: (a, b, v) => `Imagina que ${v} guarda su defensa para cuando entre ${a}: mientras tanto, ${b} pega de lejos con calma. Si la gasta antes, ${a} tiene el camino libre.`,
+  side: (a, b, v) => `Imagina que ${a} empuja solo una línea lateral: alguien tiene que ir a pararlo, y ${b} pelea contra ${v} con un rival menos.`,
+  twoTypes: (a, b, v) => `Imagina que ${v} compra armadura por ${a}: el daño AP de ${b} le entra igual. Para cubrirse de los dos necesita más ítems y más tiempo.`,
   noWall: (a, b, v) => `Imagina que ${v} entra de golpe: ni ${a} ni ${b} aguantan, los dos retroceden y nadie cubre al otro.`,
   slow: (a, b, v) => `Imagina que ${v} fuerza el primer dragón: a ${a} y ${b} todavía les faltan ítems, y toca ceder o pelear en desventaja.`,
   tempo: (a, b, v) => `Imagina que ${a} entra sobre ${v} con toda su vida: ${b} necesitaba desgastar antes, y la pelea empieza sin ese daño.`,
@@ -129,6 +133,7 @@ export const PAIR_TEXTS = {
   blunt: (a, b, v) => `Imagina una pelea larga: ${a} y ${b} aguantan mucho, pero ninguno remata, y ${v} sigue pegando sin presión.`,
   waiting: (a, b, v) => `Imagina que ${v} se coloca mal cerca del barón: ni ${a} ni ${b} tienen cómo entrar con seguridad, y el error no le cuesta nada.`,
   kited: (a, b, v) => `Imagina una pelea en campo abierto: ${a} y ${b} tienen que acercarse para pegar, y ${v} retrocede mientras los golpea a los dos.`,
+  crowd: (a, b, v) => `Imagina que ${a} y ${b} entran a la vez sobre ${v}: lo sujetan bien, pero falta quien pegue de forma constante mientras dura.`,
   sameAD: (a, b, v) => `Imagina que ${v} compra armadura: ${a} y ${b} pegan AD, y ese único ítem frena a los dos.`,
   sameAP: (a, b, v) => `Imagina que ${v} compra resistencia mágica: ${a} y ${b} pegan AP, y ese único ítem frena a los dos.`,
 } satisfies Record<string, Scene>;
@@ -137,10 +142,10 @@ export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo clar
 
 // Qué tenía el mejor que el pick no.
 export const GAP_TEXTS = {
-  summary: (best: string, gap: number, reasons: string, zero: boolean) => {
-    const points = gap.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
+    const tenths = (n: number) => n.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const why = reasons ? `: ${reasons}` : '';
-    return `${best} encajaba ${points} puntos de winrate mejor en este draft${why}.${zero ? ' Cada medio punto de distancia baja una nota entera, y por eso queda en 0.' : ''}`;
+    return `${best} encajaba ${tenths(gap)} puntos de winrate mejor en este draft${why}.${perGrade === null ? '' : ` Cada ${tenths(perGrade)} puntos de distancia bajan la nota un punto entero, y por eso queda en 0.`}`;
   },
   lane: (x: string) => `sale mejor contra ${x}`,
   vs: (x: string) => `rinde mejor contra ${x}`,
