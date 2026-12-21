@@ -4,35 +4,55 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { WEIGHTS } from '../src/engine/config';
 import { ROLES, type ChampId, type ChampInfo, type Meta } from '../src/shared/types';
-import { emptyCounts, type Counts } from './counts';
+import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
 import { decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
 import { buildPublished } from './stats';
 import { FEATURES, features, LOGIT_PER_POINT, logistic, type Feature } from './validate';
 
 export const MIN_BACKTEST = 1000;
+export const FOLDS = 5;
 const DAY_MS = 86_400_000;
 
-export interface Blocks { train: Counts; calib: DraftRow[]; test: DraftRow[]; testCounts: Counts }
+// El draft calib[i] se mide con calibCounts[i % FOLDS]: testCounts sin las partidas de su pliegue.
+export interface Blocks { calib: DraftRow[]; calibCounts: Counts[]; test: DraftRow[]; testCounts: Counts }
 type CountsOf = (s: State, until: string) => Counts;
 
 const dayBefore = (d: string): string => new Date(Date.parse(d) - DAY_MS).toISOString().slice(0, 10);
 // `until` queda afuera: solo lo que se sabía antes de ese bloque.
 const lastWindow: CountsOf = (s, until) => windowCounts(s, dayBefore(until), WINDOW_DAYS);
 
-/** Prueba: los últimos `days` días con drafts; calibración: los `days` anteriores. */
+/** Resta las partidas de `rows` de las tablas que usa `features`; el resto de `c` queda igual. */
+function without(c: Counts, rows: DraftRow[]): Counts {
+  const out = mergeCounts([c]);
+  const own = emptyCounts();
+  for (const r of rows) addMatch(own, { blue: r.blue, red: r.red, blueWin: r.blueWin, patch: '', minutes: 0, bans: [] });
+  out.games -= own.games;
+  for (const k of ['champ', 'lane', 'vs', 'syn'] as const) {
+    for (const [key, [g, w]] of Object.entries(own[k])) {
+      const e = out[k][key];
+      if (!e) continue; // un draft más viejo que la ventana de conteos
+      e[0] -= g;
+      e[1] -= w;
+      if (e[0] <= 0) delete out[k][key];
+    }
+  }
+  return out;
+}
+
+/**
+ * Prueba: los drafts de los últimos `days` días con drafts. Calibración: todos los drafts anteriores,
+ * con validación cruzada por pliegues para que ningún draft vea conteos que lo incluyan.
+ */
 export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWindow): Blocks {
   const withDrafts = Object.keys(s.days).filter((d) => s.days[d]!.drafts?.length).sort();
   const testDays = withDrafts.slice(-days);
-  const calibDays = withDrafts.slice(-2 * days, -days);
-  if (testDays.length === 0) return { train: emptyCounts(), calib: [], test: [], testCounts: emptyCounts() };
+  if (testDays.length === 0) return { calib: [], calibCounts: [], test: [], testCounts: emptyCounts() };
   const rows = (ds: string[]) =>
     ds.flatMap((d) => s.days[d]!.drafts!.map(decodeDraft)).filter((r): r is DraftRow => r !== null);
-  return {
-    train: countsOf(s, calibDays[0] ?? testDays[0]!),
-    calib: rows(calibDays),
-    test: rows(testDays),
-    testCounts: countsOf(s, testDays[0]!),
-  };
+  const calib = rows(withDrafts.slice(0, -days));
+  const testCounts = countsOf(s, testDays[0]!);
+  const calibCounts = Array.from({ length: FOLDS }, (_, f) => without(testCounts, calib.filter((_, i) => i % FOLDS === f)));
+  return { calib, calibCounts, test: rows(testDays), testCounts };
 }
 
 interface Score { logLoss: number; gain: number; gainSe: number } // gain: log-loss de solo base menos el del modelo
@@ -43,27 +63,28 @@ export interface BacktestResult extends Score {
   fitted: { feature: Feature; coef: number; se: number }[]; // 1: el valor publicado es exacto; 0: no predice
 }
 
-/** Ajusta en los días de calibración y mide en los de prueba, siempre con conteos anteriores a cada bloque. */
+/** Ajusta en la calibración y mide en la prueba; ningún draft se mide con conteos que lo incluyan. */
 export function backtest(
   s: State,
   champions: Record<ChampId, ChampInfo>,
   opts: { days?: number; weights?: Partial<Record<Feature, number>>; countsOf?: CountsOf } = {},
 ): BacktestResult | null {
-  const { days = 3, weights = {}, countsOf } = opts;
+  const { days = 1, weights = {}, countsOf } = opts;
   const blocks = splitByTime(s, days, countsOf);
   const known = (d: DraftRow) => [d.blue, d.red].every((t) => ROLES.every((r) => Object.hasOwn(champions, t[r])));
-  const calib = blocks.calib.filter(known);
+  const calibIdx = [...blocks.calib.keys()].filter((i) => known(blocks.calib[i]!));
   const test = blocks.test.filter(known);
-  // Sin conteos anteriores a la calibración, los rasgos valen cero y las pendientes no dicen nada.
-  if (test.length < MIN_BACKTEST || calib.length < MIN_BACKTEST || blocks.train.games === 0) return null;
+  if (test.length < MIN_BACKTEST || calibIdx.length < MIN_BACKTEST) return null;
 
-  const rows = (drafts: DraftRow[], counts: Counts) => {
-    const { roles, meta } = buildPublished(counts, champions, '', '');
-    return drafts.map((d) => features(d, roles, meta));
-  };
-  const xc = rows(calib, blocks.train);
-  const xt = rows(test, blocks.testCounts);
-  const yc = calib.map((d) => d.blueWin);
+  const published = (c: Counts) => buildPublished(c, champions, '', '');
+  const folds = blocks.calibCounts.map(published);
+  const xc = calibIdx.map((i) => {
+    const { roles, meta } = folds[i % FOLDS]!;
+    return features(blocks.calib[i]!, roles, meta);
+  });
+  const { roles, meta } = published(blocks.testCounts);
+  const xt = test.map((d) => features(d, roles, meta));
+  const yc = calibIdx.map((i) => blocks.calib[i]!.blueWin);
   const yt = test.map((d) => d.blueWin);
 
   // Las reglas ya vienen multiplicadas por RULE_WEIGHTS en `features`.
@@ -98,7 +119,7 @@ export function backtest(
 }
 
 export function backtestLines(r: BacktestResult | null): string[] {
-  if (!r) return [`Sin validación por tiempo: menos de ${MIN_BACKTEST} drafts de prueba o de calibración, o sin conteos anteriores.`];
+  if (!r) return [`Sin validación por tiempo: menos de ${MIN_BACKTEST} drafts de prueba o de calibración.`];
   const f = (x: number) => x.toFixed(5);
   return [
     `Validación por tiempo con ${r.n} drafts de prueba (pendiente 1: exacto; 0: no predice)`,
@@ -118,7 +139,7 @@ async function cli(argv: string[]): Promise<void> {
     options: {
       state: { type: 'string' },
       meta: { type: 'string', default: 'public/data/meta.json' },
-      days: { type: 'string', default: '3' },
+      days: { type: 'string', default: '1' },
     },
   });
   if (!values.state) throw new Error('falta --state');
