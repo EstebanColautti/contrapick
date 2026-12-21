@@ -19,6 +19,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* Escala tipográfica */
+  --bar: 52px; /* alto de la barra superior */
   --t-xs: 13px;
   --t-sm: 15px;
   --t-md: 17px;
@@ -258,16 +259,6 @@ h1:focus {
   gap: 20px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--t-xl);
-  font-stretch: 75%;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
 .setup h1 {
   font-size: clamp(var(--t-3xl), 7.5vw, 104px);
   line-height: 0.95;
@@ -440,6 +431,68 @@ h1:focus {
   font-size: var(--t-md);
 }
 
+/* Barra superior: a todo el ancho, fija; el modo activo lleva la línea teal de lo activo. */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 4vw, 48px);
+  height: var(--bar);
+  padding: 0 clamp(12px, 2.5vw, 32px);
+  background: rgb(8 20 27 / 0.88);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: var(--t-lg);
+  font-stretch: 75%;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.topbar nav ul {
+  display: flex;
+  height: var(--bar);
+}
+
+.topbar nav button {
+  position: relative;
+  height: 100%;
+  padding: 0 clamp(10px, 1.6vw, 20px);
+  background: none;
+  color: var(--muted);
+  font-size: var(--t-md);
+  font-weight: 500;
+  transition: color 0.15s;
+}
+
+.topbar nav button:hover,
+.topbar nav button[aria-current='page'] {
+  color: var(--text);
+}
+
+.topbar nav button[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 0;
+  height: 3px;
+  background: var(--teal);
+}
+
+@media (max-width: 520px) {
+  .topbar-home span {
+    display: none;
+  }
+}
+
 /* Selección */
 
 .select {
@@ -453,7 +506,7 @@ h1:focus {
   gap: 10px;
   width: 100%;
   max-width: 1640px;
-  height: 100dvh;
+  height: calc(100dvh - var(--bar));
   min-height: 620px;
   margin: 0 auto;
   padding: 10px 12px 0;
@@ -1039,7 +1092,7 @@ h1:focus {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: 100dvh;
+  height: calc(100dvh - var(--bar));
   min-height: 520px;
   max-width: 1180px;
 }
@@ -1797,7 +1850,7 @@ h1:focus {
 /* El draft completo, fijo arriba y en voz baja: se consulta, no se lee. */
 .draft-strip {
   position: sticky;
-  top: 0;
+  top: var(--bar);
   z-index: 20;
   display: flex;
   justify-content: center;
@@ -2036,7 +2089,7 @@ h1:focus {
 
   .verdict {
     position: sticky;
-    top: 74px; /* debajo del draft fijo */
+    top: calc(var(--bar) + 74px); /* debajo de la barra y del draft fijo */
   }
 
   /* Sin pick ni pool no hay explicación: el ranking ocupa su lugar, a una medida legible. */

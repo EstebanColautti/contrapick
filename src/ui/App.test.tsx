@@ -54,7 +54,12 @@ afterEach(() => {
 });
 
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const button = (name: string) => screen.getByRole('button', { name });
+// Los de la página, no los de la barra superior.
+const button = (name: string) => {
+  const found = screen.getAllByRole('button', { name }).filter((b) => !b.closest('nav'));
+  if (found.length !== 1) throw new Error(`${found.length} botones "${name}"`);
+  return found[0]!;
+};
 const click = async (name: string) => {
   fireEvent.click(button(name));
   await advance(0);
@@ -436,4 +441,27 @@ describe('pool', () => {
     await click(UI.retry);
     expect(heading().textContent).toBe(UI.myPool);
   });
+});
+
+test('the top bar opens each mode and goes home, asking before leaving a draft', async () => {
+  render(<App seed={SEED} />);
+  const nav = within(screen.getByRole('navigation', { name: UI.nav.label }));
+  expect(nav.getByRole('button', { name: UI.nav.play }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(nav.getByRole('button', { name: UI.myPool }));
+  await advance(0);
+  expect(heading().textContent).toBe(UI.myPool);
+  fireEvent.click(screen.getByRole('link', { name: UI.nav.home }));
+  await advance(0);
+  expect(heading().textContent).toBe(UI.tagline);
+
+  await click(UI.start);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  fireEvent.click(screen.getByRole('link', { name: UI.nav.home }));
+  expect(picking()).toBe(true);
+  fireEvent.click(screen.getByRole('link', { name: UI.nav.home }));
+  await advance(0);
+  expect(picking()).toBe(false);
+  expect(heading().textContent).toBe(UI.tagline);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  confirm.mockRestore();
 });

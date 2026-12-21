@@ -1,0 +1,36 @@
+import { PRODUCT, UI } from '../i18n/es';
+import { Logo } from './Logo';
+
+export type Mode = 'play' | 'pool';
+
+/** Barra fija: el logo vuelve al inicio y cada modo se abre desde cualquier pantalla. */
+export function TopBar({ mode, onGo }: { mode: Mode | null; onGo: (mode: Mode | 'home') => void }) {
+  const modes: [Mode, string][] = [['play', UI.nav.play], ['pool', UI.myPool]];
+  return (
+    <header className="topbar">
+      <a
+        className="topbar-home"
+        href="./"
+        aria-label={UI.nav.home}
+        onClick={(e) => {
+          e.preventDefault();
+          onGo('home');
+        }}
+      >
+        <Logo size={26} />
+        <span>{PRODUCT}</span>
+      </a>
+      <nav aria-label={UI.nav.label}>
+        <ul>
+          {modes.map(([m, label]) => (
+            <li key={m}>
+              <button type="button" aria-current={mode === m ? 'page' : undefined} onClick={() => onGo(m)}>
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </header>
+  );
+}
