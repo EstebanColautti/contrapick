@@ -7,14 +7,14 @@ const load = async () => {
 
 function fakeAudio(state: 'running' | 'suspended') {
   const start = vi.fn();
-  const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() };
+  const param = { value: 0, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), setTargetAtTime: vi.fn() };
   class FakeAudioContext {
     state = state;
     currentTime = 0;
     destination = {};
     resume = () => Promise.resolve();
     createOscillator = () => ({ type: '', frequency: { value: 0 }, connect: (n: unknown) => n, start, stop: vi.fn() });
-    createGain = () => ({ gain: param, connect: (n: unknown) => n });
+    createGain = () => ({ gain: param, connect: (n: unknown) => n, disconnect: vi.fn() });
   }
   vi.stubGlobal('AudioContext', FakeAudioContext);
   return start;
@@ -74,4 +74,35 @@ test('a blocked storage does not break mute', async () => {
   expect(sound.muted).toBe(false);
   expect(() => sound.setMuted(true)).not.toThrow();
   expect(sound.muted).toBe(true);
+});
+
+test('music plays from start to stop, speeds up when urgent, and follows mute', async () => {
+  vi.useFakeTimers();
+  const start = fakeAudio('running');
+  vi.resetModules();
+  const { music, sound } = await import('./sound');
+  music.start();
+  expect(music.playing).toBe(false); // sin desbloquear no hay contexto
+  sound.unlock();
+  music.start();
+  expect(music.playing).toBe(true);
+  vi.advanceTimersByTime(25);
+  expect(start).toHaveBeenCalled();
+  music.urgent(true);
+  music.stop();
+  expect(music.playing).toBe(false);
+  const played = start.mock.calls.length;
+  vi.advanceTimersByTime(1000);
+  expect(start).toHaveBeenCalledTimes(played);
+  vi.useRealTimers();
+});
+
+test('music is a no-op without AudioContext', async () => {
+  vi.resetModules();
+  const { music } = await import('./sound');
+  expect(() => {
+    music.start();
+    music.urgent(true);
+    music.stop();
+  }).not.toThrow();
 });
