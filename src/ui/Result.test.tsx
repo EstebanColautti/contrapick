@@ -31,8 +31,8 @@ const FACTORS: Factor[] = [
 ];
 const cand = (champ: string, factors: Factor[] = FACTORS, lowSample = false): Candidate =>
   ({ champ, value: 0, se: 0, grade: 5, factors, lowSample });
-function show(pick: Candidate, pickValue = 0) {
-  const best = cand('32');
+function show(pick: Candidate, pickValue = 0, bestGrade = 5) {
+  const best = { ...cand('32'), grade: bestGrade };
   const picked = { ...pick, value: pickValue };
   const ranking: Ranking = {
     eligible: [best, picked], all: new Map([['32', best], [pick.champ, picked]]), best, bestIsFallback: false,
@@ -51,6 +51,17 @@ test('the pick shows winrate, reasons for and reasons against', () => {
   expect([...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent)).toEqual([
     UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)', UI.cons, 'Le cuesta contra Campeón 7 (-2,0\u00a0%)',
   ]);
+});
+
+test('says when nobody fits perfectly, and nothing when someone does', () => {
+  show(cand('50'), -1, 4.4);
+  expect(screen.getByText(UI.noPerfect('4,4'))).toBeTruthy();
+  cleanup();
+  show(cand('32'), 0, 4.4);
+  expect(screen.getByText(UI.bestAvailable)).toBeTruthy();
+  cleanup();
+  show(cand('50'));
+  expect(document.querySelector('.hero-score')!.textContent).not.toContain('perfecto');
 });
 
 test('the ranking explains that strength is apart from the grade', () => {

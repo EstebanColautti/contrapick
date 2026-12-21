@@ -47,6 +47,24 @@ describe('gradeOf', () => {
   });
 });
 
+describe('ceiling', () => {
+  test('5.0 needs a perfect fit: without one the best gets less', () => {
+    expect(gradeOf(1.5, 1.5)).toBe(5);
+    expect(gradeOf(0.9, 0.9)).toBe(4.4);
+    expect(gradeOf(-1, -1)).toBe(2.5);
+    expect(gradeOf(-9, -9)).toBe(0);
+  });
+
+  test('the distance to the best is taken from its own ceiling', () => {
+    expect(gradeOf(0.4, 0.9)).toBe(3.4);
+  });
+
+  test('beating the reference (a pool) never goes over its own ceiling', () => {
+    expect(gradeOf(1, 0)).toBe(4.5);
+    expect(gradeOf(3, 0)).toBe(5);
+  });
+});
+
 describe('scoreDraft', () => {
   test('best eligible gets 5.0 and half a point below best gets 4.0', () => {
     const r = ranked({ '20': 1.5, '21': 2 });
@@ -102,8 +120,8 @@ describe('scoreDraft', () => {
     const m = meta({ '20': 500, '21': 500, '22': 500 });
     for (const c of ['21', '22']) m.pick.TOP[c] = 2; // se juegan en TOP
     const r = scoreDraft(draft(), m, data({ base: { '20': 0, '21': -2, '22': 2 } }))!;
-    expect(r.all.get('21')).toMatchObject({ value: -2, grade: 1 });
-    expect(r.all.get('22')).toMatchObject({ value: 0, grade: 5 });
+    expect(r.all.get('21')).toMatchObject({ value: -2, grade: 0 });
+    expect(r.all.get('22')).toMatchObject({ value: 0, grade: 3.5 });
     expect(r.eligible.map((c) => c.champ)).toEqual(['20']);
   });
 
