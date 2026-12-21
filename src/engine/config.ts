@@ -8,9 +8,10 @@ import type { RuleId } from './rules';
 export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 // Multiplica los puntos de cada regla; sin entrada vale 1. Medido con 16 926 partidas (validación cruzada,
 // pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
-// frontline: 0,5 por decisión de diseño, cerca de lo medido con 76 655 partidas (0.57 ± 0.40); con 1, los tanques
-// puros eran el mejor pick en la mitad de los drafts de top.
-export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, frontline: 0.5, enemyShields: 0 };
+// frontline: 0,25 para acercar las recomendaciones a lo que se juega en el parche 16.24; revisar en cada parche. Es una
+// decisión de diseño dentro del margen de lo medido con 76 655 partidas (0.57 ± 0.40): con 1, los tanques puros eran el
+// mejor pick en la mitad de los drafts de top, y son el 17 % de lo que se juega ahí.
+export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, frontline: 0.25, enemyShields: 0 };
 // Notas por punto de winrate de diferencia. Con 2, la mediana de los campeones del rol queda cerca de 3;
 // con 1, unos 39 por draft pasaban de 3,5, porque el encaje varía menos que el valor con la fuerza incluida.
 export const GRADE_SLOPE = 2.0;

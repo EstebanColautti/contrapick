@@ -72,8 +72,8 @@ describe('dmgBalance', () => {
 });
 
 test('frontline missing', () => {
-  expect(hit('frontline', four({ frontline: 0 }), { frontline: 3 })).toEqual({ rule: 'frontline', points: 0.5, effect: 'fixes' });
-  expect(hit('frontline', four({ frontline: 0 }), { frontline: 0 })).toEqual({ rule: 'frontline', points: -0.25, effect: 'lacks' });
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 3 })).toEqual({ rule: 'frontline', points: 0.25, effect: 'fixes' });
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 0 })).toEqual({ rule: 'frontline', points: -0.125, effect: 'lacks' });
   expect(hit('frontline', four({ frontline: 1 }), { frontline: 0 })).toBeUndefined();
 });
 
