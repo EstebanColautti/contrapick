@@ -55,8 +55,8 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
   dmgBalance: ({ d, fixes, who, hybrid }) => (fixes
     ? (hybrid
       ? (who ? `Su daño mixto compensa a ${who}, que pegan ${d}: no alcanza una sola resistencia` : 'Su daño mixto no deja al rival cubrirse con una sola resistencia')
-      : who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo era casi todo ${d}`)
-    : (who ? `Con ${who}, casi todo el daño queda ${d}: al rival le basta una resistencia` : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`)),
+      : who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo pegaba sobre todo ${d}`)
+    : (who ? `Con ${who}, la mayor parte del daño queda ${d}: al rival le rinde mucho una sola resistencia` : `El equipo queda con la mayor parte del daño ${d}, fácil de contrarrestar con ítems`)),
   frontline: ({ fixes, who }) => (fixes
     ? (who ? `Será la primera línea que le faltaba a ${who}` : 'Será la primera línea que el equipo no tenía')
     : (who ? `El equipo queda sin primera línea contra ${who}` : 'El equipo queda sin primera línea')),
@@ -79,7 +79,7 @@ const resist = (d: string) => (d === 'AD' ? 'armadura' : 'resistencia mágica');
 export const RULE_WHY: Record<RuleId, (good: boolean, d: string) => string> = {
   dmgBalance: (good, d) => (good
     ? 'Con dos tipos de daño, cada ítem defensivo del rival cubre solo a una parte del equipo.'
-    : `Cada compra de ${resist(d)} frena a todos a la vez, y con dos o tres ítems hasta los frágiles aguantan.`),
+    : `Cada compra de ${resist(d)} frena a casi todo tu equipo a la vez, y con dos o tres ítems hasta los frágiles aguantan.`),
   frontline: (good) => (good
     ? 'El rival tiene que pasar por ahí o rodearlo, y mientras tanto los demás pegan sin riesgo.'
     : 'Cuando el rival avanza, todos retroceden a la vez y dejan de pegar. Mejor atrapar a alguien solo que pelear de frente.'),

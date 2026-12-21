@@ -6,21 +6,24 @@ import type { RuleId } from './rules';
 // lane: 1,25 por decisión de diseño, para que la línea pese más frente a las reglas de equipo. Con 76 655 partidas
 // no predice ni mejor ni peor que 1.
 export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
-// Multiplica los puntos de cada regla; sin entrada vale 1. Medido con 16 926 partidas (validación cruzada,
-// pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
+// Multiplica los puntos de cada regla; sin entrada vale 1. enemyShields: medido negativo (-20.7 ± 6.7).
 // Los de 0,2 y 0,5 acercan la clase del mejor pick a lo que se juega en cada rol en 16.24, dentro del margen de lo
 // medido salvo engage (medido negativo). Son una decisión de diseño: predicen igual que con 1. Revisar en cada parche.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {
-  dmgBalance: 10, frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.5, enemyShields: 0, enemyTanks: 0.5,
+  frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.5, enemyShields: 0, enemyTanks: 0.5,
 };
-// Notas por punto de winrate de diferencia. Con 2, la mediana de los campeones del rol queda cerca de 3;
-// con 1, unos 39 por draft pasaban de 3,5, porque el encaje varía menos que el valor con la fuerza incluida.
-export const GRADE_SLOPE = 2.0;
-// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 67 000 partidas lo
+// Puntos de winrate que cuesta cada unidad de daño de un solo tipo por encima de `from`. Medido con 69 394 drafts
+// (45 ± 6 y 23 ± 6): lo físico concentrado cuesta más que lo mágico. Ajustada solo con 34 011 (40 y 11), predice
+// mejor los 35 383 siguientes que castigar desde el 75 % (ganancia 0,00059 ± 0,00013).
+export const DAMAGE_SKEW = { from: 0.6, phys: 45, magic: 23 } as const;
+// Notas por punto de winrate de diferencia. Con 1,25, el campeón mediano del rol queda cerca de 2,4 y unos 5 por draft
+// pasan de 3,5.
+export const GRADE_SLOPE = 1.25;
+// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 97 000 partidas lo
 // alcanza el mejor de ~1 de cada 6 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
-// Con más datos los encajes se separan más: volver a medirlo.
-export const PERFECT_FIT = 1.5;
-export const CEILING_SLOPE = 1.0;
+// Con más datos o reglas más fuertes los encajes se separan más: volver a medir los tres.
+export const PERFECT_FIT = 2.5;
+export const CEILING_SLOPE = 0.75;
 // Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
 // todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
 export const TIE_SE = 0.3;

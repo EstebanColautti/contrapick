@@ -113,8 +113,8 @@ describe('factors', () => {
   });
 
   test.each([
-    [{ rule: 'dmgBalance', points: 1, dmg: 'AD' }, 'Equilibra el daño: tu equipo era casi todo AD'],
-    [{ rule: 'dmgBalance', points: -1, dmg: 'AP' }, 'El equipo queda con casi todo el daño AP, fácil de contrarrestar con ítems'],
+    [{ rule: 'dmgBalance', points: 1, dmg: 'AD' }, 'Equilibra el daño: tu equipo pegaba sobre todo AD'],
+    [{ rule: 'dmgBalance', points: -1, dmg: 'AP' }, 'El equipo queda con la mayor parte del daño AP, fácil de contrarrestar con ítems'],
     [{ rule: 'frontline', points: 1 }, 'Será la primera línea que el equipo no tenía'],
     [{ rule: 'frontline', points: -1 }, 'El equipo queda sin primera línea'],
     [{ rule: 'engage', points: 1 }, 'Abre las peleas, algo que nadie más del equipo hace'],

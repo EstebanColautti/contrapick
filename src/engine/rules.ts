@@ -1,5 +1,5 @@
 import type { ChampAttrs, ChampId } from '../shared/types';
-import { NEUTRAL, RULE_WEIGHTS, THREATS, TRUE_PRIOR } from './config';
+import { DAMAGE_SKEW, NEUTRAL, RULE_WEIGHTS, THREATS, TRUE_PRIOR } from './config';
 
 export type RuleId =
   | 'dmgBalance' | 'frontline' | 'engage' | 'peel'
@@ -48,8 +48,11 @@ export function isCarry(a: ChampAttrs): boolean {
   return a.ranged && a.scaling === 'late' && a.style === 'sustained';
 }
 
-// Sin daño verdadero equivale a castigar un AP medio por fuera de 0,25..0,75.
-const dmgPenalty = (team: ChampAttrs[]): number => -6 * Math.max(0, blockable(mix(team)) - 0.75);
+const dmgPenalty = (team: ChampAttrs[]): number => {
+  const { phys, magic } = mix(team);
+  const { from } = DAMAGE_SKEW;
+  return -DAMAGE_SKEW.phys * Math.max(0, phys - from) - DAMAGE_SKEW.magic * Math.max(0, magic - from) + 0; // +0 evita -0
+};
 const frontlinePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 4 - sum(team, 'frontline'));
 const engagePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 3 - sum(team, 'engage'));
 const peelPenalty = (team: ChampAttrs[]): number =>

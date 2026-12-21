@@ -5,7 +5,7 @@ import { compositionRules, isCarry, type RuleId } from './rules';
 
 // Se prueba la forma de cada regla; los pesos se ajustan por parche en config.ts.
 vi.mock('./config', async (original) => ({
-  ...await original<typeof import('./config')>(), RULE_WEIGHTS: { dmgBalance: 10, enemyShields: 0 },
+  ...await original<typeof import('./config')>(), RULE_WEIGHTS: { enemyShields: 0 }, DAMAGE_SKEW: { from: 0.6, phys: 50, magic: 25 },
 }));
 
 const attrs = (a: Partial<ChampAttrs> = {}): ChampAttrs => ({ ...NEUTRAL, ...a });
@@ -36,9 +36,9 @@ test('isCarry needs ranged, late and sustained', () => {
 
 describe('true and hybrid damage', () => {
   test('true damage cannot be resisted, so it eases a one-sided team', () => {
-    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0 })!.points).toBeCloseTo(-6, 9);
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0 })!.points).toBeCloseTo(-5, 9);
     // Un quinto del daño del candidato es verdadero: el equipo queda en 0,96 físico en vez de 1.
-    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0, trueShare: 0.2 })!.points).toBeCloseTo(-3.6, 9);
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0, trueShare: 0.2 })!.points).toBeCloseTo(-3, 9);
   });
 
   test('a hybrid candidate is marked so the text can say why it helps', () => {
@@ -60,15 +60,15 @@ describe('dmgBalance', () => {
   test('all-AD team penalizes AD candidate and rewards AP', () => {
     const fix = hit('dmgBalance', four({ ap: 0 }), { ap: 1 });
     expect(fix).toMatchObject({ effect: 'fixes', dmg: 'AD' });
-    expect(fix!.points).toBeCloseTo(6, 9);
+    expect(fix!.points).toBeCloseTo(5, 9);
     const lack = hit('dmgBalance', four({ ap: 0 }), { ap: 0 });
     expect(lack).toMatchObject({ effect: 'lacks', dmg: 'AD' });
-    expect(lack!.points).toBeCloseTo(-6, 9);
+    expect(lack!.points).toBeCloseTo(-5, 9);
   });
 
-  test('all-AP team mirrors it', () => {
-    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 0 })).toMatchObject({ effect: 'fixes', dmg: 'AP' });
-    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 1 })).toMatchObject({ effect: 'lacks', dmg: 'AP' });
+  test('all-AP team mirrors it at its own, lower cost', () => {
+    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 0 })).toMatchObject({ effect: 'fixes', dmg: 'AP', points: expect.closeTo(2.5, 9) });
+    expect(hit('dmgBalance', four({ ap: 1 }), { ap: 1 })).toMatchObject({ effect: 'lacks', dmg: 'AP', points: expect.closeTo(-2.5, 9) });
   });
 
   test('a mixed team is not affected', () => {
