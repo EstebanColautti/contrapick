@@ -2,7 +2,8 @@ import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { WEIGHTS } from '../src/engine/config';
+import { RULE_WEIGHTS, WEIGHTS } from '../src/engine/config';
+import type { RuleId } from '../src/engine/rules';
 import { ROLES, type ChampId, type ChampInfo, type Meta } from '../src/shared/types';
 import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
 import { decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
@@ -61,16 +62,42 @@ export interface BacktestResult extends Score {
   n: number;
   baseLogLoss: number;
   free: Score; // pesos libres ajustados en calibración
-  fitted: { feature: Feature; coef: number; se: number }[]; // 1: el valor publicado es exacto; 0: no predice
+  // Pendientes en puntos de valor. Stats: el peso mismo; reglas: multiplicador de RULE_WEIGHTS (1 = igual).
+  // 1: el valor publicado es exacto; 0: no predice.
+  fitted: { feature: Feature; coef: number; se: number }[];
+  scale: { coef: number; se: number }; // pendiente de "pesos actuales con una escala"
+  proposal?: Proposal; // solo con `propose`
+}
+export interface Proposal {
+  weights: Record<Feature, number>; // misma escala que `fitted`
+  gain: number; // log-loss de los pesos actuales menos el de los propuestos, por draft emparejado
+  gainSe: number;
+}
+
+/** Pesos actuales en la escala de `fitted`: las reglas ya vienen multiplicadas por RULE_WEIGHTS. */
+export const currentWeights = (over: Partial<Record<Feature, number>> = {}): Record<Feature, number> =>
+  Object.fromEntries(FEATURES.map((f) => [f, over[f] ?? (f in WEIGHTS ? WEIGHTS[f as keyof typeof WEIGHTS] : 1)])) as Record<Feature, number>;
+
+/**
+ * Pesos libres solo donde se alejan del actual más de 2 errores estándar, nunca negativos. La escala común
+ * se aplica al resto solo si ella misma se aleja de 1 más de 2 errores estándar. Un se infinito (columna
+ * sin variación, p. ej. una regla con peso 0) deja el actual.
+ */
+export function proposeWeights(r: Pick<BacktestResult, 'fitted' | 'scale'>, current: Record<Feature, number>): Record<Feature, number> {
+  const { coef: c, se } = r.scale;
+  const k = c > 0 && Math.abs(c - 1) > 2 * se ? c : 1;
+  return Object.fromEntries(
+    r.fitted.map((f) => [f.feature, Math.max(0, Math.abs(f.coef - current[f.feature]) > 2 * f.se ? f.coef : current[f.feature] * k)]),
+  ) as Record<Feature, number>;
 }
 
 /** Ajusta en la calibración y mide en la prueba; ningún draft se mide con conteos que lo incluyan. */
 export function backtest(
   s: State,
   champions: Record<ChampId, ChampInfo>,
-  opts: { days?: number; weights?: Partial<Record<Feature, number>>; countsOf?: CountsOf } = {},
+  opts: { days?: number; weights?: Partial<Record<Feature, number>>; countsOf?: CountsOf; propose?: boolean } = {},
 ): BacktestResult | null {
-  const { days = 1, weights = {}, countsOf } = opts;
+  const { days = 1, weights = {}, countsOf, propose = false } = opts;
   const blocks = splitByTime(s, days, countsOf);
   const known = (d: DraftRow) => [d.blue, d.red].every((t) => ROLES.every((r) => Object.hasOwn(champions, t[r])));
   const calibIdx = [...blocks.calib.keys()].filter((i) => known(blocks.calib[i]!));
@@ -88,9 +115,8 @@ export function backtest(
   const yc = calibIdx.map((i) => blocks.calib[i]!.blueWin);
   const yt = test.map((d) => d.blueWin);
 
-  // Las reglas ya vienen multiplicadas por RULE_WEIGHTS en `features`.
-  const current = (f: Feature): number => weights[f] ?? (f in WEIGHTS ? WEIGHTS[f as keyof typeof WEIGHTS] : 1);
-  const w = FEATURES.map((f) => current(f) * LOGIT_PER_POINT);
+  const cur = currentWeights(weights);
+  const w = FEATURES.map((f) => cur[f] * LOGIT_PER_POINT);
   const BASE = FEATURES.indexOf('base');
 
   // El intercepto de cada modelo es la ventaja de jugar en azul.
@@ -110,13 +136,44 @@ export function backtest(
   };
   const now = fit((r) => [dot(r, w)]);
   const free = fit((r) => r.map((v) => v * LOGIT_PER_POINT));
-  return {
+  const result: BacktestResult = {
     n: test.length,
     baseLogLoss: mean(base.losses),
     ...score(now.losses),
     free: score(free.losses),
     fitted: FEATURES.map((feature, i) => ({ feature, coef: free.coef[i + 1]!, se: free.se[i + 1]! })),
+    scale: { coef: now.coef[1]!, se: now.se[1]! },
   };
+  if (!propose) return result;
+
+  // Ambos modelos con pesos fijos: en calibración solo se ajusta el intercepto, así la escala también cuenta.
+  const fixedLosses = (wt: Record<Feature, number>): number[] => {
+    const v = FEATURES.map((f) => wt[f] * LOGIT_PER_POINT);
+    const b = interceptFit(xc.map((r) => dot(r, v)), yc);
+    return xt.map((r, i) => Math.log1p(Math.exp(yt[i] ? -(dot(r, v) + b) : dot(r, v) + b)));
+  };
+  const weightsP = proposeWeights(result, cur);
+  const lossCur = fixedLosses(cur);
+  const diff = fixedLosses(weightsP).map((l, i) => lossCur[i]! - l);
+  const gain = mean(diff);
+  result.proposal = { weights: weightsP, gain, gainSe: Math.sqrt(mean(diff.map((g) => (g - gain) ** 2)) / diff.length) };
+  return result;
+}
+
+function interceptFit(offset: number[], y: boolean[]): number {
+  let b = 0;
+  for (let step = 0; step < 25; step++) {
+    let g = 0;
+    let h = 0;
+    for (const [i, o] of offset.entries()) {
+      const p = 1 / (1 + Math.exp(-(o + b)));
+      g += (y[i] ? 1 : 0) - p;
+      h += p * (1 - p);
+    }
+    b += g / h;
+    if (Math.abs(g / h) < 1e-9) break;
+  }
+  return b;
 }
 
 export function backtestLines(r: BacktestResult | null): string[] {
@@ -127,7 +184,23 @@ export function backtestLines(r: BacktestResult | null): string[] {
     `solo base: log-loss ${f(r.baseLogLoss)}`,
     `pesos actuales: log-loss ${f(r.logLoss)}, ganancia ${f(r.gain)} ± ${f(r.gainSe)}`,
     `pesos libres: log-loss ${f(r.free.logLoss)}, ganancia ${f(r.free.gain)} ± ${f(r.free.gainSe)}`,
+    `escala común de los pesos actuales: pendiente ${r.scale.coef.toFixed(2)} ± ${r.scale.se.toFixed(2)}`,
     ...r.fitted.map((s) => `${s.feature}: pendiente ${s.coef.toFixed(2)} ± ${s.se.toFixed(2)}`),
+    ...(r.proposal ? proposalLines(r.proposal) : []),
+  ];
+}
+
+// Pesos en las unidades de WEIGHTS y RULE_WEIGHTS, listos para pegar.
+function proposalLines(p: Proposal): string[] {
+  const unit = (f: Feature): number => (f in WEIGHTS ? 1 : RULE_WEIGHTS[f as RuleId] ?? 1);
+  const cur = currentWeights();
+  const n = (x: number) => x.toFixed(2);
+  const ratio = p.gain / p.gainSe;
+  return [
+    'peso: actual -> propuesto',
+    ...FEATURES.map((f) => `${f}: ${n(cur[f] * unit(f))} -> ${n(p.weights[f] * unit(f))}`),
+    `ganancia de los propuestos sobre los actuales (emparejada): ${p.gain.toFixed(5)} ± ${p.gainSe.toFixed(5)}`,
+    ratio > 2 ? 'supera 2 errores estándar: entra' : 'no supera 2 errores estándar: no entra',
   ];
 }
 
@@ -140,13 +213,14 @@ async function cli(argv: string[]): Promise<void> {
       state: { type: 'string' },
       meta: { type: 'string', default: 'public/data/meta.json' },
       days: { type: 'string', default: '1' },
+      propose: { type: 'boolean', default: false },
     },
   });
   if (!values.state) throw new Error('falta --state');
   const days = Number(values.days);
   if (!Number.isInteger(days) || days < 1) throw new Error('--days debe ser un entero mayor que 0');
   const { champions } = JSON.parse(await readFile(values.meta, 'utf8')) as Meta;
-  console.log(backtestLines(backtest(await loadState(values.state), champions, { days })).join('\n'));
+  console.log(backtestLines(backtest(await loadState(values.state), champions, { days, propose: values.propose })).join('\n'));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
