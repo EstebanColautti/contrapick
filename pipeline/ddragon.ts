@@ -18,7 +18,7 @@ const ability = ({ name, image }: Ability) => ({ name, img: image.full });
 const ATTEMPTS = 3;
 const RETRY_WAIT_MS = 2_000;
 
-/** Reintenta errores de red y 5xx (2 s, luego 4 s); un 4xx falla de inmediato. */
+/** Reintenta errores de red, 429 y 5xx (2 s, luego 4 s); otro 4xx falla de inmediato. */
 export async function getJson<T>(url: string, fetchFn: typeof fetch, sleep = realSleep): Promise<T> {
   let last: unknown;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -26,16 +26,13 @@ export async function getJson<T>(url: string, fetchFn: typeof fetch, sleep = rea
     let res: Response;
     try {
       res = await fetchFn(url, { signal: AbortSignal.timeout(30_000) });
+      if (res.ok) return (await res.json()) as T; // un cuerpo cortado también se reintenta
     } catch (e) {
       last = e;
       continue;
     }
-    if (res.status >= 500) {
-      last = new Error(`Data Dragon: ${res.status}`);
-      continue;
-    }
-    if (!res.ok) throw new Error(`Data Dragon: ${res.status}`);
-    return (await res.json()) as T;
+    last = new Error(`Data Dragon: ${res.status}`);
+    if (res.status < 500 && res.status !== 429) throw last;
   }
   throw last;
 }
