@@ -141,7 +141,7 @@ test('without eligible champions after the draft, the ranking is the fallback al
   await click(UI.start);
   await expire();
   expect(rows()).toHaveLength(1);
-  expect(rows()[0]!.textContent).toContain('2,5'); // el mejor disponible, lejos de un encaje perfecto
+  expect(rows()[0]!.textContent).toContain('2,9'); // el mejor disponible, lejos de un encaje perfecto
   expect(screen.queryByRole('button', { name: UI.more })).toBeNull();
 });
 

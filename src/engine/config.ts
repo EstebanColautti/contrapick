@@ -3,7 +3,9 @@ import type { RuleId } from './rules';
 
 // lead: puntos de winrate por súbdito de ventaja a los 10 minutos. En 0 solo alimenta las explicaciones;
 // pasa a la pendiente medida solo si el banco de pruebas por tiempo mejora más de 2 errores estándar con él.
-export const WEIGHTS = { lane: 1.0, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
+// lane: 1,25 por decisión de diseño, para que la línea pese más frente a las reglas de equipo. Con 76 655 partidas
+// no predice ni mejor ni peor que 1.
+export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 // Multiplica los puntos de cada regla; sin entrada vale 1. Medido con 16 926 partidas (validación cruzada,
 // pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, enemyShields: 0 };
