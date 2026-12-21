@@ -60,8 +60,9 @@ const percent = (raw: number): string =>
   (raw < 0 ? '-' : '+') + Math.abs(raw).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Condición cuyos campeones nombra el texto de cada regla. */
-function ruleWho({ rule, dmg }: RuleHit): Condition | undefined {
+function ruleWho({ rule, dmg, points }: RuleHit): Condition | undefined {
   switch (rule) {
+    case 'frontline': return points > 0 ? 'allyCarry' : 'enemyDive';
     case 'dmgBalance': return dmg === 'AD' ? 'allyADMost' : 'allyAPMost';
     case 'enemyDmg': return dmg === 'AD' ? 'enemyADMost' : 'enemyAPMost';
     case 'enemyHeal': case 'enemyShields': case 'enemyTanks': case 'enemyDive': case 'enemyPoke': return rule;
