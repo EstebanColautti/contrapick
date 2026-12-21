@@ -130,7 +130,7 @@ describe('scoreDraft', () => {
     const m = meta({ '20': 500 });
     m.champions['30'] = { id: 'Test30', name: '30' };
     const c = scoreDraft(draft(), m, data({ base: { '20': 1 } }))!.all.get('30')!;
-    expect(c).toEqual({ champ: '30', value: -3, grade: 1, lowSample: true, factors: [{ kind: 'base', points: -3, raw: -3 }] });
+    expect(c).toEqual({ champ: '30', value: -3, se: 0, grade: 1, lowSample: true, factors: [{ kind: 'base', points: -3, raw: -3 }] });
   });
 
   test('ties go to the champion with more games, then to the lower id', () => {
@@ -163,7 +163,7 @@ describe('gradePick', () => {
 
   test('without pool grades against the best', () => {
     const p = gradePick(r, '21');
-    expect(p).toEqual({ grade: 4, pick: r.all.get('21'), reference: r.best, absoluteBest: r.best, poolUsed: false });
+    expect(p).toEqual({ grade: 4, pick: r.all.get('21'), reference: r.best, absoluteBest: r.best, poolUsed: false, tie: false });
   });
 
   test('dodge (null) grades 0.0', () => {
@@ -210,5 +210,77 @@ describe('gradePick', () => {
     m.kit = { '20|TOP': { games: 120, sustain: 0.99, shields: 0.1, build: { percentHp: 0.4 }, vsHeal: 0.6 } };
     // 120 partidas pesan 3/4 frente a NEUTRAL (sustain 0, shields 0, antiHeal 0).
     expect(attrsOf('20', m, 'TOP')).toMatchObject({ sustain: 2, shields: 0, antiHeal: 2, shieldBreak: 0, percentHp: expect.closeTo(0.3, 9) });
+  });
+});
+
+describe('se and tie', () => {
+  const K = { base: 500, lane: 500, vs: 500, syn: 500 };
+  const withK = (games: Record<ChampId, number>): Meta => ({ ...meta(games), K });
+
+  test('se is small with many games and large with few', () => {
+    const big = scoreDraft(draft(), withK({ '20': 100_000 }), data({ base: { '20': 1 } }))!;
+    expect(big.best.se).toBeGreaterThan(0);
+    expect(big.best.se).toBeLessThan(0.3);
+    const small = scoreDraft(draft(), withK({ '20': 50 }), data({ base: { '20': 1 } }))!;
+    expect(small.all.get('20')!.se).toBeGreaterThan(1);
+  });
+
+  test('pair factors approximate their games from both champions and weigh by weight squared', () => {
+    const m = withK({ '20': 1000 });
+    m.games_in_role.MIDDLE['7'] = 1000; // total 2000: g = 1000 * 1000 / 2000 = 500
+    const c = scoreDraft(draft(), m, data({ lane: { '20': { '7': 1 } } }))!.all.get('20')!;
+    // base (off_role, g = 1000) y lane (g = 500), ambos con peso 1 y K = 500
+    expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1500 + 2500 / 1000), 6);
+  });
+
+  test('vs and syn use the games of the other champion in its own role', () => {
+    const m = withK({ '20': 1000 });
+    m.games_in_role.JUNGLE = { '6': 300, '2': 100 }; // total 400
+    const base = 2500 / 1500;
+    const vs = scoreDraft(draft(), m, data({ vs: { '20': { '6': 1 } } }))!.all.get('20')!;
+    expect(vs.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (750 + 500)), 6); // g = 1000 * 300 / 400
+    const syn = scoreDraft(draft(), m, data({ syn: { '20': { JUNGLE: { '2': 1 } } } }))!.all.get('20')!;
+    expect(syn.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (250 + 500)), 6); // g = 1000 * 100 / 400
+  });
+
+  test('no games in the role gives a finite se', () => {
+    const m = withK({});
+    m.games_in_role.MIDDLE = {};
+    const r = scoreDraft(draft(), { ...m, champions: { ...m.champions, '20': { id: 'T', name: '20' } } }, data({ base: { '20': 1 }, lane: { '20': { '7': 1 } } }))!;
+    expect(Number.isFinite(r.all.get('20')!.se)).toBe(true);
+  });
+
+  test('without meta.K se is 0 and there is no tie', () => {
+    const r = ranked({ '20': 1, '21': 1 });
+    expect(r.best.se).toBe(0);
+    expect(gradePick(r, '21').tie).toBe(false);
+  });
+
+  const cand = (champ: ChampId, value: number, se: number) =>
+    ({ champ, value, se, grade: 5, factors: [], lowSample: false });
+  const rank = (a: ReturnType<typeof cand>, b: ReturnType<typeof cand>) =>
+    ({ eligible: [a, b], all: new Map([[a.champ, a], [b.champ, b]]), best: a, bestIsFallback: false });
+
+  test('a small difference against the noise is a tie, a large one is not', () => {
+    // se combinado: sqrt(0.5^2 + 0.5^2) = 0.71
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.8, 0.5)), '2').tie).toBe(true);
+    expect(gradePick(rank(cand('1', 5, 0.5), cand('2', 2, 0.5)), '2').tie).toBe(false);
+  });
+
+  test('inside one standard error but outside 0.3 is not a tie', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.5, 0.5)), '2').tie).toBe(false);
+  });
+
+  test('with a pool, a pick slightly above the reference ties and one far above does not', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.9, 0.5)), '1', ['2']).tie).toBe(true);
+    expect(gradePick(rank(cand('1', 5, 0.5), cand('2', 1, 0.5)), '1', ['2']).tie).toBe(false);
+  });
+
+  test('the reference is never tied with itself', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.8, 0.5)), '1').tie).toBe(false);
+  });
+
+  test('dodge has no tie', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.8, 0.5)), null).tie).toBe(false);
   });
 });

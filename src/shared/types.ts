@@ -29,6 +29,7 @@ export interface Meta {
   // `${champ}|${role}`: fracción de daño físico, mágico y verdadero a campeones, y partidas medidas.
   damage?: Record<string, [number, number, number, number]>;
   kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
+  K?: Record<'base' | 'lane' | 'vs' | 'syn', number>; // encogimiento de cada tabla; sin él no hay margen de error
 }
 /** Lo que un campeón hace de verdad en partidas. Percentiles entre todos los campeones-rol medidos. */
 export interface Kit {

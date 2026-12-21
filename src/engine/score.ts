@@ -3,7 +3,7 @@ import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import {
-  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TRUE_PRIOR, WEIGHTS,
+  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
@@ -19,6 +19,7 @@ export interface Factor {
 export interface Candidate {
   champ: ChampId;
   value: number;
+  se: number; // error estándar de `value`, en puntos; 0 sin `meta.K`
   grade: number; // contra `Ranking.best`
   factors: Factor[];
   lowSample: boolean;
@@ -35,6 +36,7 @@ export interface PickResult {
   reference: Candidate;
   absoluteBest: Candidate;
   poolUsed: boolean;
+  tie: boolean; // la diferencia con `reference` está dentro del ruido
 }
 
 const attributes = rawAttributes as Record<string, ChampAttrs>;
@@ -105,6 +107,24 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const allyAttrs = allies.map(([r, c]): [ChampId, ChampAttrs] => [c, attrsOf(c, meta, r)]);
   const enemyAttrs = enemies.map(([r, c]) => attrsOf(c, meta, r));
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
+  const totals = Object.fromEntries(ROLES.map((r) => [r, Object.values(meta.games_in_role[r]).reduce((a, b) => a + b, 0)]));
+
+  // Varianza de cada factor de tabla: 1e4 · 0.25 / (g + K) por su peso al cuadrado. Las reglas no suman.
+  const standardError = (champ: ChampId, factors: Factor[]): number => {
+    const K = meta.K;
+    if (!K) return 0;
+    let variance = 0;
+    for (const f of factors) {
+      if (f.kind === 'rule') continue;
+      let g = games(champ);
+      if (f.kind !== 'base') {
+        const total = totals[f.role!]!;
+        g = total > 0 ? (g * (meta.games_in_role[f.role!][f.champ!] ?? 0)) / total : 0;
+      }
+      variance += (WEIGHTS[f.kind] ** 2 * 1e4 * 0.25) / (g + K[f.kind]);
+    }
+    return Math.sqrt(variance);
+  };
 
   const score = (champ: ChampId): Omit<Candidate, 'grade'> => {
     const factors: Factor[] = [];
@@ -124,7 +144,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
     const lowSample = games(champ) < MIN_GAMES;
-    return { champ, value: factors.reduce((t, f) => t + f.points, 0), factors, lowSample };
+    return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ, factors), factors, lowSample };
   };
 
   const scored = available(draft, meta)
@@ -150,11 +170,15 @@ export function gradePick(r: Ranking, champ: ChampId | null, pool: ChampId[] = [
   const reference = poolBest ?? r.best;
   const pick = champ === null ? null : r.all.get(champ);
   if (pick === undefined) throw new Error(`Campeón no disponible en este draft: ${champ}`);
+  // Valor absoluto: con un pool, el pick puede superar a la referencia y eso también es estar dentro del ruido.
+  const tie = pick != null && pick.champ !== reference.champ
+    && Math.abs(reference.value - pick.value) < TIE_SE * Math.hypot(pick.se, reference.se);
   return {
     grade: pick ? gradeOf(pick.value, reference.value) : 0,
     pick,
     reference,
     absoluteBest: r.best,
     poolUsed: poolBest !== undefined,
+    tie,
   };
 }

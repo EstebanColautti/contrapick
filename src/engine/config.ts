@@ -6,6 +6,9 @@ export const WEIGHTS = { lane: 1.0, vs: 0.5, syn: 0.5, base: 1.0 };
 // pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, enemyShields: 0 };
 export const GRADE_SLOPE = 1.0;
+// Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
+// todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
+export const TIE_SE = 0.3;
 // Sin daño medido, fracción de daño verdadero que se supone por nivel de `trueDamage`.
 export const TRUE_PRIOR = [0, 0.04, 0.08, 0.14] as const;
 // Partidas medidas que pesan lo mismo que los atributos escritos a mano al mezclar el reparto de daño.
