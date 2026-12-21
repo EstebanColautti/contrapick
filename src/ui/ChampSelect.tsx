@@ -10,6 +10,16 @@ import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
 
 const URGENT_SECONDS = 10;
+// Antes del reloj, como en el juego: los 10 bans uno a uno y luego los 9 picks, unos 6 s en total.
+export const BAN_STEP_MS = 450;
+export const PICK_STEP_MS = 150;
+const BAN_COUNT = 10;
+
+/** Orden de revelado de los picks: alterna equipos por rol, sin el slot del jugador. */
+function pickOrder(draft: Draft): [Side, Role][] {
+  return ROLES.flatMap((r): [Side, Role][] => [['blue', r], ['red', r]])
+    .filter(([side, r]) => !(side === draft.playerSide && r === draft.playerRole));
+}
 
 type Filter = Role | 'POOL' | null; // null: todos
 
@@ -22,22 +32,23 @@ function unavailableIn(draft: Draft): Unavailable {
   return out;
 }
 
-function Bans({ side, draft, meta }: { side: Side; draft: Draft; meta: Meta }) {
+function Bans({ side, draft, meta, shown }: { side: Side; draft: Draft; meta: Meta; shown: number }) {
   return (
     <ul className={`bans bans-${side}`} aria-label={UI.bans[side]}>
-      {draft.bans[side].map((champ) => (
+      {draft.bans[side].map((champ, i) => (
         <li key={champ}>
-          <ChampImage meta={meta} champ={champ} label={meta.champions[champ]!.name} />
+          {i < shown && <ChampImage meta={meta} champ={champ} label={meta.champions[champ]!.name} />}
         </li>
       ))}
     </ul>
   );
 }
 
-export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }: {
+export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, intro = false }: {
   draft: Draft;
   meta: Meta;
   totalMs: number;
+  intro?: boolean; // revelar bans y picks antes de que corra el reloj
   pool: ChampId[]; // el del rol del jugador
   onTogglePool: (champ: ChampId) => void;
   onDone: (champ: ChampId | null) => void;
@@ -52,6 +63,26 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
   const [hideUnavailable, setHideUnavailable] = useState(false);
   const [muted, setMuted] = useState(sound.muted);
   const [announcement, setAnnouncement] = useState('');
+  const order = useMemo(() => pickOrder(draft), [draft]);
+  const steps = BAN_COUNT + order.length;
+  const [step, setStep] = useState(intro ? 0 : steps);
+  const revealing = step < steps;
+
+  useEffect(() => {
+    if (!revealing) return;
+    const id = setTimeout(() => {
+      if (step < BAN_COUNT) sound.ban();
+      else sound.reveal();
+      setStep(step + 1);
+    }, step < BAN_COUNT ? BAN_STEP_MS : PICK_STEP_MS);
+    return () => clearTimeout(id);
+  }, [step, revealing]);
+  const bansShown = (side: Side) => Math.min(5, Math.floor((Math.min(step, BAN_COUNT) + (side === 'blue' ? 1 : 0)) / 2));
+  const hidden = useMemo(() => {
+    const out: Record<Side, Set<Role>> = { blue: new Set(), red: new Set() };
+    order.slice(Math.max(0, step - BAN_COUNT)).forEach(([side, r]) => out[side].add(r));
+    return out;
+  }, [order, step]);
 
   // `done` es un ref para que el primero en llegar, fijar o expirar, cierre el paso al otro en el acto.
   const finish = (how: 'locked' | 'expired'): boolean => {
@@ -76,6 +107,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
       sound.expire();
       onDone(null);
     },
+    !revealing,
   );
 
   const lock = () => {
@@ -149,18 +181,25 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
   return (
     <section
       ref={root}
-      className={seconds <= URGENT_SECONDS ? 'select is-urgent' : 'select'}
+      className={revealing ? 'select is-revealing' : seconds <= URGENT_SECONDS ? 'select is-urgent' : 'select'}
       aria-label={UI.champSelect}
       tabIndex={-1}
       onKeyDown={onKeyDown}
     >
       <header className="select-top">
-        <Bans side="blue" draft={draft} meta={meta} />
+        <Bans side="blue" draft={draft} meta={meta} shown={bansShown('blue')} />
         <div className="clock">
           <span className="clock-number" role="timer" aria-label={UI.timeLeft}>{seconds}</span>
-          <span className="clock-bar" aria-hidden="true">
-            <span style={{ transform: `scaleX(${leftMs / totalMs})` }} />
-          </span>
+          {revealing ? (
+            <button type="button" className="skip" onClick={() => setStep(steps)}>
+              <span className="skip-phase">{step < BAN_COUNT ? UI.banPhase : UI.pickPhase}</span>
+              {UI.skip}
+            </button>
+          ) : (
+            <span className="clock-bar" aria-hidden="true">
+              <span style={{ transform: `scaleX(${leftMs / totalMs})` }} />
+            </span>
+          )}
           <button
             type="button"
             className="mute"
@@ -178,13 +217,13 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
             </svg>
           </button>
         </div>
-        <Bans side="red" draft={draft} meta={meta} />
+        <Bans side="red" draft={draft} meta={meta} shown={bansShown('red')} />
         <p className="visually-hidden" aria-live="polite">{announcement}</p>
       </header>
 
-      <TeamColumn side="blue" team={draft.blue} meta={meta} player={draft.playerSide === 'blue' ? player : null} />
+      <TeamColumn side="blue" team={draft.blue} meta={meta} player={draft.playerSide === 'blue' ? player : null} hidden={hidden.blue} />
 
-      <div className="picker" inert={ended !== null}>
+      <div className="picker" inert={ended !== null || revealing}>
         {shown && <ChampArt key={shown} meta={meta} champ={shown} className="picker-art" />}
         <div className="filters">
           <input
@@ -235,10 +274,10 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone }
         </div>
       </div>
 
-      <TeamColumn side="red" team={draft.red} meta={meta} player={draft.playerSide === 'red' ? player : null} />
+      <TeamColumn side="red" team={draft.red} meta={meta} player={draft.playerSide === 'red' ? player : null} hidden={hidden.red} />
 
       <div className="lock-bar">
-        <button type="button" className="lock" disabled={selected === null || ended !== null} onClick={lock}>
+        <button type="button" className="lock" disabled={selected === null || ended !== null || revealing} onClick={lock}>
           {UI.lock}
         </button>
       </div>

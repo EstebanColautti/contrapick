@@ -59,6 +59,16 @@ export const sound = {
       beep(ac, 1320, 0.14, 0.08, 0.18, 'square');
     });
   },
+  // Cada ban: un golpe grave. Cada pick revelado: un toque suave.
+  ban(): void {
+    play((ac) => {
+      beep(ac, 98, 0, 0.22, 0.22, 'sawtooth');
+      beep(ac, 196, 0, 0.08, 0.1, 'square');
+    });
+  },
+  reveal(): void {
+    play((ac) => beep(ac, 660, 0, 0.05, 0.07, 'triangle'));
+  },
   expire(): void {
     play((ac) => {
       beep(ac, 330, 0, 0.18, 0.2, 'sawtooth');

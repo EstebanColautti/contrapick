@@ -6,6 +6,7 @@ export function useCountdown(
   totalMs: number,
   onSecond: (left: number) => void,
   onExpire: () => void,
+  running = true, // el reloj arranca la primera vez que es true
 ): { leftMs: number; stop(): void } {
   const [leftMs, setLeftMs] = useState(totalMs);
   const start = useRef<number | null>(null);
@@ -17,6 +18,7 @@ export function useCountdown(
   });
 
   useEffect(() => {
+    if (!running) return;
     // Los refs sobreviven al doble montaje de StrictMode: el reloj sigue desde el mismo inicio.
     const startedAt = (start.current ??= performance.now());
     const id = setInterval(() => {
@@ -34,7 +36,7 @@ export function useCountdown(
       }
     }, CHECK_MS);
     return () => clearInterval(id);
-  }, [totalMs]);
+  }, [totalMs, running]);
 
   const stop = useCallback(() => {
     stopped.current = true;

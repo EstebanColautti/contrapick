@@ -9,11 +9,14 @@ export interface PlayerSlot {
   state: 'preview' | 'selected' | 'locked';
 }
 
-export const TeamColumn = memo(function TeamColumn({ side, team, meta, player }: {
+const NONE: ReadonlySet<Role> = new Set();
+
+export const TeamColumn = memo(function TeamColumn({ side, team, meta, player, hidden = NONE }: {
   side: Side;
   team: Team;
   meta: Meta;
   player: PlayerSlot | null; // null: el jugador está en el otro equipo
+  hidden?: ReadonlySet<Role>; // picks que aún no se revelan
 }) {
   return (
     <section className={`team team-${side}`}>
@@ -21,11 +24,12 @@ export const TeamColumn = memo(function TeamColumn({ side, team, meta, player }:
       <ul aria-labelledby={`team-${side}`}>
         {ROLES.map((role) => {
           const mine = player?.role === role ? player : null;
-          const champ = mine ? mine.champ : team[role];
+          const waiting = !mine && hidden.has(role);
+          const champ = mine ? mine.champ : waiting ? null : team[role];
           return (
             <li
               key={role}
-              className={mine ? `slot slot-player is-${mine.champ ? mine.state : 'empty'}` : 'slot'}
+              className={mine ? `slot slot-player is-${mine.champ ? mine.state : 'empty'}` : waiting ? 'slot is-waiting' : 'slot'}
               data-testid={mine ? 'player-slot' : undefined}
             >
               <div className="slot-body">
@@ -35,7 +39,7 @@ export const TeamColumn = memo(function TeamColumn({ side, team, meta, player }:
                 </span>
                 <span className="slot-text">
                   <span className="slot-role">{ROLE_NAMES[role]}</span>
-                  <span className="slot-name">{champ ? meta.champions[champ]!.name : UI.yourPick}</span>
+                  <span className="slot-name">{champ ? meta.champions[champ]!.name : waiting ? '' : UI.yourPick}</span>
                 </span>
               </div>
             </li>
