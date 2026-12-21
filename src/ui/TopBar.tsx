@@ -2,6 +2,9 @@ import { PRODUCT, UI } from '../i18n/es';
 import { Legal } from './Legal';
 import { Logo } from './Logo';
 
+// La demo publicada usa datos inventados (ver .github/workflows/demo.yml).
+const DEMO = import.meta.env.VITE_DEMO === 'true';
+
 export type Mode = 'play' | 'custom' | 'pool';
 
 /** Barra fija: el logo vuelve al inicio y cada modo se abre desde cualquier pantalla. */
@@ -32,6 +35,7 @@ export function TopBar({ mode, onGo }: { mode: Mode | null; onGo: (mode: Mode | 
           ))}
         </ul>
       </nav>
+      {DEMO && <p className="demo-badge" title={UI.demo.detail}>{UI.demo.badge}</p>}
       <Legal />
     </header>
   );

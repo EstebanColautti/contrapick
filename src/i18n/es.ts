@@ -118,6 +118,7 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
 
 export const UI = {
   nav: { label: 'Modos', home: 'Contrapick, ir al inicio', play: 'Jugar', custom: 'Personalizado' },
+  demo: { badge: 'Demo con datos inventados', detail: 'Las notas y los winrates de esta demo no son estadísticas reales.' },
   panel: {
     label: 'Campeón señalado',
     hint: 'Pasa el mouse o elige un campeón para ver qué aporta.',
