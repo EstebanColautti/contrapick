@@ -333,6 +333,7 @@ describe('lead', () => {
 
   test('a lane matchup that says the opposite hides it, one that agrees comes first', () => {
     expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Jinx (-2,0 %)'] });
+    expect(run2([lead(9), stat('lane', -0.2, '2')]).pros).toEqual([expect.stringContaining('9 súbditos de ventaja')]); // demasiado chico para contradecir
     expect(run2([lead(9), stat('lane', 2, '2')]).pros).toEqual([
       'Buen matchup contra Jinx (+2,0 % de winrate)', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx',
     ]);
