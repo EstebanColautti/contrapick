@@ -57,9 +57,9 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
       ? (who ? `Su daño mixto compensa a ${who}, que pegan ${d}: no alcanza una sola resistencia` : 'Su daño mixto no deja al rival cubrirse con una sola resistencia')
       : who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo era casi todo ${d}`)
     : (who ? `Con ${who}, casi todo el daño queda ${d}: al rival le basta una resistencia` : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`)),
-  frontline: ({ fixes }) => (fixes
-    ? 'Será la primera línea que el equipo no tenía'
-    : 'El equipo queda sin primera línea'),
+  frontline: ({ fixes, who }) => (fixes
+    ? (who ? `Será la primera línea que le faltaba a ${who}` : 'Será la primera línea que el equipo no tenía')
+    : (who ? `El equipo queda sin primera línea contra ${who}` : 'El equipo queda sin primera línea')),
   engage: ({ fixes }) => (fixes
     ? 'Abre las peleas, algo que nadie más del equipo hace'
     : 'El equipo queda sin forma de iniciar peleas'),
@@ -258,6 +258,6 @@ export const UI = {
   poolWasBest: (x: string) => `${x}, el mejor de tu pool, era también el mejor de todos.`,
   poolUnused: (role: string) => `Nada de tu pool de ${role} estaba disponible: la nota es contra el mejor de todos.`,
   poolGradeNote: 'Tu nota es contra tu pool; la lista, contra el mejor de todos.',
-  tie: (x: string) => `Empate técnico con ${x}: la diferencia está dentro del margen de error.`,
+  tie: (x: string) => `Podría ser tan bueno como ${x}: con los datos que hay, la diferencia no es segura.`,
   legal: 'Aviso legal',
 } as const;

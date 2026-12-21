@@ -22,6 +22,14 @@ function checkText(raw: string, allowed: string[]) {
   expect(text.replace(/\{[^{}]*\}/g, ''), text).not.toMatch(/[{}]/); // llave suelta
 }
 
+// Fuera de la línea, {who} puede nombrar a varios: el verbo que lo sigue lleva {n:singular|plural}.
+test('verbs right after {who} agree with several champions', () => {
+  const verb = /(^|[.;:] |\b(cuando|si|mientras|aunque|donde|porque) )\{who\} ((se|lo|la|le|los|las|les|no|ya) )*(abre|entra|pega|lanza|quiere|aguanta|va|puede|tiene|llega|necesita|inicia|cura|frena|escapa|salta|juega)\b/i;
+  const wrong = Object.entries(guides).flatMap(([id, g]) => [...g.good, ...g.bad]
+    .filter((t) => !t.when.startsWith('lane') && verb.test(t.text)).map((t) => `${id}: ${t.text}`));
+  expect(wrong).toEqual([]);
+});
+
 test('all champions have a guide', () => {
   expect(ids.filter((id) => !(id in guides))).toEqual([]);
 });

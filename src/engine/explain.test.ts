@@ -166,6 +166,15 @@ describe('winrate and note', () => {
     ]);
   });
 
+  test('the frontline reason names who needs it, or who the team has to face', () => {
+    const named = (points: number, conditions: MetConditions) => {
+      const out = run([rule({ rule: 'frontline', points })], undefined, conditions);
+      return [...out.pros, ...out.cons];
+    };
+    expect(named(1, met({ allyCarry: ['1'] }))).toEqual(['Será la primera línea que le faltaba a Zed']);
+    expect(named(-1, met({ enemyDive: ['1'] }))).toEqual(['El equipo queda sin primera línea contra Zed']);
+  });
+
   test('neutral text only when nothing remains', () => {
     expect(of(cand([])).note).toBe('Pick neutro: ningún factor pesa mucho a favor ni en contra');
     const guided = of(cand([]), GUIDE);
