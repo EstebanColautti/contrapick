@@ -1,4 +1,17 @@
+import type { ChampId } from '../shared/types';
+
 const MUTED_KEY = 'contrapick.muted';
+
+// Audio original del cliente, solo en dev local con VITE_REAL_AUDIO=true (ver realAudio.ts). En el build es false
+// y la importación se descarta.
+type Real = typeof import('./realAudio').realAudio;
+let real: Real | null = null;
+if (import.meta.env.DEV && import.meta.env.VITE_REAL_AUDIO === 'true') {
+  void import('./realAudio').then((m) => {
+    real = m.realAudio;
+    real.setMuted(sound.muted);
+  });
+}
 
 let ctx: AudioContext | null = null;
 
@@ -34,6 +47,7 @@ export const sound = {
   muted: readMuted(),
   setMuted(m: boolean): void {
     sound.muted = m;
+    real?.setMuted(m);
     if (track) track.out.gain.setTargetAtTime(m ? 0 : MUSIC_VOLUME, track.ac.currentTime, 0.05);
     try {
       localStorage.setItem(MUTED_KEY, String(m));
@@ -52,22 +66,26 @@ export const sound = {
     }
   },
   tick(): void {
+    if (real) return real.tick(false);
     play((ac) => beep(ac, 880, 0, 0.06, 0.12, 'triangle'));
   },
   urgent(): void {
+    if (real) return real.tick(true);
     play((ac) => {
       beep(ac, 1320, 0, 0.08, 0.18, 'square');
       beep(ac, 1320, 0.14, 0.08, 0.18, 'square');
     });
   },
   // Cada ban: un golpe grave. Cada pick revelado: un toque suave.
-  ban(): void {
+  ban(ally = false, champ?: ChampId): void {
+    if (real && champ) return real.ban(ally, champ);
     play((ac) => {
       beep(ac, 98, 0, 0.22, 0.22, 'sawtooth');
       beep(ac, 196, 0, 0.08, 0.1, 'square');
     });
   },
-  reveal(): void {
+  reveal(left = true): void {
+    if (real) return real.pickRevealed(left);
     play((ac) => beep(ac, 660, 0, 0.05, 0.07, 'triangle'));
   },
   expire(): void {
@@ -76,7 +94,14 @@ export const sound = {
       beep(ac, 220, 0.18, 0.45, 0.2, 'sawtooth');
     });
   },
-  lock(): void {
+  // Estos solo suenan con el audio original.
+  banIntro: (): void => real?.banIntro(),
+  bansLocked: (): void => real?.bansLocked(),
+  yourTurn: (): void => real?.yourTurn(),
+  hover: (): void => real?.hover(),
+  lockHover: (): void => real?.lockHover(),
+  lock(champ?: ChampId): void {
+    if (real && champ) return real.lock(champ);
     const ac = ctx;
     if (!ac || sound.muted) return;
     // Al fijar, el contexto puede estar recién creado: se espera a que arranque.
@@ -152,7 +177,8 @@ function schedule(t: Track) {
 }
 
 export const music = {
-  start(): void {
+  start(phase: 'bans' | 'picks' = 'picks'): void {
+    if (real) return phase === 'bans' ? real.musicBans() : real.musicPicks();
     if (track || !ctx) return;
     const ac = ctx;
     try {
@@ -173,10 +199,17 @@ export const music = {
       track = null;
     }
   },
+  toPicks(): void {
+    real?.musicPicks();
+  },
+  level(secondsLeft: number): void {
+    real?.intensity(secondsLeft);
+  },
   urgent(on: boolean): void {
     if (track) track.urgent = on;
   },
   stop(): void {
+    real?.stopMusic();
     const t = track;
     if (!t) return;
     track = null;
