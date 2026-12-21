@@ -2,7 +2,7 @@ import rawGuides from '../data/guides.json';
 import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { whyOf } from './reasons';
+import { traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
 
@@ -22,13 +22,18 @@ export interface Explanation {
   cons: Line[];
   note: string | null; // muestra baja o pick neutro
 }
-export interface Limits { pros: number; cons: number; min?: number; why?: boolean }
+export interface Limits {
+  pros: number; cons: number; min?: number; why?: boolean;
+  fill?: [number, number]; // a favor y en contra que se completan con rasgos si lo demás no alcanza
+}
 
 export const EXPLAIN_MIN = 0.3; // |points| mínimo para mencionar un factor
 const LEAD_MIN = 4; // súbditos de ventaja que vale la pena nombrar
 /** Con nota baja se explica sobre todo lo que restó, también lo mediano. */
 export const pickLimits = (grade: number): Limits =>
-  (grade < 2.5 ? { pros: 2, cons: 4, min: 0.15, why: true } : { pros: 3, cons: 2, min: 0.2, why: true });
+  (grade < 2.5
+    ? { pros: 3, cons: 4, min: 0.15, why: true, fill: [2, 4] }
+    : { pros: 4, cons: 3, min: 0.15, why: true, fill: [4, 2] });
 export const ROW_LIMITS: Limits = { pros: 2, cons: 1 };
 const MAX_NAMES = 3;
 
@@ -142,8 +147,9 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
 }
 
 export function explain(
-  { candidate, guide, meta, met: shared, role, enemies }: {
-    candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role; enemies?: Team; // solo para las escenas
+  { candidate, guide, meta, met: shared, role, enemies, allies }: {
+    candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role;
+    enemies?: Team; allies?: Team; // para las escenas y para completar con rasgos
   },
   limits: Limits,
   used: Set<string> = new Set(), // claves ya mostradas; se agregan las de esta explicación
@@ -161,6 +167,7 @@ export function explain(
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
   const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
+  let own = false; // hay algo propio de este draft, medido o de su guía
   const side = (tips: Tip[], good: boolean, limit: number): Line[] => {
     const met_ = [...tips]
       .map((t) => (role === 'JUNGLE' && t.when.startsWith('lane') ? inJungle(t) : t))
@@ -218,22 +225,28 @@ export function explain(
     if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && !leadOpposes) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
-    return choose(rest, reasons, limit, used);
+    const chosen = choose(rest, reasons, limit, used);
+    own ||= chosen.length > 0;
+    const missing = Math.min(limits.fill?.[good ? 0 : 1] ?? 0, limit) - chosen.length;
+    if (missing <= 0 || !role || !enemies || !allies) return chosen;
+    const said = chosen.flatMap((l) => l.parts).filter((p) => typeof p === 'string').join('');
+    const extra = traitReasons({ champ: candidate.champ, role, good, factors, meta, seen, enemies, allies, said });
+    return [...chosen, ...extra.slice(0, missing).map(({ text, why }) => ({ parts: [text], ...(why && { why }) }))];
   };
 
   const pros = side(guide?.good ?? [], true, limits.pros);
   const cons = side(guide?.bad ?? [], false, limits.cons);
   // Cómo se juega en general solo aparece si no hay nada propio de este draft.
-  const own = pros.length + cons.length > 0;
   const plan = guide && !own ? resolve(guide.plan, []) : null;
   const baseF = factors.find((f) => f.kind === 'base');
   const base = baseF?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
   // Solo cuenta en la nota fuera del rol: ahí es el motivo principal y va primero.
   if (!lowSample && baseF && baseF.points <= -EXPLAIN_MIN) {
+    own = true;
     cons.unshift({ parts: [OFF_ROLE_TEXT(percent(base))], ...(limits.why && { why: OFF_ROLE_WHY }) });
     cons.splice(limits.cons);
   }
-  const empty = !plan && pros.length === 0 && cons.length === 0;
+  const empty = !plan && !own;
   return {
     winrate: lowSample ? null : Math.round((50 + base) * 10) / 10,
     plan,

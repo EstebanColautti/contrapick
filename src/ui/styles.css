@@ -2073,34 +2073,30 @@ h1:focus {
 
 .reasons {
   display: grid;
-  grid-template-columns: 5.2em minmax(0, 1fr);
-  gap: 4px 16px;
+  gap: 10px 16px;
   margin: 0;
   font-size: var(--t-md);
 }
 
 .reasons dt {
-  grid-column: 1;
   color: var(--muted);
   font-stretch: 87%;
   font-weight: 650;
 }
 
 .reasons dd {
-  grid-column: 2;
   margin: 0;
   text-wrap: pretty;
 }
 
 .reasons .why {
   display: block;
-  margin-bottom: 8px;
   color: var(--muted);
+  font-size: var(--t-sm);
   line-height: 1.5;
 }
 
-.reasons dd + dt,
-.reasons dd + dt + dd {
+.reasons dd + dt {
   margin-top: 14px;
 }
 
@@ -2160,20 +2156,6 @@ h1:focus {
 @container (min-width: 560px) {
   .sides:has(.side + .side) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sides:has(.side + .side) .side {
-    & .reasons {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    & .reasons dd {
-      grid-column: 1;
-    }
-
-    & .reasons dt + dd {
-      margin-top: 0;
-    }
   }
 }
 
@@ -2276,10 +2258,32 @@ h1:focus {
 
 .plan-team {
   display: grid;
-  gap: 2px;
-  padding: 10px 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-content: start;
+  align-items: center;
+  padding: 12px 14px;
   background: var(--panel);
   box-shadow: inset 3px 0 0 var(--side);
+}
+
+.plan-team ul {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+}
+
+.plan-team img {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.plan-team .plan-wins {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  text-wrap: pretty;
 }
 
 .plan-ally {
@@ -2291,58 +2295,105 @@ h1:focus {
 }
 
 .plan-team span {
+  display: block;
   color: var(--muted);
   font-size: var(--t-xs);
 }
 
 .plan-team strong {
+  display: block;
   font-size: var(--t-md);
   font-stretch: 87%;
   font-weight: 700;
 }
 
-/* Tres tramos: cada uno se tiñe del equipo que pega más en esa fase. */
+/* Línea de tiempo: el nodo y la barra se tiñen del equipo que rinde mejor en esa fase. */
 .phases {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  list-style: none;
 }
 
 .phase {
+  position: relative;
   display: grid;
-  gap: 2px;
-  padding: 8px 12px 10px;
-  background: var(--panel);
-  box-shadow: inset 0 -3px 0 var(--edge, var(--line));
-  transition: background 0.3s var(--ease);
+  gap: 10px;
+  padding: 0 0 26px 30px;
 }
 
-.phase span {
+.phase::before {
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  background: var(--ink);
+  border: 3px solid var(--edge, var(--muted));
+  content: '';
+}
+
+.phase:not(:last-child)::after {
+  position: absolute;
+  top: calc(0.5em + 19px);
+  bottom: -2px;
+  left: 6px;
+  width: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.phase:last-child {
+  padding-bottom: 0;
+}
+
+.phase header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.phase h4 {
+  min-width: 2.4em;
+  margin: 0;
+  font-size: var(--t-lg);
+  font-stretch: 75%;
+  line-height: 1.3;
+}
+
+.phase-bar {
+  position: relative;
+  width: 120px;
+  height: 6px;
+  background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat var(--line);
+}
+
+.phase-bar span {
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: var(--ally);
+  transform-origin: right;
+}
+
+.phase-bar.lead-enemy span {
+  inset: 0 0 0 50%;
+  background: var(--enemy);
+  transform-origin: left;
+}
+
+.phase-edge {
   color: var(--muted);
-  font-size: var(--t-xs);
-}
-
-.phase strong {
   font-size: var(--t-sm);
-  font-weight: 650;
 }
 
 .edge-ally {
   --edge: var(--ally);
-  background: color-mix(in srgb, var(--ally) 16%, var(--panel));
 }
 
 .edge-enemy {
   --edge: var(--enemy);
-  background: color-mix(in srgb, var(--enemy) 16%, var(--panel));
-}
-
-.edge-even strong {
-  color: var(--muted);
 }
 
 .phase-source {
-  margin-top: -8px;
   color: var(--muted);
   font-size: var(--t-xs);
 }
@@ -2354,13 +2405,15 @@ h1:focus {
   line-height: 1.55;
 }
 
-.plan-lines li {
+.plan-lines li,
+.reasons dd[class] {
   position: relative;
   padding-left: 22px;
   text-wrap: pretty;
 }
 
-.plan-lines li::before {
+.plan-lines li::before,
+.reasons dd[class]::before {
   position: absolute;
   top: 0.55em;
   left: 2px;
@@ -2576,7 +2629,7 @@ h1:focus {
 }
 
 .ranking .reasons {
-  gap: 2px 14px;
+  gap: 6px;
   color: var(--muted);
   font-size: var(--t-sm);
 }

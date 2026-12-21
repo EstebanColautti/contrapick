@@ -48,9 +48,11 @@ test('the pick shows winrate, reasons for and reasons against', () => {
   show(cand('50'));
   const verdict = document.querySelector<HTMLElement>('.side')!;
   expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('Muy fuerte: 52,1 % de winrate en el rol')).toBeTruthy();
-  expect([...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent)).toEqual([
-    UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)', UI.cons, 'Le cuesta contra Campeón 7 (-2,0\u00a0%)',
-  ]);
+  const lines = [...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent!);
+  expect(lines.slice(0, 2)).toEqual([UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)']);
+  const cons = lines.indexOf(UI.cons);
+  expect(lines[cons + 1]).toBe('Le cuesta contra Campeón 7 (-2,0\u00a0%)');
+  expect(lines[cons + 2]).toMatch(/^Puede chocar con /); // se completa con rasgos
 });
 
 test('says when nobody fits perfectly, and nothing when someone does', () => {
@@ -81,7 +83,7 @@ test('low sample has no winrate, and a neutral pick says so without empty groups
   cleanup();
   show(cand('50', []));
   expect(within(document.querySelector<HTMLElement>('.side')!).getByText(NEUTRAL_TEXT)).toBeTruthy();
-  expect(document.querySelector('.side:first-child dl')).toBeNull();
+  for (const dt of document.querySelectorAll('.side dt')) expect(dt.nextElementSibling!.tagName).toBe('DD');
 });
 
 test('the passive uses its own folder, and a failed image leaves the letter', () => {

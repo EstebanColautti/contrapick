@@ -1,4 +1,4 @@
-import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
 import { GRADE_SLOPE } from './config';
 import { isCarry } from './rules';
@@ -7,8 +7,8 @@ import { attrsOf, filled, type Candidate, type Factor, type PickResult } from '.
 type Text = (a: string, b: string) => string;
 type Check = [boolean, Text];
 
-/** Rasgo de `a` que mejor explica su ventaja sobre `b`, del más al menos decisivo. */
-function edge(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text | undefined {
+/** Rasgos de `a` que explican su ventaja sobre `b`, del más al menos decisivo. */
+function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
   const t = EDGE_TEXTS;
   const checks: Check[] = [
     [a.cc >= 2 && b.mobility === 0, t.lock],
@@ -20,7 +20,7 @@ function edge(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text | undefined {
     [laning && a.scaling === 'early' && b.scaling === 'late', t.early],
     [a.mobility >= 2 && b.mobility === 0, t.slip],
   ];
-  return checks.find(([met]) => met)?.[1];
+  return checks.filter(([met]) => met).map(([, text]) => text);
 }
 
 type Scene = (typeof PAIR_TEXTS)[keyof typeof PAIR_TEXTS];
@@ -84,6 +84,10 @@ function rivalOf(enemies: Team | undefined, fragile: boolean, meta: Meta): strin
   return best ? meta.champions[best.champ]!.name : SOME_RIVAL;
 }
 
+const sceneRival = (id: Scene, good: boolean, enemies: Team | undefined, meta: Meta) => rivalOf(enemies, good
+  ? id !== PAIR_TEXTS.guard && id !== PAIR_TEXTS.twoTypes
+  : id === PAIR_TEXTS.kited || id === PAIR_TEXTS.waiting, meta);
+
 /** Por qué pesa un factor, en una o dos frases; undefined si ningún rasgo claro lo explica. */
 export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Set<unknown>, enemies?: Team): string | undefined {
   const good = f.points > 0;
@@ -94,14 +98,50 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   if (f.kind === 'syn') {
     const scene = pair(me, other, good, seen);
     if (scene) {
-      return scene.text(mine, theirs, rivalOf(enemies, good ? scene.id !== PAIR_TEXTS.guard && scene.id !== PAIR_TEXTS.twoTypes : scene.id === PAIR_TEXTS.kited || scene.id === PAIR_TEXTS.waiting, meta));
+      return scene.text(mine, theirs, sceneRival(scene.id, good, enemies, meta));
     }
     if (scene === null || seen.has(PAIR_UNKNOWN)) return undefined;
     seen.add(PAIR_UNKNOWN);
     return PAIR_UNKNOWN;
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
-  return good ? edge(me, other, laning)?.(mine, theirs) : edge(other, me, laning)?.(theirs, mine);
+  const fits = good ? edges(me, other, laning) : edges(other, me, laning);
+  const text = fits.find((t) => !seen.has(t)) ?? fits[0];
+  if (text) seen.add(text);
+  return good ? text?.(mine, theirs) : text?.(theirs, mine);
+}
+
+/** Razones por rasgos, sin medir: completan la explicación cuando lo medido dice poco. Nunca contradicen un dato medido. */
+export function traitReasons(
+  { champ, role, good, factors, meta, seen, enemies, allies, said }: {
+    champ: ChampId; role: Role; good: boolean; factors: Factor[]; meta: Meta; seen: Set<unknown>;
+    enemies: Team; allies: Team; said: string; // lo ya escrito en ese grupo: no se vuelve a hablar de los mismos campeones
+  },
+): { text: string; why?: string }[] {
+  const me = attrsOf(champ, meta, role);
+  const mine = meta.champions[champ]!.name;
+  const free = (other: ChampId, kinds: Factor['kind'][]) => !said.includes(meta.champions[other]!.name)
+    && !factors.some((f) => kinds.includes(f.kind) && f.champ === other && f.points > 0 !== good);
+  const out: { text: string; why?: string }[] = [];
+  for (const [r, other] of filled(enemies)) {
+    if (!free(other, ['lane', 'vs'])) continue;
+    const them = attrsOf(other, meta, r);
+    const laning = r === role && role !== 'JUNGLE';
+    const text = (good ? edges(me, them, laning) : edges(them, me, laning)).find((t) => !seen.has(t));
+    if (!text) continue;
+    seen.add(text);
+    const theirs = meta.champions[other]!.name;
+    out.push({ text: (good ? text(mine, theirs) : text(theirs, mine)).replace(/\.$/, '') });
+  }
+  for (const [r, other] of filled(allies)) {
+    if (other === champ || r === role || !free(other, ['syn'])) continue;
+    const scene = pair(me, attrsOf(other, meta, r), good, seen);
+    if (!scene) continue;
+    const theirs = meta.champions[other]!.name;
+    out.push({ text: PAIR_TRAIT(theirs, good), why: scene.text(mine, theirs, sceneRival(scene.id, good, enemies, meta)) });
+    break; // una escena basta
+  }
+  return out;
 }
 
 const GAP_MIN = 0.2; // ventaja del mejor en un mismo punto para nombrarla
