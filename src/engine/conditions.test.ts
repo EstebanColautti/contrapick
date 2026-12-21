@@ -118,11 +118,10 @@ test('a champion without mobility data counts as 1', () => {
 });
 
 describe('range', () => {
-  const stats = (range: number) => ({ range, ms: 330, hp: 600, hpLvl: 100, armor: 30, mr: 30 });
   const rangeMeta = (own: number | null, other: number | null) => ({
     champions: {
-      me: { id: 'test-me', name: 'me', ...(own === null ? {} : { stats: stats(own) }) },
-      rival: { id: 'test-rival', name: 'rival', ...(other === null ? {} : { stats: stats(other) }) },
+      me: { id: 'test-me', name: 'me', ...(own === null ? {} : { range: own }) },
+      rival: { id: 'test-rival', name: 'rival', ...(other === null ? {} : { range: other }) },
     },
   }) as unknown as Meta;
   const duel = (role: Draft['playerRole'], own: number | null, other: number | null, ranged = [own! >= 300, other! >= 300]) => {
@@ -151,8 +150,8 @@ describe('range', () => {
 
   test.each([
     ['jungle', () => duel('JUNGLE', 550, 125)],
-    ['stats missing on the candidate', () => duel('TOP', null, 125, [true, false])],
-    ['stats missing on the opponent', () => duel('TOP', 550, null, [true, false])],
+    ['range missing on the candidate', () => duel('TOP', null, 125, [true, false])],
+    ['range missing on the opponent', () => duel('TOP', 550, null, [true, false])],
     ['range that contradicts the ranged attribute', () => duel('TOP', 550, 125, [false, false])],
   ])('holds nothing with %s', (_, run) => {
     expect(run()).toEqual({ laneOutranges: null, laneOutranged: null });

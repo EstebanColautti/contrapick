@@ -87,7 +87,7 @@ const RANGE_GAP = 150;
 const RANGED_FROM = 300; // desde este alcance base un campeón es a distancia
 
 export type Condition = (typeof RANGE)[number] | keyof typeof LANE | keyof typeof ENEMY | keyof typeof ALLY | keyof typeof ABSENCE;
-export const CONDITIONS = [RANGE, ...[LANE, ENEMY, ALLY, ABSENCE].map(Object.keys)].flat() as Condition[];
+export const CONDITIONS = [...RANGE, ...[LANE, ENEMY, ALLY, ABSENCE].flatMap((group) => Object.keys(group))] as Condition[];
 
 /** Campeones que cumplen cada condición, o null si no se cumple. */
 export type MetConditions = Record<Condition, ChampId[] | null>;
@@ -119,7 +119,7 @@ export function metConditions(draft: Draft, meta: Meta): MetConditions {
 
 /**
  * Alcance del candidato contra el rival de línea (el de `met.laneMelee/laneRanged`).
- * Sin rival, sin estadísticas o con un alcance que contradice `ranged` (campeones que se transforman), no se afirma nada.
+ * Sin rival, sin alcance o con un alcance que contradice `ranged` (campeones que se transforman), no se afirma nada.
  */
 export function rangeConditions(
   champ: ChampId, role: Role | undefined, met: MetConditions, meta: Meta,
@@ -127,8 +127,8 @@ export function rangeConditions(
   const none = { laneOutranges: null, laneOutranged: null };
   const rival = (met.laneMelee ?? met.laneRanged)?.[0];
   if (rival === undefined || !role || role === 'JUNGLE') return none;
-  const own = meta.champions[champ]?.stats?.range;
-  const other = meta.champions[rival]?.stats?.range;
+  const own = meta.champions[champ]?.range;
+  const other = meta.champions[rival]?.range;
   const consistent = (c: ChampId, range: number) => (range >= RANGED_FROM) === attrsOf(c, meta).ranged;
   if (own === undefined || other === undefined || !consistent(champ, own) || !consistent(rival, other)) return none;
   return {

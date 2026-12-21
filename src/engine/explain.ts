@@ -69,8 +69,8 @@ function ruleWho({ rule, dmg }: RuleHit): Condition | undefined {
 }
 
 function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, role?: Role): string {
-  const own = meta.champions[champ]!.stats!.range;
-  const other = meta.champions[rival]!.stats!.range;
+  const own = meta.champions[champ]!.range!;
+  const other = meta.champions[rival]!.range!;
   const who = nameOf(meta, rival);
   return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
 }
@@ -182,14 +182,14 @@ export function explain(
     });
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
-    const contradicts = (t: Tip) => (t.when.startsWith('lane')
-      ? laneRaw === 0 ? twoSided.has(t.when) : laneRaw > 0 !== good
-      : twoSided.has(t.when));
-    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t)).map((t) => tipLine(t, met[t.when]!));
+    const contradicts = (when: Condition) => (when.startsWith('lane')
+      ? laneRaw === 0 ? twoSided.has(when) : laneRaw > 0 !== good
+      : twoSided.has(when));
+    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when)).map((t) => tipLine(t, met[t.when]!));
     // La línea genérica de alcance va al final y solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts({ when, text: '' })) {
+    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     return choose(rest, reasons, limit, used);

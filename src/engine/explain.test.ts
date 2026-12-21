@@ -293,11 +293,10 @@ describe('ranking', () => {
 });
 
 describe('range', () => {
-  const stats = (range: number) => ({ range, ms: 330, hp: 600, hpLvl: 100, armor: 30, mr: 30 });
   // Zed (1) cuerpo a cuerpo y Jinx (2) a distancia, como en attributes.json.
-  const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', stats: stats(125) }, 2: { id: 'Jinx', name: 'Jinx', stats: stats(525) } } } as unknown as Meta;
+  const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;
   const GOOD = 'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe';
-  const BAD = 'Jinx pega desde 525 de alcance contra tus 125: cambia golpes cuando gaste una habilidad y no te quedes quieto';
+  const BAD = 'Jinx pega desde 525 de alcance contra sus 125: conviene cambiar golpes cuando gaste una habilidad';
   const duel = (champ: '1' | '2', factors: Factor[] = [], guide?: Guide, role: 'TOP' | 'JUNGLE' | 'UTILITY' = 'TOP', limits = PICK_LIMITS) => {
     const conditions = champ === '2' ? met({ laneMelee: ['1'] }) : met({ laneRanged: ['2'] });
     const e = explain({ candidate: cand(factors, false, champ), guide, meta: rangeMeta, met: conditions, role }, limits);
@@ -310,7 +309,7 @@ describe('range', () => {
   });
 
   test('supports do not last hit', () => {
-    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: hostiga sin que te alcance']);
+    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: hostiga sin recibir golpes de vuelta']);
   });
 
   test('does not touch the shared conditions', () => {
