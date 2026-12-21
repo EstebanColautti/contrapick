@@ -1,27 +1,53 @@
 # Contrapick
 
-Ejercicio de last pick para League of Legends. Draft con bans y 9 picks, 30 s para fijar un campeón y una nota de 0.0 a 5.0 con explicación.
+A free last-pick trainer for League of Legends ranked solo/duo. You see a full draft (bans and nine picks), have 30 seconds to lock the tenth champion, and get a 0.0–5.0 grade for that pick, the best alternatives and a short explanation: lane matchup, matchups against the rest of the enemy team, synergies, damage profile and team composition.
 
-## Uso
+The grade rates a draft decision inside the exercise. There are no player profiles, lookups or player rankings.
+
+**Demo:** https://estebancolautti.github.io/contrapick/ (sample data, not real statistics). The interface is in Spanish.
+
+![Setup](docs/screenshots/setup.jpg)
+![Pick](docs/screenshots/pick.jpg)
+![Result](docs/screenshots/result.jpg)
+
+## Modes
+
+- **Play:** a random draft for your role. Optionally ban one champion first, and grade against your own champion pool.
+- **Custom:** build the bans and picks by hand, play them with or without the clock, and share the draft with a link.
+- **My pool:** the champions you play in each role.
+
+## How it works
+
+- `pipeline/` runs once a day in GitHub Actions. It uses two Riot API endpoints: league-v4, to find Emerald+ ranked solo/duo players, and match-v5, to read their finished queue 420 games. Each game is reduced to aggregated, anonymous counts, plus anonymous drafts (ten champions, the winner and lane leads at 10 minutes) for model training.
+- `src/engine/` grades every candidate from those counts. All of it is pure TypeScript, with no server or AI at runtime.
+- `src/ui/` is a static React site that reads the published JSON.
+
+### Data and privacy
+
+- No summoner names, Riot IDs, PUUIDs or raw matches are stored or shown.
+- Match ids are deleted after 14 days. Counts and anonymous drafts are deleted after 60 days.
+- The grade uses the last 14 days.
+- The Riot API key is an encrypted GitHub Actions secret. It never ships with the site, and the site never calls the Riot API.
+- Champion art and ability icons come from Data Dragon.
+
+## Run locally
 
 ```
 npm install
-npm run sample-data
-npm run dev
-npm test
+npm run sample-data   # invented data in public/data/
+npm run dev           # http://localhost:5173/contrapick/
+npm run typecheck && npm test && npm run build
 ```
 
-`sample-data` genera datos de muestra en `public/data/`. Con datos reales: `npm run pipeline -- --state state.json.gz --out public/data --budget-min 60`, con la clave de Riot en la variable de entorno `RIOT_API_KEY`.
+With real data, set `RIOT_API_KEY` and run `npm run pipeline -- --state state.json.gz --out public/data --budget-min 60`.
 
-## Publicación
+## Publishing
 
-`.github/workflows/site.yml` recolecta partidas cada día a las 09:17 UTC, o a mano con `gh workflow run site.yml`, y publica el sitio en GitHub Pages. El estado se guarda en el release borrador `data-state`.
+- `.github/workflows/demo.yml` publishes the demo with sample data to GitHub Pages.
+- `.github/workflows/site.yml` collects games daily (or on demand with `gh workflow run site.yml`) and publishes the real site. It only does so when the `PUBLIC_SITE` variable is `true`, which needs a production key approved by Riot. The pipeline state lives in the `data-state` draft release.
+- GitHub disables scheduled workflows after 60 days without repository activity. Re-enable it with `gh workflow enable site.yml`.
 
-- Secreto `RIOT_API_KEY`: clave de la Riot API.
-- Variable `PUBLIC_SITE`: el cron y el sitio solo se activan si vale `true`. Requiere una clave de producción aprobada por Riot.
-- GitHub desactiva el cron tras 60 días sin actividad en el repo. Se reactiva con `gh workflow enable site.yml`.
-
-## Aviso legal
+## Legal
 
 Contrapick isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
