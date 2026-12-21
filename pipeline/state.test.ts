@@ -20,11 +20,11 @@ describe('state', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it('prune drops day 14 and keeps day 13', () => {
+  it('prune drops match ids on day 15 and keeps them on day 14', () => {
     const s: State = { version: 1, days: { '2026-12-04': day(1, ['a']), '2026-12-05': day(1, ['b']), '2026-12-18': day(1, ['c']) } };
     const p = pruneState(s, '2026-12-18');
-    expect(Object.keys(p.days)).toEqual(['2026-12-05', '2026-12-18']);
-    expect(Object.keys(s.days)).toHaveLength(3);
+    expect([...seenIds(p)].sort()).toEqual(['b', 'c']);
+    expect(s.days['2026-12-04']!.seen).toEqual(['a']);
   });
 
   it('prune drops days after today', () => {
@@ -33,25 +33,28 @@ describe('state', () => {
   });
 
   it('prune handles month and year boundaries', () => {
-    const s: State = { version: 1, days: { '2025-12-19': day(1, []), '2025-12-18': day(1, []) } };
-    expect(Object.keys(pruneState(s, '2026-01-01').days)).toEqual(['2025-12-19']);
+    const s: State = { version: 1, days: { '2025-11-03': day(1, []), '2025-11-02': day(1, []) } };
+    expect(Object.keys(pruneState(s, '2026-01-01').days)).toEqual(['2025-11-03']);
   });
 
-  it('after 14 days a day keeps only its anonymous drafts, up to 60 days', () => {
+  it('keeps counts and drafts 60 days, match ids 14, and the grade window stays 14 days', () => {
     const s: State = {
       version: 1,
       days: {
-        '2026-12-01': { ...day(5, ['x']), drafts: ['d1'] }, // 18 días: solo drafts
-        '2026-11-20': day(5, ['y']), // sin drafts: se borra
+        '2026-12-18': { ...day(2, ['a']), drafts: ['d3'] },
+        '2026-12-01': { ...day(5, ['x']), drafts: ['d1'] }, // 18 días: sin ids
         '2026-10-19': { ...day(5, ['z']), drafts: ['d0'] }, // día 61: se borra
-        '2026-10-20': { ...day(5, []), drafts: ['d2'] }, // día 60, contando hoy: se queda
+        '2026-10-20': { ...day(7, []), drafts: ['d2'] }, // día 60, contando hoy: se queda
       },
     };
     const p = pruneState(s, '2026-12-18');
-    expect(Object.keys(p.days).sort()).toEqual(['2026-10-20', '2026-12-01']);
-    expect(p.days['2026-12-01']).toEqual({ counts: emptyCounts(), seen: [], drafts: ['d1'] });
-    expect(windowCounts(p).games).toBe(0);
-    expect(seenIds(p).size).toBe(0);
+    expect(Object.keys(p.days).sort()).toEqual(['2026-10-20', '2026-12-01', '2026-12-18']);
+    expect(p.days['2026-12-01']).toMatchObject({ seen: [], drafts: ['d1'] });
+    expect(p.days['2026-12-01']!.counts.games).toBe(5);
+    expect([...seenIds(p)]).toEqual(['a']);
+    expect(windowCounts(p, '2026-12-18').games).toBe(2);
+    expect(windowCounts(p).games).toBe(2);
+    expect(windowCounts(p, '2026-12-18', 60).games).toBe(14);
   });
 
   it('windowCounts merges kept days', () => {
