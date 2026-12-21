@@ -118,6 +118,23 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
 
 export const UI = {
   nav: { label: 'Modos', home: 'Contrapick, ir al inicio', play: 'Jugar', custom: 'Personalizado' },
+  panel: {
+    label: 'Campeón señalado',
+    hint: 'Pasa el mouse o elige un campeón para ver qué aporta.',
+    lane: (role: string, name: string) => `Tu rival de ${role.toLowerCase()}: ${name}`,
+    magic: 'Daño mágico',
+    physical: 'Daño físico',
+    mixed: 'Daño mixto',
+    ranged: 'A distancia',
+    melee: 'Cuerpo a cuerpo',
+    scaling: { early: 'Fuerte temprano', mid: 'Fuerte a mitad', late: 'Escala tarde' },
+    strong: 'Destaca en',
+    traits: {
+      engage: 'Iniciar peleas', peel: 'Proteger aliados', cc: 'Control', frontline: 'Aguantar al frente',
+      waveclear: 'Limpiar oleadas', poke: 'Desgastar de lejos', dive: 'Entrar a la retaguardia',
+      mobility: 'Movilidad', sustain: 'Curación', split: 'Presión en solitario',
+    },
+  },
   ownBan: {
     title: 'Tu ban',
     intro: (role: string, team: string) => `Vas de ${role} en el ${team.toLowerCase()}. Elige a quién banear; los otros nueve bans los ponen los demás.`,
