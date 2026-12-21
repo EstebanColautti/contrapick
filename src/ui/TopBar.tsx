@@ -1,4 +1,5 @@
 import { PRODUCT, UI } from '../i18n/es';
+import { Legal } from './Legal';
 import { Logo } from './Logo';
 
 export type Mode = 'play' | 'pool';
@@ -31,6 +32,7 @@ export function TopBar({ mode, onGo }: { mode: Mode | null; onGo: (mode: Mode | 
           ))}
         </ul>
       </nav>
+      <Legal />
     </header>
   );
 }

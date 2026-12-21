@@ -2099,22 +2099,20 @@ h1:focus {
   }
 }
 
-/* Pie: solo el acceso al aviso legal. */
+/* Aviso legal: un ícono a la derecha de la barra y el texto debajo. */
 
-.footer {
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 8px 16px 16px;
-  text-align: right;
+.legal-wrap {
+  position: relative;
+  margin-left: auto;
 }
 
 .legal-toggle {
-  min-height: 32px;
-  padding: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   background: none;
-  color: rgb(159 179 188 / 0.7);
-  font-size: var(--t-xs);
+  color: var(--muted);
   transition: color 0.2s;
 }
 
@@ -2124,23 +2122,19 @@ h1:focus {
 }
 
 .legal {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
   display: grid;
   gap: 6px;
-  max-width: 60em;
-  margin: 8px 0 0 auto;
+  width: min(36em, calc(100vw - 24px));
   padding: 14px 16px;
   background: var(--panel);
+  border: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--t-xs);
   line-height: 1.5;
-  text-align: left;
   animation: enter 0.25s var(--ease);
-}
-
-@media (min-width: 900px) {
-  .footer {
-    padding: 8px 32px 16px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

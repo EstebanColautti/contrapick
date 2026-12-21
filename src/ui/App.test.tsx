@@ -245,7 +245,7 @@ test('an invalid date shows only the patch', async () => {
   expect(screen.getByText('Parche 16.24')).toBeTruthy();
 });
 
-test('the legal notice is one click away outside the pick screen', async () => {
+test('the legal notice is one click away on every screen, from the top bar', async () => {
   const legal = () => {
     if (!screen.queryByText(LEGAL[0])) fireEvent.click(screen.getByRole('button', { name: UI.legal }));
     LEGAL.forEach((text) => expect(screen.getByText(text)).toBeTruthy());
@@ -265,7 +265,9 @@ test('the legal notice is one click away outside the pick screen', async () => {
   served = meta;
   await click(UI.retry);
   expect(picking()).toBe(true);
-  expect(screen.queryByRole('button', { name: UI.legal })).toBeNull();
+  legal();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByText(LEGAL[0])).toBeNull();
   await expire();
   expect(rows()).toHaveLength(5);
   legal();
