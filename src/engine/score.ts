@@ -3,7 +3,7 @@ import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import {
-  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TRUE_PRIOR, WEIGHTS,
+  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
@@ -172,7 +172,7 @@ export function gradePick(r: Ranking, champ: ChampId | null, pool: ChampId[] = [
   if (pick === undefined) throw new Error(`Campeón no disponible en este draft: ${champ}`);
   // Valor absoluto: con un pool, el pick puede superar a la referencia y eso también es estar dentro del ruido.
   const tie = pick != null && pick.champ !== reference.champ
-    && Math.abs(reference.value - pick.value) < Math.hypot(pick.se, reference.se);
+    && Math.abs(reference.value - pick.value) < TIE_SE * Math.hypot(pick.se, reference.se);
   return {
     grade: pick ? gradeOf(pick.value, reference.value) : 0,
     pick,

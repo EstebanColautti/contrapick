@@ -233,6 +233,16 @@ describe('se and tie', () => {
     expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1500 + 2500 / 1000), 6);
   });
 
+  test('vs and syn use the games of the other champion in its own role', () => {
+    const m = withK({ '20': 1000 });
+    m.games_in_role.JUNGLE = { '6': 300, '2': 100 }; // total 400
+    const base = 2500 / 1500;
+    const vs = scoreDraft(draft(), m, data({ vs: { '20': { '6': 1 } } }))!.all.get('20')!;
+    expect(vs.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (750 + 500)), 6); // g = 1000 * 300 / 400
+    const syn = scoreDraft(draft(), m, data({ syn: { '20': { JUNGLE: { '2': 1 } } } }))!.all.get('20')!;
+    expect(syn.se).toBeCloseTo(Math.sqrt(base + (0.25 * 2500) / (250 + 500)), 6); // g = 1000 * 100 / 400
+  });
+
   test('no games in the role gives a finite se', () => {
     const m = withK({});
     m.games_in_role.MIDDLE = {};
@@ -255,6 +265,15 @@ describe('se and tie', () => {
     // se combinado: sqrt(0.5^2 + 0.5^2) = 0.71
     expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.8, 0.5)), '2').tie).toBe(true);
     expect(gradePick(rank(cand('1', 5, 0.5), cand('2', 2, 0.5)), '2').tie).toBe(false);
+  });
+
+  test('inside one standard error but outside 0.3 is not a tie', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.5, 0.5)), '2').tie).toBe(false);
+  });
+
+  test('with a pool, a pick slightly above the reference ties and one far above does not', () => {
+    expect(gradePick(rank(cand('1', 2, 0.5), cand('2', 1.9, 0.5)), '1', ['2']).tie).toBe(true);
+    expect(gradePick(rank(cand('1', 5, 0.5), cand('2', 1, 0.5)), '1', ['2']).tie).toBe(false);
   });
 
   test('the reference is never tied with itself', () => {

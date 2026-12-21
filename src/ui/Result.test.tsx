@@ -133,6 +133,12 @@ test('a technical tie shows its note under the grade', () => {
 });
 
 test('no tie note when the pick is clearly worse', () => {
-  show(cand('50'), -2);
+  const best = { ...cand('32'), value: 5, se: 0.5 };
+  const picked = { ...cand('50'), value: 0, se: 0.5 };
+  const ranking: Ranking = { eligible: [best, picked], all: new Map([['32', best], ['50', picked]]), best, bestIsFallback: false };
+  render(<Result
+    headingRef={createRef()} meta={meta} draft={draft} ranking={ranking} champ="50" pool={null}
+    onAgain={() => {}} onBack={() => {}}
+  />);
   expect(document.querySelector('.tie')).toBeNull();
 });
