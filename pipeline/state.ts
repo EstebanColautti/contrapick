@@ -27,6 +27,17 @@ export function encodeDraft({ blue, red, blueWin, lead }: Pick<ParsedMatch, 'blu
   return [...fields, ...(lead ? ROLES.map((r) => Math.round(lead[r])) : [])].join(',');
 }
 
+export type DraftRow = Pick<ParsedMatch, 'blue' | 'red' | 'blueWin' | 'lead'>;
+
+export function decodeDraft(s: string): DraftRow | null {
+  const f = s.split(',');
+  if (f.length < 11) return null;
+  const team = (from: number) => Object.fromEntries(ROLES.map((r, i) => [r, f[from + i]!])) as DraftRow['blue'];
+  const row: DraftRow = { blue: team(0), red: team(5), blueWin: f[10] === '1' };
+  if (f.length >= 16) row.lead = Object.fromEntries(ROLES.map((r, i) => [r, Number(f[11 + i])])) as DraftRow['lead'];
+  return row;
+}
+
 export function emptyState(): State {
   return { version: 1, days: {} };
 }

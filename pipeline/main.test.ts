@@ -202,7 +202,7 @@ describe('run', () => {
     expect(await readFile(state, 'utf8')).toBe('roto');
   });
 
-  it('validates with the previous window and publishes', async () => {
+  it('reports the time backtest and publishes', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
     expect(await run(args(), env, deps(5))).toBe(0);
     expect((await readdir(out)).sort()).toEqual([
@@ -213,7 +213,7 @@ describe('run', () => {
     expect(meta).not.toContain('\n');
     expect(JSON.parse(await readFile(join(out, 'role-TOP.json'), 'utf8')).role).toBe('TOP');
     const text = await summary();
-    for (const t of ['Sin validación: pocas partidas', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
+    for (const t of ['Sin validación por tiempo: menos de 1000', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
     expect(text + logs.join('\n')).not.toContain(KEY);
   });
 

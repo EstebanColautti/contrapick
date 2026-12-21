@@ -5,20 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ROLES } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
-import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
+import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
 import { fetchItemCats } from './items';
-import type { ParsedMatch } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
 import { encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
-import { validate } from './validate';
+import { backtest, backtestLines } from './backtest';
 
 const DAY_MS = 86_400_000;
 const CHECKPOINT_MS = 30 * 60_000;
-const MAX_VALIDATION = 50_000;
 const FINAL_SAVE_ATTEMPTS = 3;
 const FINAL_SAVE_WAIT_MS = 2_000;
 
@@ -115,10 +113,8 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   await mkdir(dirname(ctx.state), { recursive: true });
   const state = pruneState(await loadState(ctx.state), ctx.today);
   const summary: string[] = [];
-  const previous = windowCounts(state, ctx.today);
-
-  const { result, matches, saved } = await collectDay(ctx, client, state, deadline);
-  summary.push(...(await validationLines(ctx, matches, previous)));
+  const { result, saved } = await collectDay(ctx, client, state, deadline);
+  summary.push(...(await validationLines(ctx, state)));
   summary.push(`fetched: ${result.fetched}, skipped: ${result.skipped}, failed: ${result.failed}, aborted: ${result.aborted ?? 'no'}`);
   if (result.aborted === 'auth') {
     summary.push('Aviso: la clave venció o perdió el permiso durante la corrida; se conserva lo recolectado.');
@@ -139,7 +135,7 @@ async function collectDay(
   client: Pick<RiotClient, 'get'>,
   state: State,
   deadline: number,
-): Promise<{ result: CollectResult; matches: ParsedMatch[]; saved: boolean }> {
+): Promise<{ result: CollectResult; saved: boolean }> {
   const loaded = state.days[ctx.today] ?? { counts: emptyCounts(), seen: [] };
   const known = seenIds(state);
   const seen = new Set(known);
@@ -151,7 +147,6 @@ async function collectDay(
   const counts = emptyCounts();
   const drafts: string[] = [];
   let withItems = 0;
-  const matches: ParsedMatch[] = [];
 
   let announced = false;
   const save = async (): Promise<boolean> => {
@@ -194,7 +189,6 @@ async function collectDay(
         addMatch(counts, m, cats);
         if (m.players) withItems++;
         drafts.push(encodeDraft(m));
-        if (matches.length < MAX_VALIDATION) matches.push(m);
         if (ctx.now() - lastSave >= CHECKPOINT_MS) {
           lastSave = ctx.now();
           saving = saving.then(save);
@@ -209,7 +203,7 @@ async function collectDay(
       await ctx.sleep(FINAL_SAVE_WAIT_MS);
     }
   }
-  return { result, matches, saved };
+  return { result, saved };
 }
 
 async function publishWindow(ctx: Context, state: State): Promise<string[] | null> {
@@ -261,18 +255,12 @@ function reportLines({ games, K, entries, synByRolePair }: PublishReport): strin
   ];
 }
 
-async function validationLines(ctx: Context, matches: ParsedMatch[], previous: Counts): Promise<string[]> {
+async function validationLines(ctx: Context, state: State): Promise<string[]> {
   try {
     const { champions } = await ctx.champions();
-    const v = validate(matches, previous, champions);
-    if (!v) return ['Sin validación: pocas partidas nuevas.'];
-    const models = Object.entries(v.models).map(([name, m]) =>
-      `${name}: acierto ${(m.accuracy * 100).toFixed(1)} %, log loss ${m.logLoss.toFixed(5)}, mejora sobre base ${m.gain.toFixed(5)} ± ${m.gainSe.toFixed(5)}`);
-    const slopes = v.slopes.map((s) =>
-      `${s.feature}: pendiente ${s.coef.toFixed(2)} ± ${s.se.toFixed(2)}, activa en ${(s.active * 100).toFixed(0)} %`);
-    return [`Validación cruzada con ${v.n} partidas (pendiente 1: exacto; 0: no predice)`, ...models, ...slopes, `pass: ${v.pass ? 'sí' : 'no'}`];
+    return backtestLines(backtest(state, champions));
   } catch (e) {
-    return [`Sin validación: ${message(e)}`];
+    return [`Sin validación por tiempo: ${message(e)}`];
   }
 }
 
