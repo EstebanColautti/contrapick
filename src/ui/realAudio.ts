@@ -64,10 +64,8 @@ export const realAudio = {
   },
   stopMusic,
   banIntro: () => sfx('cs-draft-10ban-intro'),
-  // Sin voz del campeón: diez voces seguidas saturan.
-  ban(ally: boolean): void {
-    sfx(ally ? 'cs-draft-10ban-ally-ban' : 'cs-draft-10ban-enemy-ban');
-  },
+  // Un solo sonido para los dos equipos y sin voz del campeón: diez voces seguidas saturan.
+  ban: () => sfx('cs-draft-10ban-ally-ban'),
   bansLocked: () => sfx('cs-draft-10ban-team-bans-locked'),
   pickRevealed: (left: boolean) => sfx(left ? 'cs-draft-left-pick-single' : 'cs-draft-right-pick-single'),
   yourTurn: () => sfx('cs-draft-notif-yourpick'),

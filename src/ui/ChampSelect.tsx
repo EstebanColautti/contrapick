@@ -77,10 +77,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
     const fresh = sounded.current !== step;
     sounded.current = step;
     if (fresh && step === 0) sound.banIntro();
-    if (fresh && step < BAN_COUNT) {
-      const side: Side = step % 2 === 0 ? 'blue' : 'red';
-      sound.ban(side === draft.playerSide, draft.bans[side][Math.floor(step / 2)]); // al aparecer
-    }
+    if (fresh && step < BAN_COUNT) sound.ban(); // al aparecer
     if (fresh && step === BAN_COUNT) {
       sound.bansLocked();
       music.toPicks();

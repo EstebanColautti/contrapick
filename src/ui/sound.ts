@@ -77,8 +77,8 @@ export const sound = {
     });
   },
   // Cada ban: un golpe grave. Cada pick revelado: un toque suave.
-  ban(ally = false, champ?: ChampId): void {
-    if (real && champ) return real.ban(ally);
+  ban(): void {
+    if (real) return real.ban();
     play((ac) => {
       beep(ac, 98, 0, 0.22, 0.22, 'sawtooth');
       beep(ac, 196, 0, 0.08, 0.1, 'square');
