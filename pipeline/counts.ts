@@ -16,6 +16,7 @@ export interface Counts {
   item: Record<string, WL>; // `${a}|${role}|${item}`
   answer: Record<string, WL>; // `${a}|${role}|${item}|${b}`: ítem de ITEM_CATS, b = cualquier enemigo
   phase: Record<string, WL>; // `${a}|${role}|${fase}`, fase según la duración (phaseOf)
+  lead?: Record<string, number[]>; // `${a}|${role}|${b}`, b = rival del mismo rol: partidas, suma y suma de cuadrados de la ventaja
 }
 
 export function emptyCounts(): Counts {
@@ -95,6 +96,15 @@ export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat
     }
   }
 
+  if (m.lead) {
+    c.lead ??= {};
+    for (const r of ROLES) {
+      const d = m.lead[r];
+      addTo(c.lead, `${m.blue[r]}|${r}|${m.red[r]}`, [1, d, d * d]);
+      addTo(c.lead, `${m.red[r]}|${r}|${m.blue[r]}`, [1, -d, d * d]);
+    }
+  }
+
   for (const b of m.bans) c.ban[b] = (c.ban[b] ?? 0) + 1;
 }
 
@@ -108,6 +118,7 @@ export function mergeCounts(list: Counts[]): Counts {
     }
     for (const [id, v] of Object.entries(c.jungle ?? {})) addTo(out.jungle, id, v); // falta en estados viejos
     for (const [key, v] of Object.entries(c.perf ?? {})) addTo(out.perf, key, v);
+    for (const [key, v] of Object.entries(c.lead ?? {})) addTo((out.lead ??= {}), key, v); // falta en estados viejos
     for (const [id, n] of Object.entries(c.ban)) out.ban[id] = (out.ban[id] ?? 0) + n;
   }
   return out;

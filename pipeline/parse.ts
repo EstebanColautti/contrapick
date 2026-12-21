@@ -7,6 +7,9 @@ export interface ParsedMatch {
   blueWin: boolean;
   minutes: number;
   bans: ChampId[];
+  // Ventaja a los 10 minutos, azul menos rojo: súbditos de línea (campamentos en la jungla; la línea de abajo
+  // cuenta tirador y soporte juntos). Mide quién ganó la línea, con menos ruido que la victoria.
+  lead?: Record<Role, number>;
   jungle?: { blue: JungleProfile; red: JungleProfile }; // falta si Riot no da los datos
   players?: { blue: Record<Role, Player>; red: Record<Role, Player> }; // falta si Riot no da los datos
 }
@@ -53,6 +56,14 @@ function parsePlayer(p: Record<string, unknown>, minutes: number): Player | null
   return perf.every(Number.isFinite) ? { items: [...new Set(items)], perf } : null;
 }
 
+function leadOf(early: Record<'blue' | 'red', Partial<Record<Role, number>>>): Record<Role, number> | null {
+  const { blue: b, red: r } = early;
+  if (!ROLES.every((role) => b[role] !== undefined && r[role] !== undefined)) return null;
+  const diff = (role: Role) => b[role]! - r[role]!;
+  const bot = diff('BOTTOM') + diff('UTILITY');
+  return { TOP: diff('TOP'), JUNGLE: diff('JUNGLE'), MIDDLE: diff('MIDDLE'), BOTTOM: bot, UTILITY: bot };
+}
+
 export function parseMatch(dto: unknown): ParsedMatch | null {
   const info = isObj(dto) ? dto.info : undefined;
   if (!isObj(info) || info.queueId !== RANKED_SOLO) return null;
@@ -69,6 +80,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
 
   const blue: Partial<Record<Role, ChampId>> = {};
   const red: Partial<Record<Role, ChampId>> = {};
+  const early: Record<'blue' | 'red', Partial<Record<Role, number>>> = { blue: {}, red: {} };
   const jungle: { blue?: JungleProfile | null; red?: JungleProfile | null } = {};
   const players: { blue: Partial<Record<Role, Player | null>>; red: Partial<Record<Role, Player | null>> } = { blue: {}, red: {} };
   let blueWin: boolean | undefined;
@@ -81,6 +93,9 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     side[p.teamPosition] = String(p.championId);
     if (p.teamPosition === 'JUNGLE') jungle[p.teamId === 100 ? 'blue' : 'red'] = parseJungle(p);
     players[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parsePlayer(p, seconds / 60);
+    const c = isObj(p.challenges) ? p.challenges : {};
+    const cs = p.teamPosition === 'JUNGLE' ? c.jungleCsBefore10Minutes : c.laneMinionsFirst10Minutes;
+    if (typeof cs === 'number' && Number.isFinite(cs)) early[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = cs;
     if (p.teamId === 100) blueWin = p.win;
   }
   if (!ROLES.every((r) => blue[r] && red[r]) || blueWin === undefined) return null;
@@ -94,6 +109,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     }
   }
 
+  const lead = leadOf(early);
   return {
     patch,
     blue: blue as Record<Role, ChampId>,
@@ -101,6 +117,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     blueWin,
     minutes: seconds / 60,
     bans: [...bans],
+    ...(lead && { lead }),
     ...(jungle.blue && jungle.red && { jungle: { blue: jungle.blue, red: jungle.red } }),
     ...(ROLES.every((r) => players.blue[r] && players.red[r]) && {
       players: players as { blue: Record<Role, Player>; red: Record<Role, Player> },

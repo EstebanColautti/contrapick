@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyCounts, type Counts } from './counts';
-import { emptyState, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
+import { emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 
 const day = (games: number, seen: string[]): { counts: Counts; seen: string[] } => ({
   counts: { ...emptyCounts(), games, champ: { '1|TOP': [games, 1] } },
@@ -97,5 +97,15 @@ describe('state', () => {
 
   it('load rethrows non-ENOENT read errors', async () => {
     await expect(loadState(dir)).rejects.toThrow();
+  });
+});
+
+describe('encodeDraft', () => {
+  const blue = { TOP: '1', JUNGLE: '2', MIDDLE: '3', BOTTOM: '4', UTILITY: '5' };
+  const red = { TOP: '6', JUNGLE: '7', MIDDLE: '8', BOTTOM: '9', UTILITY: '10' };
+  it('writes the ten champions and the winner, and the lane lead when the game has it', () => {
+    expect(encodeDraft({ blue, red, blueWin: true })).toBe('1,2,3,4,5,6,7,8,9,10,1');
+    expect(encodeDraft({ blue, red, blueWin: false, lead: { TOP: 3.4, JUNGLE: -2, MIDDLE: 0, BOTTOM: 7, UTILITY: 7 } }))
+      .toBe('1,2,3,4,5,6,7,8,9,10,0,3,-2,0,7,7');
   });
 });

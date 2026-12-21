@@ -59,6 +59,17 @@ describe('counts', () => {
     expect(mergeCounts([c, old as typeof c]).phase['266|TOP|0']).toEqual([1, 1]);
   });
 
+  it('adds the lane lead for both sides of each matchup, also merging states without it', () => {
+    const c = emptyCounts();
+    const m = { ...match(), lead: { TOP: 6, JUNGLE: -2, MIDDLE: 0, BOTTOM: 4, UTILITY: 4 } };
+    addMatch(c, m);
+    addMatch(c, m);
+    expect(c.lead!['266|TOP|122']).toEqual([2, 12, 72]);
+    expect(c.lead!['122|TOP|266']).toEqual([2, -12, 72]);
+    const merged = mergeCounts([emptyCounts(), c]);
+    expect(merged.lead!['64|JUNGLE|254']).toEqual([2, -4, 8]);
+  });
+
   it('lane is symmetric', () => {
     const m = match();
     const c = emptyCounts();

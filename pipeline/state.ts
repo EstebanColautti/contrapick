@@ -21,8 +21,10 @@ export const KEEP_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 /** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
-export function encodeDraft({ blue, red, blueWin }: Pick<ParsedMatch, 'blue' | 'red' | 'blueWin'>): string {
-  return [...ROLES.map((r) => blue[r]), ...ROLES.map((r) => red[r]), blueWin ? 1 : 0].join(',');
+// 10 campeones (azul y rojo por rol), 1 si ganó azul y, si la partida la trae, la ventaja de línea por rol (lead).
+export function encodeDraft({ blue, red, blueWin, lead }: Pick<ParsedMatch, 'blue' | 'red' | 'blueWin' | 'lead'>): string {
+  const fields = [...ROLES.map((r) => blue[r]), ...ROLES.map((r) => red[r]), blueWin ? 1 : 0];
+  return [...fields, ...(lead ? ROLES.map((r) => Math.round(lead[r])) : [])].join(',');
 }
 
 export function emptyState(): State {
