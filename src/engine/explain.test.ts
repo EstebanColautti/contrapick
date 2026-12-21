@@ -3,7 +3,7 @@ import { LEGAL, NEUTRAL_TEXT, PRODUCT, ROLE_NAMES, SAMPLE_TEXT } from '../i18n/e
 import type { Meta } from '../shared/types';
 import { CONDITIONS, type MetConditions } from './conditions';
 import {
-  EXPLAIN_MIN, explain, explainRanking, guideOf, joinNames, PICK_LIMITS, resolve, ROW_LIMITS,
+  EXPLAIN_MIN, explain, explainRanking, guideOf, joinNames, pickLimits, resolve, ROW_LIMITS,
   type Guide, type Line, type Part,
 } from './explain';
 import type { RuleHit, RuleId } from './rules';
@@ -25,7 +25,7 @@ const met = (some: Partial<MetConditions> = {}): MetConditions =>
 
 const flat = (parts: Part[]): string => parts.map((p) => (typeof p === 'string' ? p : `[${p.ability}]`)).join('');
 const texts = (lines: Line[]): string[] => lines.map((l) => flat(l.parts));
-const run = (factors: Factor[], guide?: Guide, conditions = met(), limits = PICK_LIMITS) => {
+const run = (factors: Factor[], guide?: Guide, conditions = met(), limits = pickLimits(5)) => {
   const e = explain({ candidate: cand(factors), guide, meta, met: conditions }, limits);
   return { ...e, pros: texts(e.pros), cons: texts(e.cons) };
 };
@@ -135,13 +135,13 @@ describe('factors', () => {
   test('negative counters and weak factors are skipped', () => {
     expect(run([
       rule({ rule: 'enemyDive', effect: 'counters', points: -5 }), stat('lane', EXPLAIN_MIN - 0.01, '1'),
-    ])).toMatchObject({ pros: [], cons: [], note: NEUTRAL_TEXT });
+    ], undefined, met(), ROW_LIMITS)).toMatchObject({ pros: [], cons: [], note: NEUTRAL_TEXT });
     expect(run([stat('lane', EXPLAIN_MIN, '1')])).toMatchObject({ pros: [expect.any(String)], note: null });
   });
 });
 
 describe('winrate and note', () => {
-  const of = (c: Candidate, guide?: Guide) => explain({ candidate: c, guide, meta, met: met() }, PICK_LIMITS);
+  const of = (c: Candidate, guide?: Guide) => explain({ candidate: c, guide, meta, met: met() }, pickLimits(5));
 
   test('winrate is 50 plus the base, even when the base is exactly 0', () => {
     expect(of(cand([stat('base', 2.1)])).winrate).toBe(52.1);
@@ -226,7 +226,7 @@ describe('guide tips', () => {
     const guide: Guide = { ...GUIDE, good: [
       { when: 'laneMelee', text: 'Gana a {who} en la línea.' }, { when: 'laneTank', text: 'Limpia la oleada.' },
     ] };
-    const e = explain({ candidate: cand([]), guide, meta, met: met({ laneMelee: ['1'], laneTank: ['1'] }), role: 'JUNGLE' }, PICK_LIMITS);
+    const e = explain({ candidate: cand([]), guide, meta, met: met({ laneMelee: ['1'], laneTank: ['1'] }), role: 'JUNGLE' }, pickLimits(5));
     expect(texts(e.pros)).toEqual(['Gana a Zed en el duelo']);
   });
 
@@ -303,7 +303,7 @@ describe('ranking', () => {
 
 describe('lead', () => {
   const lead = (raw: number): Factor => ({ kind: 'lead', raw, points: 0, champ: '2' });
-  const run2 = (factors: Factor[], role: 'TOP' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | 'JUNGLE' = 'TOP', guide?: Guide, limits = PICK_LIMITS) => {
+  const run2 = (factors: Factor[], role: 'TOP' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | 'JUNGLE' = 'TOP', guide?: Guide, limits = pickLimits(5)) => {
     const e = explain({ candidate: cand(factors), guide, meta, met: met(), role }, limits);
     return { pros: texts(e.pros), cons: texts(e.cons), note: e.note };
   };
@@ -366,7 +366,7 @@ describe('range', () => {
   const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;
   const GOOD = 'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe';
   const BAD = 'Jinx pega desde 525 de alcance contra sus 125: conviene cambiar golpes cuando gaste una habilidad';
-  const duel = (champ: '1' | '2', factors: Factor[] = [], guide?: Guide, role: 'TOP' | 'JUNGLE' | 'UTILITY' = 'TOP', limits = PICK_LIMITS) => {
+  const duel = (champ: '1' | '2', factors: Factor[] = [], guide?: Guide, role: 'TOP' | 'JUNGLE' | 'UTILITY' = 'TOP', limits = pickLimits(5)) => {
     const conditions = champ === '2' ? met({ laneMelee: ['1'] }) : met({ laneRanged: ['2'] });
     const e = explain({ candidate: cand(factors, false, champ), guide, meta: rangeMeta, met: conditions, role }, limits);
     return { pros: texts(e.pros), cons: texts(e.cons), conditions };

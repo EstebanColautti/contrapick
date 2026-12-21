@@ -74,6 +74,91 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
   enemyPoke: ({ who }) => (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo'),
 };
 
+// El porqué de cada razón: una frase que acompaña a la línea, sin repetirla. d: AD/AP.
+const resist = (d: string) => (d === 'AD' ? 'armadura' : 'resistencia mágica');
+export const RULE_WHY: Record<RuleId, (good: boolean, d: string) => string> = {
+  dmgBalance: (good, d) => (good
+    ? 'Con dos tipos de daño, cada ítem defensivo del rival cubre solo a una parte del equipo.'
+    : `Cada compra de ${resist(d)} frena a todos a la vez, y con dos o tres ítems hasta los frágiles aguantan.`),
+  frontline: (good) => (good
+    ? 'El rival tiene que pasar por ahí o rodearlo, y mientras tanto los demás pegan sin riesgo.'
+    : 'Cuando el rival avanza, todos retroceden a la vez y dejan de pegar. Mejor atrapar a alguien solo que pelear de frente.'),
+  engage: (good) => (good
+    ? 'Quien empieza elige el momento y el blanco, y así un rival mal colocado lo paga.'
+    : 'Solo se pelea cuando el rival quiere, y nadie castiga a quien se coloca mal. Mejor esperar su entrada y responder.'),
+  peel: (good) => (good
+    ? 'Cuanto más vive, más daño hace: apartar a quien se le acerca vale tanto como matar.'
+    : 'Basta que un rival llegue una vez para apagar casi todo el daño, así que tendrá que pegar desde más atrás.'),
+  enemyDmg: (_, d) => `Con ${resist(d)} temprana ya se cubre de casi todo el equipo rival.`,
+  enemyHeal: () => 'Sin ese corte, el daño del principio de la pelea se borra solo.',
+  enemyShields: () => 'Los escudos tapan justo el momento de matar: sin ellos, la ráfaga del equipo vuelve a contar.',
+  enemyTanks: () => 'El daño normal se queda corto contra tanta vida y resistencia, y la pelea larga les conviene a ellos.',
+  enemyDive: () => 'Viven de llegar a tu retaguardia: si la entrada no mata, quedan solos en medio de tu equipo.',
+  enemyPoke: () => 'Quieren pelear cuando ya estés a media vida: entrar pronto les quita ese tiempo.',
+};
+export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
+
+// Por qué `a` saca ventaja sobre `b`; se usa en los dos sentidos.
+type Duo = (a: string, b: string) => string;
+export const EDGE_TEXTS = {
+  lock: (a, b) => `${a} tiene mucho control y ${b} poco con que escapar: un acierto basta para recibir todo el daño.`,
+  reach: (a, b) => `${a} se lanza encima y ${b} necesita distancia: al cerrarse el espacio, ${b} deja de rendir.`,
+  burst: (a, b) => `${a} junta su daño en un instante y ${b} aguanta poco: puede acabar antes de que responda.`,
+  outlast: (a, b) => `${a} recupera vida al pelear, y borra el desgaste con el que ${b} quiere ganar.`,
+  soak: (a, b) => `${a} aguanta la ráfaga de ${b}, que después se queda sin nada mientras recarga.`,
+  shut: (a, b) => `${a} protege bien a los suyos, y ${b} vive de entrar a buscarlos.`,
+  early: (a, b) => `${a} es fuerte pronto y ${b} necesita tiempo: los primeros niveles deciden mucho.`,
+  slip: (a, b) => `${a} se mueve con facilidad y ${b} casi no: ${a} elige cuándo empieza y termina cada intercambio.`,
+} satisfies Record<string, Duo>;
+
+// Una jugada imaginada que muestra por qué dos aliados se ayudan o se estorban. v: un rival de este draft.
+type Scene = (a: string, b: string, v: string) => string;
+export const PAIR_TEXTS = {
+  setup: (a, b, v) => `Imagina la pelea por el dragón: ${a} entra y sujeta a ${v}, y ${b} descarga todo sobre un blanco quieto. Sin esa entrada, tendría que acertar en movimiento.`,
+  guard: (a, b, v) => `Imagina que ${v} se lanza sobre ${b}: ${a} corta esa entrada, y ${b} sigue pegando en vez de correr.`,
+  wall: (a, b, v) => `Imagina un pasillo de la jungla: ${a} va delante y ${v} gasta ahí sus habilidades. ${b} pega desde atrás con vida completa.`,
+  dive: (a, b, v) => `Imagina que ${a} y ${b} entran por dos lados sobre ${v}: el rival frena a uno, y el otro llega igual.`,
+  escort: (a, b, v) => `Imagina que ${b} salta sobre ${v}: el escudo de ${a} absorbe la respuesta, y ${b} tiene tiempo de matar y salir.`,
+  chain: (a, b, v) => `Imagina que ${a} atrapa a ${v} en el río: cuando está por soltarse, ${b} encadena su control y ya no llega a responder.`,
+  siege: (a, b, v) => `Imagina el asedio a una torre: ${a} y ${b} desgastan de lejos a ${v}, que tiene que irse o pelear a media vida.`,
+  rush: (a, b, v) => `Imagina el primer dragón: ${a} y ${b} ya pegan fuerte cuando ${v} todavía junta oro, y pueden forzar la pelea.`,
+  noWall: (a, b, v) => `Imagina que ${v} entra de golpe: ni ${a} ni ${b} aguantan, los dos retroceden y nadie cubre al otro.`,
+  slow: (a, b, v) => `Imagina que ${v} fuerza el primer dragón: a ${a} y ${b} todavía les faltan ítems, y toca ceder o pelear en desventaja.`,
+  tempo: (a, b, v) => `Imagina que ${a} entra sobre ${v} con toda su vida: ${b} necesitaba desgastar antes, y la pelea empieza sin ese daño.`,
+  leave: (a, b, v) => `Imagina una pelea en mid: ${a} se va a la retaguardia rival y ${b} queda sin nadie cerca cuando llega ${v}.`,
+  blunt: (a, b, v) => `Imagina una pelea larga: ${a} y ${b} aguantan mucho, pero ninguno remata, y ${v} sigue pegando sin presión.`,
+  waiting: (a, b, v) => `Imagina que ${v} se coloca mal cerca del barón: ni ${a} ni ${b} tienen cómo entrar con seguridad, y el error no le cuesta nada.`,
+  kited: (a, b, v) => `Imagina una pelea en campo abierto: ${a} y ${b} tienen que acercarse para pegar, y ${v} retrocede mientras los golpea a los dos.`,
+  sameAD: (a, b, v) => `Imagina que ${v} compra armadura: ${a} y ${b} pegan AD, y ese único ítem frena a los dos.`,
+  sameAP: (a, b, v) => `Imagina que ${v} compra resistencia mágica: ${a} y ${b} pegan AP, y ese único ítem frena a los dos.`,
+} satisfies Record<string, Scene>;
+export const SOME_RIVAL = 'un rival';
+export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo claro de los dos lo explica.';
+
+// Qué tenía el mejor que el pick no.
+export const GAP_TEXTS = {
+  summary: (best: string, gap: number, reasons: string, zero: boolean) => {
+    const points = gap.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const why = reasons ? `: ${reasons}` : '';
+    return `${best} encajaba ${points} puntos de winrate mejor en este draft${why}.${zero ? ' Cada medio punto de distancia baja una nota entera, y por eso queda en 0.' : ''}`;
+  },
+  lane: (x: string) => `sale mejor contra ${x}`,
+  vs: (x: string) => `rinde mejor contra ${x}`,
+  syn: (x: string) => `combina mejor con ${x}`,
+  rules: {
+    dmgBalance: () => 'reparte el daño del equipo',
+    frontline: () => 'da primera línea',
+    engage: () => 'abre las peleas',
+    peel: (x) => `protege a ${x}`,
+    enemyDmg: (_, d) => `aprovecha la ${resist(d)}`,
+    enemyHeal: () => 'corta la curación rival',
+    enemyShields: () => 'rompe los escudos rivales',
+    enemyTanks: () => 'baja a los tanques rivales',
+    enemyDive: () => 'frena a quienes se lanzan encima',
+    enemyPoke: () => 'castiga el poke rival',
+  } satisfies Record<RuleId, (x: string, d: string) => string> as Record<RuleId, (x: string, d: string) => string>,
+};
+
 export const STYLE_NAMES: Record<Style, string> = {
   teamfight: 'Pelea en grupo', poke: 'Poke y asedio', pick: 'Picks', dive: 'Dive', protect: 'Proteger al tirador', split: 'Split push',
 };
@@ -82,19 +167,19 @@ export const PHASE_NAMES: Record<Phase, string> = { early: 'Early', mid: 'Mid', 
 type Pair = (who: string, c: string) => string | null;
 export const PLAN_TEXTS = {
   fits: {
-    teamfight: (w, c) => `Tu equipo pelea de frente con ${w}, y ${c} suma a esa pelea en grupo`,
-    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, y ${c} suma alcance al asedio`,
-    pick: (w, c) => `Tu equipo caza rivales sueltos con ${w}, y ${c} suma control o daño para rematarlos`,
-    dive: (w, c) => `Tu equipo se lanza sobre la retaguardia con ${w}, y ${c} llega con ellos`,
-    protect: (w, c) => `Tu equipo juega a proteger al tirador con ${w}, y ${c} encaja en ese plan`,
-    split: (w, c) => `${w} presionan solos un costado, y ${c} también puede hacerlo`,
+    teamfight: (w, c) => `Tu equipo pelea de frente con ${w}, y ${c} suma a esa pelea en grupo. Ejemplo: esperan juntos en el dragón, entran a la vez y nadie pelea solo`,
+    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, y ${c} suma alcance al asedio. Ejemplo: frente a una torre, el rival pierde vida sin poder responder y termina cediéndola`,
+    pick: (w, c) => `Tu equipo caza rivales sueltos con ${w}, y ${c} suma control o daño para rematarlos. Ejemplo: esperan en un arbusto sin visión, cae uno y el objetivo se juega cinco contra cuatro`,
+    dive: (w, c) => `Tu equipo se lanza sobre la retaguardia con ${w}, y ${c} llega con ellos. Ejemplo: entran a la vez por los lados y el tirador rival no tiene a dónde ir`,
+    protect: (w, c) => `Tu equipo juega a proteger al tirador con ${w}, y ${c} encaja en ese plan. Ejemplo: dejan que el rival entre primero, lo frenan y el tirador pega con calma`,
+    split: (w, c) => `${w} presionan solos un costado, y ${c} también puede hacerlo. Ejemplo: uno empuja arriba y otro abajo, y el rival no alcanza a cubrir las dos torres`,
   } satisfies Record<Style, Pair>,
   clash: {
-    teamfight: (w, c) => `Tu equipo quiere pelear junto con ${w}, y ${c} rinde más solo en un costado`,
-    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, pero ${c} quiere pelear de cerca`,
+    teamfight: (w, c) => `Tu equipo quiere pelear junto con ${w}, y ${c} rinde más solo en un costado. Ejemplo: si empieza la pelea del dragón mientras empuja lejos, son cuatro contra cinco`,
+    poke: (w, c) => `Tu equipo desgasta de lejos con ${w}, pero ${c} quiere pelear de cerca. Ejemplo: si entra antes de que el rival pierda vida, entra solo`,
     pick: () => null,
     dive: () => null,
-    protect: (w, c) => `Tu equipo juega a proteger con ${w}, y ${c} se lanza adelante sin cubrir a nadie`,
+    protect: (w, c) => `Tu equipo juega a proteger con ${w}, y ${c} se lanza adelante sin cubrir a nadie. Ejemplo: mientras persigue a uno, otro rival llega libre al tirador`,
     split: () => null,
   } satisfies Record<Style, Pair>,
   surviveEarly: (w: string, c: string) => `El rival es más fuerte en early (${w}): ${c} debe aguantar hasta su late`,

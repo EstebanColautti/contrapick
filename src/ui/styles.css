@@ -2092,6 +2092,13 @@ h1:focus {
   text-wrap: pretty;
 }
 
+.reasons .why {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .reasons dd + dt,
 .reasons dd + dt + dd {
   margin-top: 14px;

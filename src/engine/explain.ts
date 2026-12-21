@@ -1,7 +1,8 @@
 import rawGuides from '../data/guides.json';
-import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
-import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
+import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
+import { whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
 
@@ -11,6 +12,7 @@ export interface Guide { plan: string; good: Tip[]; bad: Tip[] }
 export type Part = string | { ability: AbilityKey };
 export interface Line {
   parts: Part[];
+  why?: string; // la frase que explica por qué pesa, solo en el pick
   key?: string; // solo en las razones genéricas (reglas), para no repetirlas en el ranking
 }
 export interface Explanation {
@@ -20,11 +22,13 @@ export interface Explanation {
   cons: Line[];
   note: string | null; // muestra baja o pick neutro
 }
-export interface Limits { pros: number; cons: number }
+export interface Limits { pros: number; cons: number; min?: number; why?: boolean }
 
 export const EXPLAIN_MIN = 0.3; // |points| mínimo para mencionar un factor
 const LEAD_MIN = 4; // súbditos de ventaja que vale la pena nombrar
-export const PICK_LIMITS: Limits = { pros: 3, cons: 2 };
+/** Con nota baja se explica sobre todo lo que restó, también lo mediano. */
+export const pickLimits = (grade: number): Limits =>
+  (grade < 2.5 ? { pros: 2, cons: 4, min: 0.15, why: true } : { pros: 3, cons: 2, min: 0.2, why: true });
 export const ROW_LIMITS: Limits = { pros: 2, cons: 1 };
 const MAX_NAMES = 3;
 
@@ -138,15 +142,18 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
 }
 
 export function explain(
-  { candidate, guide, meta, met: shared, role }: { candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role },
+  { candidate, guide, meta, met: shared, role, enemies }: {
+    candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role; enemies?: Team; // solo para las escenas
+  },
   limits: Limits,
   used: Set<string> = new Set(), // claves ya mostradas; se agregan las de esta explicación
 ): Explanation {
   const { factors, lowSample } = candidate;
+  const seen = new Set<unknown>(); // escenas ya contadas
   const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
   const relevant = factors
     // 'counters' negativo: el candidato sufre una amenaza; no hay texto para eso.
-    .filter((f) => f.kind !== 'base' && f.kind !== 'lead' && Math.abs(f.points) >= EXPLAIN_MIN
+    .filter((f) => f.kind !== 'base' && f.kind !== 'lead' && Math.abs(f.points) >= (limits.min ?? EXPLAIN_MIN)
       && !(f.hit?.effect === 'counters' && f.points < 0))
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 
@@ -165,6 +172,12 @@ export function explain(
       ({ parts: resolve(text.replace(/\.$/, ''), who.map((c) => nameOf(meta, c))) });
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good).map((f) => {
+      const why = limits.why && role ? whyOf(f, candidate.champ, role, meta, seen, enemies) : undefined;
+      const line = reason(f);
+      // Un consejo del campeón contra ese rival ya trae su propio porqué.
+      return why && !(f.kind !== 'rule' && f.kind !== 'syn' && line.own) ? { ...line.line, why } : line.line;
+    });
+    function reason(f: Factor): { line: Line; own?: boolean } {
       // Un matchup o sinergia medida se explica con lo que hace el campeón contra ese rival o junto a ese aliado.
       const about = f.champ !== undefined
         && met_.find((t) => !taken.has(t.when) && scopeOf(f.kind, t.when) && met[t.when]!.includes(f.champ!));
@@ -174,15 +187,15 @@ export function explain(
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ)];
         const line = tipLine(about, who);
         const which = who.length > 1 ? ` ${f.kind === 'syn' ? 'con' : 'contra'} ${nameOf(meta, f.champ)}` : '';
-        return { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] };
+        return { line: { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] }, own: true };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
       if (same) {
         taken.add(same.when);
-        return tipLine(same, met[same.when]!);
+        return { line: tipLine(same, met[same.when]!), own: true };
       }
-      return factorLine(f, meta, met);
-    });
+      return { line: factorLine(f, meta, met) };
+    }
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
     const laneClash = laneRaw !== 0 && laneRaw > 0 !== good;
@@ -217,7 +230,7 @@ export function explain(
   const base = baseF?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
   // Solo cuenta en la nota fuera del rol: ahí es el motivo principal y va primero.
   if (!lowSample && baseF && baseF.points <= -EXPLAIN_MIN) {
-    cons.unshift({ parts: [OFF_ROLE_TEXT(percent(base))] });
+    cons.unshift({ parts: [OFF_ROLE_TEXT(percent(base))], ...(limits.why && { why: OFF_ROLE_WHY }) });
     cons.splice(limits.cons);
   }
   const empty = !plan && pros.length === 0 && cons.length === 0;
