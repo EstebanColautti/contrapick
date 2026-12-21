@@ -5,7 +5,7 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
 import { ChampArt, ChampImage } from './ChampImage';
 import { matches, sortedByName } from './champions';
-import { sound } from './sound';
+import { music, sound } from './sound';
 import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
 
@@ -88,6 +88,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   const finish = (how: 'locked' | 'expired'): boolean => {
     if (done.current) return false;
     done.current = true;
+    music.stop();
     setEnded(how);
     setPreview(null);
     return true;
@@ -97,6 +98,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
     totalMs,
     (left) => {
       if (left > URGENT_SECONDS || left === 0) return;
+      music.urgent(true);
       setAnnouncement((prev) => prev || UI.secondsLeft(left));
       if (left > 3) sound.tick();
       else sound.urgent();
@@ -123,6 +125,12 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   }, []);
   const showPreview = useCallback((champ: ChampId | null) => {
     if (!done.current) setPreview(champ);
+  }, []);
+
+  // Música desde que se abre la selección hasta fijar, expirar o salir.
+  useEffect(() => {
+    music.start();
+    return () => music.stop();
   }, []);
 
   // Con el foco en la raíz, Enter llega al manejador aunque no haya ningún control enfocado.

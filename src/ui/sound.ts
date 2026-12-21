@@ -34,6 +34,7 @@ export const sound = {
   muted: readMuted(),
   setMuted(m: boolean): void {
     sound.muted = m;
+    if (track) track.out.gain.setTargetAtTime(m ? 0 : MUSIC_VOLUME, track.ac.currentTime, 0.05);
     try {
       localStorage.setItem(MUTED_KEY, String(m));
     } catch {
@@ -83,5 +84,111 @@ export const sound = {
       beep(ac, 523, 0, 0.1, 0.2, 'triangle');
       beep(ac, 784, 0.09, 0.28, 0.2, 'triangle');
     }, () => {});
+  },
+};
+
+// Música del pick, sintetizada: re menor (re, si bemol, fa, do), bajo en corcheas, acordes de fondo y hi-hat de ruido.
+// En los últimos segundos sube el tempo y el hi-hat pasa a semicorcheas. Se programa por adelantado en ventanas cortas.
+const MUSIC_VOLUME = 0.09;
+const TEMPO = { calm: 104, urgent: 132 };
+const ROOTS = [38, 34, 41, 36];
+const CHORDS = [[62, 65, 69], [58, 62, 65], [57, 60, 65], [60, 64, 67]];
+const LOOKAHEAD_S = 0.12;
+const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+
+interface Track { ac: AudioContext; out: GainNode; step: number; next: number; urgent: boolean; timer: ReturnType<typeof setInterval>; noise: AudioBuffer | null }
+let track: Track | null = null;
+
+function tone(t: Track, freq: number, at: number, length: number, volume: number, type: OscillatorType) {
+  const osc = t.ac.createOscillator();
+  const gain = t.ac.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(volume, at + 0.01);
+  gain.gain.linearRampToValueAtTime(0, at + length);
+  osc.connect(gain).connect(t.out);
+  osc.start(at);
+  osc.stop(at + length);
+}
+
+function hat(t: Track, at: number, volume: number) {
+  if (!t.noise) return;
+  const src = t.ac.createBufferSource();
+  const gain = t.ac.createGain();
+  src.buffer = t.noise;
+  gain.gain.setValueAtTime(volume, at);
+  gain.gain.linearRampToValueAtTime(0, at + 0.04);
+  src.connect(gain).connect(t.out);
+  src.start(at);
+  src.stop(at + 0.05);
+}
+
+function playStep(t: Track, at: number, eighth: number) {
+  const bar = Math.floor(t.step / 8) % 4;
+  const i = t.step % 8;
+  const root = ROOTS[bar]!;
+  tone(t, hz(root + (i === 2 || i === 6 ? 12 : 0)), at, eighth * 0.8, 0.5, 'sawtooth');
+  if (i === 0) for (const n of CHORDS[bar]!) tone(t, hz(n), at, eighth * 8, 0.12, 'triangle');
+  if (i % 2 === 1) hat(t, at, 0.35);
+  if (t.urgent) {
+    hat(t, at + eighth / 2, 0.25);
+    if (i % 2 === 0) tone(t, hz(root + 36), at, eighth * 0.4, 0.12, 'square');
+  }
+}
+
+function schedule(t: Track) {
+  const now = t.ac.currentTime;
+  if (t.ac.state !== 'running') {
+    t.next = now + 0.05; // sin acumular notas mientras está suspendido
+    return;
+  }
+  while (t.next < now + LOOKAHEAD_S) {
+    const eighth = 60 / (t.urgent ? TEMPO.urgent : TEMPO.calm) / 2;
+    playStep(t, t.next, eighth);
+    t.next += eighth;
+    t.step++;
+  }
+}
+
+export const music = {
+  start(): void {
+    if (track || !ctx) return;
+    const ac = ctx;
+    try {
+      const out = ac.createGain();
+      out.gain.value = sound.muted ? 0 : MUSIC_VOLUME;
+      out.connect(ac.destination);
+      let noise: AudioBuffer | null = null;
+      try {
+        noise = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.05), ac.sampleRate);
+        const data = noise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      } catch {
+        noise = null;
+      }
+      const t: Track = { ac, out, step: 0, next: ac.currentTime + 0.05, urgent: false, noise, timer: setInterval(() => schedule(t), 25) };
+      track = t;
+    } catch {
+      track = null;
+    }
+  },
+  urgent(on: boolean): void {
+    if (track) track.urgent = on;
+  },
+  stop(): void {
+    const t = track;
+    if (!t) return;
+    track = null;
+    clearInterval(t.timer);
+    try {
+      t.out.gain.setTargetAtTime(0, t.ac.currentTime, 0.12);
+      setTimeout(() => t.out.disconnect(), 800);
+    } catch {
+      // ya cerrado
+    }
+  },
+  get playing(): boolean {
+    return track !== null;
   },
 };
