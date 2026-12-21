@@ -7,14 +7,21 @@ on:
   workflow_dispatch:
     inputs:
       budget_min:
-        description: Minutos de recolección (máximo 300)
+        description: Minutos de recolección por parte (máximo 300)
         default: '300'
+      parts:
+        description: Partes seguidas, como lista JSON; cada una guarda su estado
+        default: '[1]'
 permissions: {}
 jobs:
   data:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.PUBLIC_SITE == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      max-parallel: 1 # un trabajo dura 6 h como mucho: las corridas largas van por partes
+      matrix:
+        part: ${{ fromJSON(inputs.parts || '[1]') }}
     concurrency:
       group: data
       cancel-in-progress: false
