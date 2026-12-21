@@ -292,6 +292,57 @@ describe('ranking', () => {
   });
 });
 
+describe('range', () => {
+  // Zed (1) cuerpo a cuerpo y Jinx (2) a distancia, como en attributes.json.
+  const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;
+  const GOOD = 'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe';
+  const BAD = 'Jinx pega desde 525 de alcance contra sus 125: conviene cambiar golpes cuando gaste una habilidad';
+  const duel = (champ: '1' | '2', factors: Factor[] = [], guide?: Guide, role: 'TOP' | 'JUNGLE' | 'UTILITY' = 'TOP', limits = PICK_LIMITS) => {
+    const conditions = champ === '2' ? met({ laneMelee: ['1'] }) : met({ laneRanged: ['2'] });
+    const e = explain({ candidate: cand(factors, false, champ), guide, meta: rangeMeta, met: conditions, role }, limits);
+    return { pros: texts(e.pros), cons: texts(e.cons), conditions };
+  };
+
+  test('shows the advantage as a pro and the disadvantage as a con, once', () => {
+    expect(duel('2')).toMatchObject({ pros: [GOOD], cons: [] });
+    expect(duel('1')).toMatchObject({ pros: [], cons: [BAD] });
+  });
+
+  test('supports do not last hit', () => {
+    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: hostiga sin recibir golpes de vuelta']);
+  });
+
+  test('does not touch the shared conditions', () => {
+    const { conditions } = duel('2');
+    expect(conditions.laneOutranges).toBeNull();
+  });
+
+  test('nothing in jungle', () => {
+    expect(duel('2', [], undefined, 'JUNGLE').pros).toEqual([]);
+  });
+
+  test('a guide tip on the same condition replaces the generic line', () => {
+    const guide: Guide = { plan: 'x', good: [{ when: 'laneOutranges', text: 'Pega y retrocede con {Q}.' }], bad: [] };
+    expect(duel('2', [], guide).pros).toEqual(['Pega y retrocede con [Q]']);
+  });
+
+  test('a guide tip can use the condition', () => {
+    const guide: Guide = { plan: 'x', good: [], bad: [{ when: 'laneOutranged', text: 'No te quedes en su alcance.' }] };
+    expect(duel('1', [], guide).cons).toEqual(['No te quedes en su alcance']);
+  });
+
+  test('a measured matchup comes first and a contrary one hides the line', () => {
+    expect(duel('2', [stat('lane', 2, '1')]).pros).toEqual(['Buen matchup contra Zed (+2,0 % de winrate)', GOOD]);
+    expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Zed (-2,0 %)'] });
+  });
+
+  test('the ranking shows it once', () => {
+    const conditions = met({ laneMelee: ['1'] });
+    const out = explainRanking([cand([], false, '2'), cand([], false, '2')], rangeMeta, conditions, () => undefined, 'TOP');
+    expect(out.map((e) => texts(e.pros))).toEqual([[GOOD], []]);
+  });
+});
+
 test('guideOf looks up by Data Dragon id', () => {
   const m = { champions: { 32: { id: 'Amumu', name: 'Amumu' }, 999: { id: 'Nadie', name: 'Nadie' } } } as unknown as Meta;
   expect(guideOf('32', m)?.plan).toEqual(expect.any(String));

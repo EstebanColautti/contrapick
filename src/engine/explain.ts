@@ -1,7 +1,7 @@
 import rawGuides from '../data/guides.json';
-import { BASE_TEXTS, NEUTRAL_TEXT, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { BASE_TEXTS, NEUTRAL_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
-import { isAbsence, specificity, type Condition, type MetConditions } from './conditions';
+import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
 
@@ -68,6 +68,13 @@ function ruleWho({ rule, dmg }: RuleHit): Condition | undefined {
   }
 }
 
+function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, role?: Role): string {
+  const own = meta.champions[champ]!.range!;
+  const other = meta.champions[rival]!.range!;
+  const who = nameOf(meta, rival);
+  return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
+}
+
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
 function factorLine(f: Factor, meta: Meta, met: MetConditions): Line {
   const good = f.points > 0;
@@ -129,11 +136,12 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
 }
 
 export function explain(
-  { candidate, guide, meta, met, role }: { candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role },
+  { candidate, guide, meta, met: shared, role }: { candidate: Candidate; guide?: Guide; meta: Meta; met: MetConditions; role?: Role },
   limits: Limits,
   used: Set<string> = new Set(), // claves ya mostradas; se agregan las de esta explicación
 ): Explanation {
   const { factors, lowSample } = candidate;
+  const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
   const relevant = factors
     // 'counters' negativo: el candidato sufre una amenaza; no hay texto para eso.
     .filter((f) => f.kind !== 'base' && Math.abs(f.points) >= EXPLAIN_MIN
@@ -174,10 +182,16 @@ export function explain(
     });
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
-    const contradicts = (t: Tip) => (t.when.startsWith('lane')
-      ? laneRaw === 0 ? twoSided.has(t.when) : laneRaw > 0 !== good
-      : twoSided.has(t.when));
-    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t)).map((t) => tipLine(t, met[t.when]!));
+    const contradicts = (when: Condition) => (when.startsWith('lane')
+      ? laneRaw === 0 ? twoSided.has(when) : laneRaw > 0 !== good
+      : twoSided.has(when));
+    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when)).map((t) => tipLine(t, met[t.when]!));
+    // La línea genérica de alcance va al final y solo si ningún consejo ni otra fila ya dijo lo mismo.
+    const when = good ? 'laneOutranges' : 'laneOutranged';
+    const key = `range-${good ? 'good' : 'bad'}`;
+    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
+      rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
+    }
     return choose(rest, reasons, limit, used);
   };
 

@@ -32,6 +32,12 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
   },
 };
 
+// Alcance base propio y del rival de línea. Los soportes no toman súbditos: hostigan.
+export const RANGE_TEXTS = {
+  good: (own: number, other: number, who: string, lastHit: boolean) => `Pega desde ${own} de alcance contra ${other} de ${who}: ${lastHit ? 'castiga cada último golpe' : 'hostiga sin recibir golpes de vuelta'}`,
+  bad: (own: number, other: number, who: string) => `${who} pega desde ${other} de alcance contra sus ${own}: conviene cambiar golpes cuando gaste una habilidad`,
+};
+
 // x: campeón, d: AD/AP. `fixes` es el primer texto de la regla y `lacks` el segundo;
 // las reglas contra el enemigo (`counters`) tienen uno solo.
 // `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar.
