@@ -6,7 +6,7 @@ const MUTED_KEY = 'contrapick.muted';
 // y la importación se descarta.
 type Real = typeof import('./realAudio').realAudio;
 let real: Real | null = null;
-if (import.meta.env.DEV && import.meta.env.VITE_REAL_AUDIO === 'true') {
+if (import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta.env.VITE_REAL_AUDIO === 'true') {
   void import('./realAudio').then((m) => {
     real = m.realAudio;
     real.setMuted(sound.muted);
@@ -78,7 +78,7 @@ export const sound = {
   },
   // Cada ban: un golpe grave. Cada pick revelado: un toque suave.
   ban(ally = false, champ?: ChampId): void {
-    if (real && champ) return real.ban(ally, champ);
+    if (real && champ) return real.ban(ally);
     play((ac) => {
       beep(ac, 98, 0, 0.22, 0.22, 'sawtooth');
       beep(ac, 196, 0, 0.08, 0.1, 'square');
