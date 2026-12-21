@@ -1,5 +1,8 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { StringDecoder } from 'node:string_decoder';
+import { createGunzip, createGzip } from 'node:zlib';
 import { ROLES } from '../src/shared/types';
 import { mergeCounts, type Counts } from './counts';
 import type { ParsedMatch } from './parse';
@@ -65,19 +68,55 @@ export function seenIds(s: State): Set<string> {
   return new Set(Object.values(s.days).flatMap((d) => d.seen));
 }
 
+// Formato: gzip de una línea de cabecera {version, count} y una línea [día, DayState] por día.
+// `count` delata un archivo cortado. También se lee el formato viejo: un solo objeto State.
 export async function loadState(path: string): Promise<State> {
-  let raw: Buffer;
+  type Header = { version?: unknown; count?: unknown; days?: unknown };
+  let header = undefined as Header | undefined;
+  let old = undefined as State | undefined;
+  const days: Record<string, DayState> = {};
+  let n = 0;
+  const onLine = (line: string) => {
+    if (!header) {
+      header = JSON.parse(line) as Header;
+      if (header?.version !== 1) throw new Error(`Versión de estado no soportada: ${String(header?.version)}`);
+      if (header.days && typeof header.days === 'object') old = header as State;
+    } else if (old) {
+      throw new Error('Estado con líneas de más');
+    } else {
+      const [d, v] = JSON.parse(line) as [string, DayState];
+      days[d] = v;
+      n++;
+    }
+  };
   try {
-    raw = await readFile(path);
+    await pipeline(createReadStream(path), createGunzip(), async (source: AsyncIterable<Buffer>) => {
+      const decoder = new StringDecoder('utf8');
+      let rest = '';
+      for await (const chunk of source) {
+        const parts = (rest + decoder.write(chunk)).split('\n');
+        rest = parts.pop()!;
+        for (const p of parts) if (p) onLine(p);
+      }
+      rest += decoder.end();
+      if (rest) onLine(rest);
+    });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();
     throw e;
   }
-  const s = JSON.parse(gunzipSync(raw).toString('utf8')) as State;
-  if (s?.version !== 1) throw new Error(`Versión de estado no soportada: ${String(s?.version)}`);
-  return s;
+  if (old) return old;
+  if (!header) throw new Error('Estado vacío');
+  if (n !== header.count) throw new Error(`Estado incompleto: ${n} días de ${String(header.count)}`);
+  return { version: 1, days };
 }
 
+/** Escribe por partes: ni el texto de todo el estado ni el de un archivo entero llegan a estar en memoria. */
 export async function saveState(path: string, s: State): Promise<void> {
-  await writeFile(path, gzipSync(JSON.stringify(s)));
+  const entries = Object.entries(s.days);
+  async function* lines() {
+    yield `${JSON.stringify({ version: 1, count: entries.length })}\n`;
+    for (const e of entries) yield `${JSON.stringify(e)}\n`;
+  }
+  await pipeline(Readable.from(lines()), createGzip(), createWriteStream(path));
 }
