@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import rawAttributes from '../data/attributes.json';
 import { ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Team } from '../shared/types';
-import { CONDITIONS, isAbsence, metConditions, specificity, type Condition } from './conditions';
+import { CONDITIONS, isAbsence, metConditions, rangeConditions, specificity, type Condition } from './conditions';
 import { NEUTRAL } from './config';
 
 // Atributos propios de la prueba, para no depender de los valores del archivo.
@@ -106,8 +106,8 @@ describe('teams', () => {
 });
 
 test('every condition is listed once, and specificity goes lane, named, absence', () => {
-  expect(CONDITIONS).toHaveLength(47);
-  expect(new Set(CONDITIONS).size).toBe(47);
+  expect(CONDITIONS).toHaveLength(49);
+  expect(new Set(CONDITIONS).size).toBe(49);
   expect(Object.keys(met({})).sort()).toEqual([...CONDITIONS].sort());
   expect((['laneCC', 'enemyTanks', 'allyCarry', 'allyNoPeel'] as const).map(specificity)).toEqual([0, 1, 1, 2]);
 });
@@ -115,4 +115,57 @@ test('every condition is listed once, and specificity goes lane, named, absence'
 test('a champion without mobility data counts as 1', () => {
   const out = met(some(ENEMIES, { mobility: undefined }));
   expect([out.laneNoEscape, out.laneMobile, out.enemyNoEscape, out.enemyMobile]).toEqual([null, null, null, null]);
+});
+
+describe('range', () => {
+  const stats = (range: number) => ({ range, ms: 330, hp: 600, hpLvl: 100, armor: 30, mr: 30 });
+  const rangeMeta = (own: number | null, other: number | null) => ({
+    champions: {
+      me: { id: 'test-me', name: 'me', ...(own === null ? {} : { stats: stats(own) }) },
+      rival: { id: 'test-rival', name: 'rival', ...(other === null ? {} : { stats: stats(other) }) },
+    },
+  }) as unknown as Meta;
+  const duel = (role: Draft['playerRole'], own: number | null, other: number | null, ranged = [own! >= 300, other! >= 300]) => {
+    attributes['test-me'] = { ...NEUTRAL, ranged: ranged[0]! };
+    attributes['test-rival'] = { ...NEUTRAL, ranged: ranged[1]! };
+    const m = rangeMeta(own, other);
+    const d: Draft = {
+      playerSide: 'blue', playerRole: role, bans: { blue: [], red: [] },
+      blue: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null },
+      red: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null, [role]: 'rival' } as Team,
+    };
+    try {
+      return rangeConditions('me', role, metConditions(d, m), m);
+    } finally {
+      delete attributes['test-me'];
+      delete attributes['test-rival'];
+    }
+  };
+
+  test('needs 150 more range than the lane opponent', () => {
+    expect(duel('MIDDLE', 550, 125)).toEqual({ laneOutranges: ['rival'], laneOutranged: null });
+    expect(duel('MIDDLE', 125, 550)).toEqual({ laneOutranges: null, laneOutranged: ['rival'] });
+    expect(duel('MIDDLE', 550, 500)).toEqual({ laneOutranges: null, laneOutranged: null });
+    expect(duel('MIDDLE', 325, 175)).toEqual({ laneOutranges: ['rival'], laneOutranged: null });
+  });
+
+  test.each([
+    ['jungle', () => duel('JUNGLE', 550, 125)],
+    ['stats missing on the candidate', () => duel('TOP', null, 125, [true, false])],
+    ['stats missing on the opponent', () => duel('TOP', 550, null, [true, false])],
+    ['range that contradicts the ranged attribute', () => duel('TOP', 550, 125, [false, false])],
+  ])('holds nothing with %s', (_, run) => {
+    expect(run()).toEqual({ laneOutranges: null, laneOutranged: null });
+  });
+
+  test('holds nothing without a lane opponent', () => {
+    const m = rangeMeta(550, 125);
+    const d = { ...draft, playerRole: 'MIDDLE', red: { ...draft.red, MIDDLE: null } } as unknown as Draft;
+    expect(rangeConditions('me', 'MIDDLE', metConditions(d, m), m)).toEqual({ laneOutranges: null, laneOutranged: null });
+  });
+
+  test('are known conditions with lane specificity', () => {
+    expect(CONDITIONS).toContain('laneOutranges');
+    expect(specificity('laneOutranged')).toBe(0);
+  });
 });

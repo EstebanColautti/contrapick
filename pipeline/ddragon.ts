@@ -6,6 +6,7 @@ interface Ability { name: string; image: { full: string } }
 interface ChampionFile {
   data: Record<string, {
     key: string; id: string; name: string; tags: string[];
+    stats: { attackrange: number; movespeed: number; hp: number; hpperlevel: number; armor: number; spellblock: number };
     passive: Ability;
     spells: [Ability, Ability, Ability, Ability];
   }>;
@@ -34,6 +35,10 @@ export async function fetchChampions(fetchFn: typeof fetch = fetch): Promise<{
     champions[c.key] = {
       id: c.id,
       name: c.name,
+      stats: {
+        range: c.stats.attackrange, ms: c.stats.movespeed, hp: c.stats.hp,
+        hpLvl: c.stats.hpperlevel, armor: c.stats.armor, mr: c.stats.spellblock,
+      },
       abilities: { P: ability(c.passive), Q: ability(Q), W: ability(W), E: ability(E), R: ability(R) },
     };
     tags[c.key] = c.tags;

@@ -1,4 +1,4 @@
-import type { ChampAttrs, ChampId, Draft, Meta } from '../shared/types';
+import type { ChampAttrs, ChampId, Draft, Meta, Role } from '../shared/types';
 import { isCarry } from './rules';
 import { attrsOf, filled } from './score';
 
@@ -81,8 +81,13 @@ const ABSENCE = {
   allyNoPeel: peels,
 } satisfies Record<string, Check>;
 
-export type Condition = keyof typeof LANE | keyof typeof ENEMY | keyof typeof ALLY | keyof typeof ABSENCE;
-export const CONDITIONS = [LANE, ENEMY, ALLY, ABSENCE].flatMap((group) => Object.keys(group)) as Condition[];
+/** Alcance propio contra el del rival de línea; se evalúan por candidato (`rangeConditions`). */
+const RANGE = ['laneOutranges', 'laneOutranged'] as const;
+const RANGE_GAP = 150;
+const RANGED_FROM = 300; // desde este alcance base un campeón es a distancia
+
+export type Condition = (typeof RANGE)[number] | keyof typeof LANE | keyof typeof ENEMY | keyof typeof ALLY | keyof typeof ABSENCE;
+export const CONDITIONS = [RANGE, ...[LANE, ENEMY, ALLY, ABSENCE].map(Object.keys)].flat() as Condition[];
 
 /** Campeones que cumplen cada condición, o null si no se cumple. */
 export type MetConditions = Record<Condition, ChampId[] | null>;
@@ -90,7 +95,7 @@ export type MetConditions = Record<Condition, ChampId[] | null>;
 export const isAbsence = (c: Condition): boolean => c in ABSENCE;
 
 /** 0: rival de línea; 1: nombra campeones; 2: ausencia. */
-export const specificity = (c: Condition): number => (c in LANE ? 0 : isAbsence(c) ? 2 : 1);
+export const specificity = (c: Condition): number => (c in LANE || (RANGE as readonly string[]).includes(c) ? 0 : isAbsence(c) ? 2 : 1);
 
 export function metConditions(draft: Draft, meta: Meta): MetConditions {
   const { playerRole, playerSide } = draft;
@@ -104,9 +109,30 @@ export function metConditions(draft: Draft, meta: Meta): MetConditions {
 
   const opponent = enemies.filter(([role]) => role === playerRole);
   return Object.fromEntries([
+    ...RANGE.map((c) => [c, null]),
     ...evaluate<Check>(LANE, (check) => atLeast(1, matching(opponent, check))),
     ...evaluate<[number, Check]>(ENEMY, ([min, check]) => atLeast(min, matching(enemies, check))),
     ...evaluate<[number, Check]>(ALLY, ([min, check]) => atLeast(min, matching(allies, check))),
     ...evaluate<Check>(ABSENCE, (check) => (matching(allies, check).length === 0 ? [] : null)),
   ]) as MetConditions;
+}
+
+/**
+ * Alcance del candidato contra el rival de línea (el de `met.laneMelee/laneRanged`).
+ * Sin rival, sin estadísticas o con un alcance que contradice `ranged` (campeones que se transforman), no se afirma nada.
+ */
+export function rangeConditions(
+  champ: ChampId, role: Role | undefined, met: MetConditions, meta: Meta,
+): Pick<MetConditions, (typeof RANGE)[number]> {
+  const none = { laneOutranges: null, laneOutranged: null };
+  const rival = (met.laneMelee ?? met.laneRanged)?.[0];
+  if (rival === undefined || !role || role === 'JUNGLE') return none;
+  const own = meta.champions[champ]?.stats?.range;
+  const other = meta.champions[rival]?.stats?.range;
+  const consistent = (c: ChampId, range: number) => (range >= RANGED_FROM) === attrsOf(c, meta).ranged;
+  if (own === undefined || other === undefined || !consistent(champ, own) || !consistent(rival, other)) return none;
+  return {
+    laneOutranges: own >= other + RANGE_GAP ? [rival] : null,
+    laneOutranged: other >= own + RANGE_GAP ? [rival] : null,
+  };
 }

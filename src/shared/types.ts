@@ -7,6 +7,8 @@ export interface ChampInfo {
   id: string; // de Data Dragon ("MonkeyKing")
   name: string; // es_MX ("Wukong")
   abilities?: Record<AbilityKey, { name: string; img: string }>; // falta en datos viejos
+  // Nivel 1 y vida por nivel, de Data Dragon; falta en datos viejos.
+  stats?: { range: number; ms: number; hp: number; hpLvl: number; armor: number; mr: number };
 }
 export const JUNGLE_STATS = ['clear', 'ganks', 'duels', 'presence', 'objectives', 'invade'] as const;
 export type JungleStat = (typeof JUNGLE_STATS)[number];

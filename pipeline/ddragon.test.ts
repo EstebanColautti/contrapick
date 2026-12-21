@@ -4,6 +4,7 @@ import { fetchChampions } from './ddragon';
 const spell = (name: string, full: string) => ({ name, image: { full, group: 'spell' } });
 const amumu = {
   id: 'Amumu', key: '32', name: 'Amumu', tags: ['Tank', 'Support'],
+  stats: { attackrange: 125, movespeed: 335, hp: 685, hpperlevel: 94, armor: 33, spellblock: 32, mp: 285 },
   passive: { name: 'Toque Maldito', image: { full: 'Amumu_Passive.png' } },
   spells: [
     spell('Lanzamiento de Vendas', 'BandageToss.png'), spell('Desesperanza', 'AuraofDespair.png'),
@@ -24,6 +25,7 @@ test('fetchChampions reads champions with their abilities', async () => {
       32: {
         id: 'Amumu',
         name: 'Amumu',
+        stats: { range: 125, ms: 335, hp: 685, hpLvl: 94, armor: 33, mr: 32 },
         abilities: {
           P: { name: 'Toque Maldito', img: 'Amumu_Passive.png' },
           Q: { name: 'Lanzamiento de Vendas', img: 'BandageToss.png' },
