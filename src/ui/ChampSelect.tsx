@@ -218,13 +218,13 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
       <header className="select-top">
         <Bans side="blue" draft={draft} meta={meta} shown={bansShown()} />
         <div className="clock">
-          <span className="clock-number" role="timer" aria-label={UI.timeLeft}>{seconds}</span>
+          <span className="clock-number" role="timer" aria-label={UI.timeLeft}>{Number.isFinite(totalMs) ? seconds : UI.noClock}</span>
           {revealing ? (
             <button type="button" className="skip" onClick={() => setStep(steps)}>
               <span className="skip-phase">{step <= BAN_COUNT ? UI.banPhase : UI.pickPhase}</span>
               {UI.skip}
             </button>
-          ) : (
+          ) : Number.isFinite(totalMs) && (
             <span className="clock-bar" aria-hidden="true">
               <span style={{ transform: `scaleX(${leftMs / totalMs})` }} />
             </span>

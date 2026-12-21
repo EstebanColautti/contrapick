@@ -5,6 +5,8 @@ import { scoreDraft, type Ranking } from '../engine/score';
 import { UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role } from '../shared/types';
 import { ChampSelect } from './ChampSelect';
+import { CustomBuilder } from './CustomBuilder';
+import { decode, emptyCustom, fill, toDraft, type Custom } from './customDraft';
 import { loadMeta, loadRole, NoDataError } from './loadData';
 import { isEmptyPool, loadPool, loadUsePool, savePool, saveUsePool, type Pool } from './pool';
 import { PoolEditor } from './PoolEditor';
@@ -21,14 +23,19 @@ interface Round {
   draft: Draft;
   ranking: Ranking;
   pool: ChampId[] | null; // el del inicio del draft; null: no se usa
+  custom: boolean; // armado a mano: "otro draft" vuelve al armado
+  timed: boolean;
 }
 
 type Screen =
   | { kind: 'setup' | 'loading' }
   | { kind: 'noData'; retry: 'draft' | 'pool' }
   | { kind: 'pool'; meta: Meta }
+  | { kind: 'custom'; meta: Meta }
   | { kind: 'pick'; round: Round }
   | { kind: 'result'; round: Round; champ: ChampId | null };
+
+const draftFromUrl = () => new URLSearchParams(window.location.search).get('draft');
 
 function seedFromUrl(): number | undefined {
   const raw = new URLSearchParams(window.location.search).get('seed')?.trim();
@@ -46,6 +53,7 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
   const [pool, setPool] = useState(loadPool);
   const [usePool, setUsePool] = useState(() => loadUsePool() && !isEmptyPool(pool));
   const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
+  const [custom, setCustom] = useState<Custom>(() => emptyCustom());
   const heading = useRef<HTMLHeadingElement>(null);
   const runId = useRef(0); // solo la última carga iniciada puede cambiar la pantalla
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -92,6 +100,33 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
     if (next && !left()) setScreen(next);
   };
 
+  // Un enlace con ?draft= abre el armado con ese draft.
+  useEffect(() => {
+    const link = draftFromUrl();
+    if (link) void openCustom(link);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openCustom = (link?: string) => load('draft', async () => {
+    const meta = await loadMeta();
+    const fromLink = link ? decode(link, meta) : null;
+    if (fromLink) setCustom(fromLink);
+    return { kind: 'custom', meta };
+  });
+
+  const playCustom = (meta: Meta, timed: boolean) => {
+    const draft = toDraft(custom);
+    if (!draft) return;
+    sound.unlock();
+    return load('draft', async (left) => {
+      const data = await loadRole(draft.playerRole);
+      if (left()) return null;
+      const ranking = scoreDraft(draft, meta, data);
+      if (!ranking) throw new NoDataError();
+      return { kind: 'pick', round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: true, timed } };
+    });
+  };
+
   const editPool = () => load('pool', async () => ({ kind: 'pool', meta: await loadMeta() }));
 
   const start = () => {
@@ -111,7 +146,7 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
       if (!ranking) throw new NoDataError();
       return {
         kind: 'pick',
-        round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null },
+        round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: false, timed: true },
       };
     });
   };
@@ -125,9 +160,12 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
     // Con el reloj corriendo, un toque accidental no debe tirar el draft.
     if (screen.kind === 'pick' && !window.confirm(UI.leaveDraft)) return;
     if (to === 'pool') editPool();
+    else if (to === 'custom') openCustom();
     else backToSetup();
   };
-  const mode: Mode | null = screen.kind === 'pool' ? 'pool' : screen.kind === 'setup' || screen.kind === 'pick' || screen.kind === 'result' ? 'play' : null;
+  const mode: Mode | null = screen.kind === 'pool' ? 'pool'
+    : screen.kind === 'custom' || ((screen.kind === 'pick' || screen.kind === 'result') && screen.round.custom) ? 'custom'
+    : screen.kind === 'setup' || screen.kind === 'pick' || screen.kind === 'result' ? 'play' : null;
 
   const back = <button type="button" className="quiet" onClick={backToSetup}>{UI.backToSetup}</button>;
 
@@ -165,12 +203,22 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
       {screen.kind === 'pool' && (
         <PoolEditor headingRef={heading} meta={screen.meta} pool={pool} onToggle={togglePool} onBack={backToSetup} />
       )}
+      {screen.kind === 'custom' && (
+        <CustomBuilder
+          headingRef={heading}
+          meta={screen.meta}
+          value={custom}
+          onChange={setCustom}
+          onFill={() => setCustom(fill(custom, generateDraft(screen.meta, rng, custom.role, custom.side), screen.meta, rng))}
+          onPlay={(timed) => playCustom(screen.meta, timed)}
+        />
+      )}
       {screen.kind === 'pick' && (
         <ChampSelect
           key={screen.round.id}
           draft={screen.round.draft}
           meta={screen.round.meta}
-          totalMs={seconds * 1000}
+          totalMs={screen.round.timed ? seconds * 1000 : Infinity}
           intro={intro && !reducedMotion()}
           pool={pool[screen.round.draft.playerRole]}
           onTogglePool={(champ) => togglePool(screen.round.draft.playerRole, champ)}
@@ -190,7 +238,7 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
           ranking={screen.round.ranking}
           champ={screen.champ}
           pool={screen.round.pool}
-          onAgain={start}
+          onAgain={screen.round.custom ? () => setScreen({ kind: 'custom', meta: screen.round.meta }) : start}
           onBack={backToSetup}
         />
       )}
