@@ -1,7 +1,6 @@
 import type { Ref } from 'react';
-import { PRODUCT, ROLE_NAMES, UI } from '../i18n/es';
+import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type Role } from '../shared/types';
-import { Logo } from './Logo';
 
 export type RoleChoice = Role | 'RANDOM';
 const SECONDS = [30, 40] as const;
@@ -56,7 +55,6 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, onRole, o
   return (
     <main className="setup">
       <div className="setup-hero">
-        <p className="brand"><Logo size={44} />{PRODUCT}</p>
         <h1 ref={headingRef} tabIndex={-1}>{UI.tagline}</h1>
         <p className="setup-intro">{UI.intro}</p>
         {/* Nueve lugares ocupados y el décimo, el tuyo, vacío. */}

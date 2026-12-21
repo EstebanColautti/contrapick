@@ -12,6 +12,7 @@ import { PoolEditor } from './PoolEditor';
 import { Result } from './Result';
 import { Setup, type RoleChoice, type Seconds } from './Setup';
 import { sound } from './sound';
+import { TopBar, type Mode } from './TopBar';
 
 const LOCKED_PAUSE_MS = 900; // para que se vea el campeón fijado
 
@@ -118,10 +119,19 @@ export function App({ seed }: { seed?: number }) {
     setScreen({ kind: 'setup' });
   };
 
+  const go = (to: Mode | 'home') => {
+    // Con el reloj corriendo, un toque accidental no debe tirar el draft.
+    if (screen.kind === 'pick' && !window.confirm(UI.leaveDraft)) return;
+    if (to === 'pool') editPool();
+    else backToSetup();
+  };
+  const mode: Mode | null = screen.kind === 'pool' ? 'pool' : screen.kind === 'setup' || screen.kind === 'pick' || screen.kind === 'result' ? 'play' : null;
+
   const back = <button type="button" className="quiet" onClick={backToSetup}>{UI.backToSetup}</button>;
 
   return (
     <>
+      <TopBar mode={mode} onGo={go} />
       {screen.kind === 'setup' && (
         <Setup
           headingRef={heading}
