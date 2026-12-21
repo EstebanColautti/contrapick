@@ -40,12 +40,14 @@ const ROLE_OPTIONS: [RoleChoice, string][] = [
 ];
 const TIME_OPTIONS = SECONDS.map((n) => [n, UI.seconds(n)] as const);
 
-export function Setup({ headingRef, role, seconds, usePool, poolEmpty, onRole, onSeconds, onUsePool, onEditPool, onStart }: {
+export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, onRole, onSeconds, onUsePool, onOwnBan, onEditPool, onStart }: {
   headingRef: Ref<HTMLHeadingElement>;
   role: RoleChoice;
   seconds: Seconds;
   usePool: boolean;
   poolEmpty: boolean;
+  ownBan: boolean;
+  onOwnBan: (on: boolean) => void;
   onRole: (role: RoleChoice) => void;
   onSeconds: (seconds: Seconds) => void;
   onUsePool: (on: boolean) => void;
@@ -90,6 +92,10 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, onRole, o
             <p id="pool-hint">{poolEmpty ? UI.emptyPoolHint : UI.usePoolHint}</p>
           </div>
         </div>
+        <label className="check">
+          <input type="checkbox" checked={ownBan} onChange={(e) => onOwnBan(e.target.checked)} />
+          {UI.ownBan.setting}
+        </label>
         <button type="submit" className="primary">{UI.start}</button>
       </form>
     </main>

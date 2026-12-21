@@ -493,6 +493,55 @@ h1:focus {
   }
 }
 
+/* Tu ban: misma cuadrícula que la selección, con el reloj arriba a la derecha. */
+
+.ban-phase {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 14px;
+  width: min(100%, 1280px);
+  height: calc(100dvh - var(--bar));
+  min-height: 560px;
+  margin: 0 auto;
+  padding: 20px clamp(12px, 2.5vw, 32px) 14px;
+}
+
+.ban-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+}
+
+.ban-head h1 {
+  color: var(--red);
+  font-size: var(--t-2xl);
+  font-stretch: 75%;
+}
+
+.ban-head p {
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.ban-head .clock {
+  display: grid;
+  grid-template-areas: "number" "bar";
+  gap: 8px;
+  min-width: 180px;
+}
+
+.ban-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.ban-lock {
+  min-width: 240px;
+}
+
 /* Draft personalizado: los equipos a los lados aprovechan el ancho; la cuadrícula al centro. */
 
 .custom {
