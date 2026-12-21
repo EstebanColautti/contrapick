@@ -276,12 +276,15 @@ h1:focus {
 /* El draft en miniatura: nueve lugares llenos y el tuyo, vacío y encendido. */
 .draft-motif {
   display: flex;
-  gap: min(36px, 6vw);
-  margin-top: 20px;
+  gap: clamp(16px, 2.4vw, 36px);
+  width: 100%;
+  max-width: 720px;
+  margin-top: 16px;
 }
 
 .motif-team {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 8px;
 }
@@ -292,9 +295,11 @@ h1:focus {
 
 .motif-slot {
   --bevel: 8px;
+  position: relative;
   display: block;
-  width: min(168px, 36vw);
-  height: 30px;
+  width: 88%;
+  height: 56px;
+  overflow: hidden;
   background: linear-gradient(90deg, rgb(90 165 240 / 0.35), rgb(90 165 240 / 0.08));
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
 }
@@ -304,11 +309,25 @@ h1:focus {
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bevel) 100%, 0 calc(100% - var(--bevel)));
 }
 
+.motif-slot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  opacity: 0.75;
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+}
+
+.motif-red .motif-slot img {
+  mask-image: linear-gradient(270deg, #000 45%, transparent);
+}
+
 .motif-slot.is-yours {
-  position: relative;
-  width: min(196px, 42vw);
-  height: 40px;
-  margin: -5px 0;
+  width: 100%;
+  height: 68px;
+  margin: -4px 0;
   background: none;
   box-shadow: inset 0 0 0 2px var(--gold);
   clip-path: none;
@@ -377,10 +396,11 @@ h1:focus {
   background: var(--line);
 }
 
+/* Elegido, pero apagado: lo único encendido es Empezar. */
 .options :checked + span,
 .options label:hover > :checked + span {
-  background: var(--gold-fill);
-  color: var(--ink);
+  background: linear-gradient(0deg, var(--gold) 3px, rgb(230 180 80 / 0.18) 3px);
+  color: var(--gold-hi);
   font-weight: 700;
 }
 
@@ -391,14 +411,15 @@ h1:focus {
 
 .pool-options {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 20px;
+  gap: 16px 20px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
 
 .pool-options p {
+  padding-left: 30px;
   color: var(--muted);
   font-size: var(--t-sm);
 }
@@ -488,8 +509,17 @@ h1:focus {
 }
 
 @media (max-width: 520px) {
+  .topbar-home {
+    padding: 8px; /* área de toque */
+    margin: 0 -8px;
+  }
+
   .topbar-home span {
     display: none;
+  }
+
+  .champ .champ-name {
+    font-size: var(--t-xs); /* los nombres largos entran en una línea */
   }
 
   .topbar {
@@ -497,8 +527,70 @@ h1:focus {
   }
 
   .topbar nav button {
-    padding: 0 9px;
+    padding: 0 8px;
     white-space: nowrap;
+  }
+}
+
+/* En el celular, el inicio entra casi entero y Empezar queda siempre a la vista. */
+@media (max-width: 899px) {
+  .setup {
+    gap: 24px;
+  }
+
+  .setup-hero {
+    gap: 8px;
+  }
+
+  .setup-intro {
+    font-size: var(--t-lg);
+  }
+
+  .draft-motif {
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .motif-team {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .motif-slot,
+  .motif-slot.is-yours {
+    --bevel: 6px;
+    flex: 1 1 0;
+    width: auto;
+    height: 64px;
+    margin: 0;
+  }
+
+  .motif-slot img,
+  .motif-red .motif-slot img {
+    mask-image: none;
+  }
+
+  .setup-panel {
+    gap: 20px;
+    padding: 20px 16px;
+  }
+
+  .options legend {
+    margin-bottom: 8px;
+  }
+
+  .options label > span {
+    height: 46px;
+  }
+
+  .pool-options {
+    padding-top: 16px;
+  }
+
+  .setup-panel .primary {
+    position: sticky;
+    bottom: 12px;
+    height: 56px;
   }
 }
 
@@ -521,16 +613,21 @@ h1:focus {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 32px;
+  text-align: left;
+}
+
+.ban-head > div:first-child {
+  flex: 1 1 0;
 }
 
 .ban-head h1 {
-  color: var(--red);
   font-size: var(--t-2xl);
   font-stretch: 75%;
 }
 
 .ban-head p {
   max-width: 60ch;
+  text-wrap: balance;
   color: var(--muted);
 }
 
@@ -655,7 +752,7 @@ h1:focus {
 
 .cbans {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -780,7 +877,7 @@ h1:focus {
   }
 
   .custom-board {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .custom-picker {
@@ -1517,6 +1614,13 @@ h1:focus {
 }
 
 /* Con mouse, las vacías solo aparecen al pasar por el campeón. */
+@media (any-pointer: coarse) {
+  .star {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 @media (hover: hover) and (not (any-pointer: coarse)) {
   .star[aria-pressed='false'] {
     opacity: 0;
@@ -2619,7 +2723,6 @@ h1:focus {
 }
 
 .ranking .explain {
-  grid-column: 1 / -1;
   gap: 8px;
   margin-top: 6px;
 }
@@ -2638,6 +2741,25 @@ h1:focus {
   color: var(--text);
 }
 
+.rank-why {
+  grid-column: 2 / -1;
+}
+
+.rank-why summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+
+.rank-why summary:hover {
+  color: var(--text);
+}
+
 .more {
   margin-top: 8px;
 }
@@ -2651,10 +2773,6 @@ h1:focus {
 @media (min-width: 600px) {
   .rank-portrait {
     grid-row: span 2;
-  }
-
-  .ranking .explain {
-    grid-column: 2 / -1;
   }
 }
 
@@ -2680,8 +2798,8 @@ h1:focus {
   }
 
   .result {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: 72px;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: 48px;
     padding-top: 0;
   }
 
@@ -2699,11 +2817,6 @@ h1:focus {
     margin: 0 -32px -40px;
   }
 
-  .verdict {
-    position: sticky;
-    top: calc(var(--bar) + 74px); /* debajo de la barra y del draft fijo */
-  }
-
   /* Sin pick ni pool no hay explicación: el ranking ocupa su lugar, a una medida legible. */
   .result-hero + .ranking {
     grid-column: 1 / -1;
@@ -2716,7 +2829,7 @@ h1:focus {
   .result {
     grid-template:
       'strip strip strip' auto
-      'hero ranking verdict' auto / clamp(280px, 21vw, 420px) minmax(0, 1fr) minmax(0, 1.7fr);
+      'hero verdict ranking' auto / clamp(260px, 20vw, 400px) minmax(0, 2.1fr) minmax(0, 1fr);
     gap: 36px clamp(32px, 3vw, 56px);
     max-width: none;
     padding-inline: clamp(24px, 3vw, 56px);
@@ -2760,12 +2873,10 @@ h1:focus {
 
   .verdict {
     grid-area: verdict;
-    position: static;
   }
 
   .result-hero + .ranking {
-    grid-column: auto;
-    width: auto;
+    grid-column: verdict / -1;
   }
 }
 
@@ -2807,7 +2918,21 @@ h1:focus {
     color: var(--muted);
   }
 
-  /* Cuadrado sobre la parte alta del arte de carga, donde suele estar la cara. */
+  .panel-rival {
+    font-size: var(--t-lg);
+    font-stretch: 75%;
+  }
+
+  .panel-hint {
+    margin-top: auto;
+    color: var(--muted);
+    font-size: var(--t-sm);
+  }
+
+  .champ-panel.is-empty .panel-hint {
+    margin-top: 0;
+  }
+
   .panel-art {
     flex: none;
     aspect-ratio: 1;
@@ -2819,7 +2944,7 @@ h1:focus {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 8%;
+    object-position: 50% 20%;
     animation: art-in 0.3s var(--ease);
   }
 
@@ -2862,6 +2987,13 @@ h1:focus {
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: var(--t-sm);
+  }
+}
+
+/* En pantallas bajas, el arte cede alto para que el panel entre sin desplazarse. */
+@media (min-width: 1200px) and (max-height: 860px) {
+  .panel-art {
+    aspect-ratio: 2.1;
   }
 }
 

@@ -255,7 +255,10 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
                   {oneDecimal(c.grade)}
                   <span className="rank-bar" aria-hidden="true"><span style={{ transform: `scaleX(${c.grade / 5})` }} /></span>
                 </span>
-                <Explain explanation={explanation} meta={meta} champ={c.champ} />
+                <details className="rank-why">
+                  <summary>{UI.rankWhy}<span className="visually-hidden"> {meta.champions[c.champ]!.name}</span></summary>
+                  <Explain explanation={explanation} meta={meta} champ={c.champ} />
+                </details>
               </li>
             );
           })}
