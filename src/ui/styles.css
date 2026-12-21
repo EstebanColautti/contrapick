@@ -2009,7 +2009,7 @@ h1:focus {
 .explain {
   display: grid;
   gap: 14px;
-  line-height: 1.65; /* alto del ícono de habilidad: las líneas quedan parejas */
+  line-height: 1.8; /* más alto que el ícono de habilidad: las líneas con y sin ícono quedan parejas */
   overflow-wrap: anywhere;
 }
 
@@ -2043,7 +2043,7 @@ h1:focus {
 
 .reasons dd + dt,
 .reasons dd + dt + dd {
-  margin-top: 10px;
+  margin-top: 14px;
 }
 
 .note {
@@ -2059,9 +2059,9 @@ h1:focus {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 1.6em;
-  height: 1.6em;
-  margin: -0.3em 0.12em;
+  width: 1.5em;
+  height: 1.5em;
+  margin: -0.4em 0.12em;
   overflow: hidden;
   background: var(--line);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
@@ -2348,7 +2348,7 @@ h1:focus {
 /* Ranking */
 
 .ranking ol {
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
 .ranking ol > li {
@@ -2536,14 +2536,14 @@ h1:focus {
     grid-template:
       'strip strip strip' auto
       'hero ranking verdict' auto / clamp(300px, 24vw, 420px) minmax(0, 1fr) minmax(0, 1.15fr);
-    column-gap: clamp(32px, 3vw, 56px);
+    gap: 36px clamp(32px, 3vw, 56px);
     max-width: none;
     padding-inline: clamp(24px, 3vw, 56px);
   }
 
   .draft-strip {
     grid-area: strip;
-    margin-inline: calc(-1 * clamp(24px, 3vw, 56px));
+    margin: 0 calc(-1 * clamp(24px, 3vw, 56px));
   }
 
   .result-hero {
@@ -2626,9 +2626,13 @@ h1:focus {
     color: var(--muted);
   }
 
+  /* El arte de carga completo, con su proporción: recortarlo cortaba caras en algunos campeones. */
   .panel-art {
     flex: none;
-    aspect-ratio: 308 / 260;
+    align-self: center;
+    height: min(34vh, 420px);
+    max-width: 100%;
+    aspect-ratio: 308 / 560;
     overflow: hidden;
     background: var(--panel);
   }
@@ -2637,7 +2641,6 @@ h1:focus {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center 18%;
     animation: art-in 0.3s var(--ease);
   }
 
