@@ -1774,7 +1774,8 @@ h1:focus {
 }
 
 @media (min-width: 900px) {
-  #root {
+  /* Solo donde la página no se desplaza: con alto fijo, la barra se despega al bajar más de una pantalla. */
+  #root:has(> .select, > .pool-editor) {
     height: 100dvh;
   }
 
@@ -2570,7 +2571,6 @@ h1:focus {
   display: flex;
   justify-content: center;
   gap: 28px;
-  margin: 0 -16px -40px;
   padding: 8px 16px;
   background: rgb(10 22 30 / 0.94);
   backdrop-filter: blur(10px);
@@ -2812,11 +2812,6 @@ h1:focus {
     padding: 56px 32px 44px;
   }
 
-  .draft-strip {
-    grid-column: 1 / -1;
-    margin: 0 -32px -40px;
-  }
-
   /* Sin pick ni pool no hay explicación: el ranking ocupa su lugar, a una medida legible. */
   .result-hero + .ranking {
     grid-column: 1 / -1;
@@ -2824,26 +2819,20 @@ h1:focus {
   }
 }
 
-/* Resultado a todo el ancho: nota fija a la izquierda, ranking al centro, explicación a la derecha. */
+/* Resultado a todo el ancho: nota fija a la izquierda, explicación al centro, ranking a la derecha. */
 @media (min-width: 1280px) {
   .result {
     grid-template:
-      'strip strip strip' auto
       'hero verdict ranking' auto / clamp(260px, 20vw, 400px) minmax(0, 2.1fr) minmax(0, 1fr);
     gap: 36px clamp(32px, 3vw, 56px);
     max-width: none;
-    padding-inline: clamp(24px, 3vw, 56px);
-  }
-
-  .draft-strip {
-    grid-area: strip;
-    margin: 0 calc(-1 * clamp(24px, 3vw, 56px));
+    padding: 36px clamp(24px, 3vw, 56px) 40px;
   }
 
   .result-hero {
     grid-area: hero;
     position: sticky;
-    top: calc(var(--bar) + 90px);
+    top: calc(var(--bar) + 87px); /* debajo de la barra y de la franja */
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     align-self: start;
@@ -2877,6 +2866,27 @@ h1:focus {
 
   .result-hero + .ranking {
     grid-column: verdict / -1;
+  }
+}
+
+/* Desde aquí la franja entra en la barra, entre los modos y la etiqueta de la demo. */
+@media (min-width: 1360px) {
+  .draft-strip {
+    position: fixed;
+    top: 0;
+    left: max(50%, 766px);
+    z-index: 31;
+    height: calc(var(--bar) - 1px);
+    align-items: center;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    border: 0;
+    transform: translateX(-50%);
+  }
+
+  .result-hero {
+    top: calc(var(--bar) + 36px);
   }
 }
 
