@@ -92,14 +92,22 @@ export async function loadState(path: string): Promise<State> {
   try {
     await pipeline(createReadStream(path), createGunzip(), async (source: AsyncIterable<Buffer>) => {
       const decoder = new StringDecoder('utf8');
-      let rest = '';
+      let open: string[] = []; // trozos de la línea en curso: volver a unirlos en cada bloque sería cuadrático
+      const close = () => {
+        const line = open.join('');
+        open = [];
+        if (line) onLine(line);
+      };
       for await (const chunk of source) {
-        const parts = (rest + decoder.write(chunk)).split('\n');
-        rest = parts.pop()!;
-        for (const p of parts) if (p) onLine(p);
+        const [first, ...more] = decoder.write(chunk).split('\n');
+        open.push(first!);
+        for (const part of more) {
+          close();
+          open.push(part);
+        }
       }
-      rest += decoder.end();
-      if (rest) onLine(rest);
+      open.push(decoder.end());
+      close();
     });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();
