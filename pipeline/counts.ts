@@ -15,11 +15,13 @@ export interface Counts {
   item: Record<string, WL>; // `${a}|${role}|${item}`
   answer: Record<string, WL>; // `${a}|${role}|${item}|${b}`: ítem de ITEM_CATS, b = cualquier enemigo
   phase: Record<string, WL>; // `${a}|${role}|${fase}`, fase según la duración (phaseOf)
+  rune: Record<string, WL>; // `${a}|${role}|${runa clave}|${árbol secundario}`
+  spell: Record<string, WL>; // `${a}|${role}|${hechizo}|${hechizo}`, de menor a mayor id
   lead?: Record<string, number[]>; // `${a}|${role}|${b}`, b = rival del mismo rol: partidas, suma y suma de cuadrados de la ventaja
 }
 
 export function emptyCounts(): Counts {
-  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {}, phase: {} };
+  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {}, phase: {}, rune: {}, spell: {} };
 }
 
 export function comparePatch(a: string, b: string): number {
@@ -95,6 +97,17 @@ export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat
     }
   }
 
+  if (m.setup) {
+    for (const side of ['blue', 'red'] as const) {
+      const w = m.blueWin === (side === 'blue') ? 1 : 0;
+      for (const r of ROLES) {
+        const { runes, spells } = m.setup[side][r];
+        bump(c.rune, `${m[side][r]}|${r}|${runes}`, 1, w);
+        bump(c.spell, `${m[side][r]}|${r}|${spells}`, 1, w);
+      }
+    }
+  }
+
   if (m.lead) {
     c.lead ??= {};
     for (const r of ROLES) {
@@ -112,8 +125,8 @@ export function mergeCounts(list: Counts[]): Counts {
   for (const c of list) {
     out.games += c.games;
     if (c.patch !== '' && (out.patch === '' || comparePatch(c.patch, out.patch) > 0)) out.patch = c.patch;
-    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer', 'phase'] as const) {
-      for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // item, answer y phase faltan en estados viejos
+    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer', 'phase', 'rune', 'spell'] as const) {
+      for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // de item en adelante faltan en estados viejos
     }
     for (const [id, v] of Object.entries(c.jungle ?? {})) addTo(out.jungle, id, v); // falta en estados viejos
     for (const [key, v] of Object.entries(c.perf ?? {})) addTo(out.perf, key, v);

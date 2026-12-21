@@ -12,10 +12,17 @@ export interface ParsedMatch {
   lead?: Record<Role, number>;
   jungle?: { blue: JungleProfile; red: JungleProfile }; // falta si Riot no da los datos
   players?: { blue: Record<Role, Player>; red: Record<Role, Player> }; // falta si Riot no da los datos
+  setup?: { blue: Record<Role, Setup>; red: Record<Role, Setup> }; // falta si Riot no da los datos
 }
 
 /** Lo que armó y lo que hizo un jugador; `perf` sigue el orden de PERF_STATS, por minuto. */
 export interface Player { items: number[]; perf: number[] }
+
+/** Con qué entró a la partida, en ids de Riot. */
+export interface Setup {
+  runes: string; // `${runa clave}|${árbol secundario}`
+  spells: string; // los dos hechizos de menor a mayor id: la tecla en que van no importa
+}
 
 // Escudos propios no vienen aparte: entran en damageSelfMitigated.
 export const PERF_STATS = [
@@ -56,6 +63,17 @@ function parsePlayer(p: Record<string, unknown>, minutes: number): Player | null
   return perf.every(Number.isFinite) ? { items: [...new Set(items)], perf } : null;
 }
 
+function parseSetup(p: Record<string, unknown>): Setup | null {
+  const styles = isObj(p.perks) && Array.isArray(p.perks.styles) ? p.perks.styles.filter(isObj) : [];
+  const primary = styles.find((s) => s.description === 'primaryStyle');
+  const keystone = Array.isArray(primary?.selections) && isObj(primary.selections[0]) ? primary.selections[0].perk : undefined;
+  const second = styles.find((s) => s.description === 'subStyle')?.style;
+  const spells = [p.summoner1Id, p.summoner2Id];
+  // Riot pone 0 cuando el jugador no eligió.
+  if (![keystone, second, ...spells].every((v) => Number.isInteger(v) && (v as number) > 0)) return null;
+  return { runes: `${keystone}|${second}`, spells: (spells as number[]).sort((a, b) => a - b).join('|') };
+}
+
 function leadOf(early: Record<'blue' | 'red', Partial<Record<Role, number>>>): Record<Role, number> | null {
   const { blue: b, red: r } = early;
   if (!ROLES.every((role) => b[role] !== undefined && r[role] !== undefined)) return null;
@@ -83,6 +101,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
   const early: Record<'blue' | 'red', Partial<Record<Role, number>>> = { blue: {}, red: {} };
   const jungle: { blue?: JungleProfile | null; red?: JungleProfile | null } = {};
   const players: { blue: Partial<Record<Role, Player | null>>; red: Partial<Record<Role, Player | null>> } = { blue: {}, red: {} };
+  const setup: { blue: Partial<Record<Role, Setup | null>>; red: Partial<Record<Role, Setup | null>> } = { blue: {}, red: {} };
   let blueWin: boolean | undefined;
   for (const p of participants) {
     if (!isObj(p) || !isRole(p.teamPosition) || typeof p.win !== 'boolean') return null;
@@ -93,6 +112,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     side[p.teamPosition] = String(p.championId);
     if (p.teamPosition === 'JUNGLE') jungle[p.teamId === 100 ? 'blue' : 'red'] = parseJungle(p);
     players[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parsePlayer(p, seconds / 60);
+    setup[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parseSetup(p);
     const c = isObj(p.challenges) ? p.challenges : {};
     const cs = p.teamPosition === 'JUNGLE' ? c.jungleCsBefore10Minutes : c.laneMinionsFirst10Minutes;
     if (typeof cs === 'number' && Number.isFinite(cs)) early[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = cs;
@@ -121,6 +141,9 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     ...(jungle.blue && jungle.red && { jungle: { blue: jungle.blue, red: jungle.red } }),
     ...(ROLES.every((r) => players.blue[r] && players.red[r]) && {
       players: players as { blue: Record<Role, Player>; red: Record<Role, Player> },
+    }),
+    ...(ROLES.every((r) => setup.blue[r] && setup.red[r]) && {
+      setup: setup as { blue: Record<Role, Setup>; red: Record<Role, Setup> },
     }),
   };
 }

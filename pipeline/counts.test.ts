@@ -46,6 +46,24 @@ describe('counts', () => {
     expect(mergeCounts([c, old as typeof c]).answer['266|TOP|3075|81']).toEqual([2, 2]);
   });
 
+  it('counts runes and summoner spells of both sides, also merging states without them', () => {
+    const team = (runes: string) => {
+      const p = { runes, spells: '4|12' };
+      return { TOP: p, JUNGLE: p, MIDDLE: p, BOTTOM: p, UTILITY: p };
+    };
+    const c = emptyCounts();
+    addMatch(c, { ...match(), setup: { blue: team('8010|8400'), red: team('8437|8000') } });
+    addMatch(c, { ...match(), setup: { blue: team('8010|8400'), red: team('8437|8000') } });
+    expect(c.rune['266|TOP|8010|8400']).toEqual([2, 2]);
+    expect(c.rune['122|TOP|8437|8000']).toEqual([2, 0]);
+    expect(c.spell['122|TOP|4|12']).toEqual([2, 0]);
+    const old: Partial<typeof c> = emptyCounts();
+    delete old.rune; delete old.spell;
+    const merged = mergeCounts([old as typeof c, c]);
+    expect(merged.rune).toEqual(c.rune);
+    expect(merged.spell).toEqual(c.spell);
+  });
+
   it('counts each champion in the phase of the game length', () => {
     expect([24.9, 25, 31.9, 32].map(phaseOf)).toEqual([0, 1, 1, 2]);
     const c = emptyCounts();
