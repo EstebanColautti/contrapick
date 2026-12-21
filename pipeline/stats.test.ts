@@ -35,6 +35,12 @@ describe('formulas', () => {
     expect(Math.abs(estimateK(pairs) - 625) / 625).toBeLessThan(0.05);
   });
 
+  it('estimateK takes the variance of the measure', () => {
+    const pairs = Array.from({ length: 10 }, (_, i) => ({ g: 1_000_000, d: i % 2 ? 0.2 : -0.2, noise: 100 }));
+    expect(Math.abs(estimateK(pairs, 100) - 2500) / 2500).toBeLessThan(0.01);
+    expect(estimateK([{ g: 40, d: 8, noise: 16 }], 0)).toBe(K_RANGE[0]); // sin varianza no hay nada que suavizar
+  });
+
   it('estimateK clamps', () => {
     expect(estimateK([{ g: 100, d: 0, noise: 0.25 }, { g: 50, d: 0, noise: 0.25 }])).toBe(20000);
     expect(estimateK([])).toBe(20000);
@@ -246,6 +252,58 @@ describe('buildPublished', () => {
     const without = build(c).meta;
     expect(without.items).toBeUndefined();
     expect(without.kit!['1|MIDDLE']!.builds).toBeUndefined();
+  });
+
+  describe('lead', () => {
+    // Ventaja de a (1) sobre b (2) en MIDDLE: g partidas, suma y suma de cuadrados.
+    const withLead = (v: number[]): Counts => {
+      const c = base();
+      c.lead = { '1|MIDDLE|2': v, '2|MIDDLE|1': [v[0]!, -v[1]!, v[2]!] };
+      return c;
+    };
+    // 40 partidas con ventaja media +8 y desviación 4: sumSq = 40 · (64 + 16).
+    const spread = [40, 320, 3200];
+
+    it('shrinks the mean toward 0 and keeps it antisymmetric', () => {
+      const { MIDDLE } = build(withLead(spread)).roles;
+      const v = MIDDLE.lead!['1']!['2']!;
+      expect(v).toBeGreaterThan(0);
+      expect(v).toBeLessThan(8);
+      expect(MIDDLE.lead!['2']!['1']).toBe(-v);
+      expect(Math.round(v * 10)).toBeCloseTo(v * 10, 9); // 0,1
+    });
+
+    it('stays antisymmetric after rounding a .x5 value', () => {
+      const { MIDDLE } = build(withLead([40, 2.5 * 40, 40 * (6.25 + 25)])).roles;
+      for (const [a, row] of Object.entries(MIDDLE.lead!)) {
+        for (const [b, x] of Object.entries(row)) expect(MIDDLE.lead![b]![a]).toBe(-x);
+      }
+    });
+
+    it.each([
+      ['zero variance', [40, 320, 2560]],
+      ['all zero', [40, 0, 0]],
+      ['one game', [1, 8, 64]],
+      ['two games', [2, 16, 128]],
+    ])('no NaN or Infinity with %s', (_, v) => {
+      const out = build(withLead(v));
+      expect(JSON.stringify(out)).not.toMatch(/null|NaN|Infinity/);
+      if (v[1] !== 0 && v[0]! >= 20) expect(out.roles.MIDDLE.lead!['1']!['2']).toBeGreaterThan(0);
+    });
+
+    it('ignores pairs under PAIR_MIN_GAMES', () => {
+      expect(build(withLead([19, 152, 1520])).roles.MIDDLE.lead).toBeUndefined();
+    });
+
+    it('publishes nothing without lead counts', () => {
+      for (const r of ROLES) expect(build(base()).roles[r]).not.toHaveProperty('lead');
+    });
+
+    it('trusts a consistent lead more than a noisy one', () => {
+      const quiet = build(withLead([40, 320, 2560 + 40])).roles.MIDDLE.lead!['1']!['2']!;
+      const loud = build(withLead([40, 320, 2560 + 40 * 400])).roles.MIDDLE.lead!['1']!['2']!;
+      expect(loud).toBeLessThanOrEqual(quiet);
+    });
   });
 
   it('empty counts produce no NaN and every role', () => {

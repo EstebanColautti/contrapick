@@ -102,6 +102,27 @@ describe('scoreDraft', () => {
     expect(r.best.value).toBeCloseTo(2.5, 9);
   });
 
+  describe('lead', () => {
+    const withLead = (m: Meta, lead: RoleData['lead']) => scoreDraft(draft(), m, data({ base: { '20': 1 }, lead }))!;
+    const m = (): Meta => ({ ...meta({ '20': 500 }), K: { base: 100, lane: 100, vs: 100, syn: 100 } });
+
+    test('is a coach factor on the lane rival that does not move the value while its weight is 0', () => {
+      const r = withLead(m(), { '20': { '7': 6, '8': 9 } });
+      expect(r.best.factors.filter((f) => f.kind === 'lead')).toEqual([{ kind: 'lead', points: 0, raw: 6, champ: '7', role: 'MIDDLE' }]);
+      expect(r.best.value).toBe(withLead(m(), undefined).best.value);
+      expect(r.best.se).toBe(withLead(m(), undefined).best.se);
+      expect(r.best.se).toBeGreaterThan(0);
+    });
+
+    test('no factor without data or against nobody', () => {
+      expect(withLead(m(), undefined).best.factors.map((f) => f.kind)).toEqual(['base']);
+      const d = draft();
+      d.red.MIDDLE = null;
+      const r = scoreDraft(d, m(), data({ base: { '20': 1 }, lead: { '20': { '7': 6 } } }))!;
+      expect(r.best.factors.map((f) => f.kind)).toEqual(['base']);
+    });
+  });
+
   test('empty slots are skipped', () => {
     const d = draft();
     d.blue.TOP = null;

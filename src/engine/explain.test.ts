@@ -292,6 +292,65 @@ describe('ranking', () => {
   });
 });
 
+describe('lead', () => {
+  const lead = (raw: number): Factor => ({ kind: 'lead', raw, points: 0, champ: '2' });
+  const run2 = (factors: Factor[], role: 'TOP' | 'MIDDLE' | 'BOTTOM' | 'UTILITY' | 'JUNGLE' = 'TOP', guide?: Guide, limits = PICK_LIMITS) => {
+    const e = explain({ candidate: cand(factors), guide, meta, met: met(), role }, limits);
+    return { pros: texts(e.pros), cons: texts(e.cons), note: e.note };
+  };
+
+  test('a lead of 4 or more goes to pros, a deficit to cons, with a natural sentence', () => {
+    expect(run2([lead(7.6)]).pros).toEqual(['Suele llegar a los 10 minutos con 8 súbditos de ventaja sobre Jinx']);
+    expect(run2([lead(-4)]).cons).toEqual(['Suele llegar a los 10 minutos con 4 súbditos menos que Jinx']);
+    expect(run2([lead(-4)]).pros).toEqual([]);
+  });
+
+  test('under 4 says nothing', () => {
+    expect(run2([lead(3.9)])).toMatchObject({ pros: [], cons: [] });
+    expect(run2([lead(-3.9)])).toMatchObject({ pros: [], cons: [] });
+  });
+
+  test('the text fits the role', () => {
+    expect(run2([lead(6)], 'BOTTOM').pros[0]).toMatch(/^Su línea suele llegar a los 10 minutos con 6 súbditos de ventaja sobre la línea con Jinx$/);
+    expect(run2([lead(-6)], 'UTILITY').cons[0]).toMatch(/^Su línea .* 6 súbditos menos que la línea con Jinx$/);
+    expect(run2([lead(6)], 'JUNGLE').pros[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla más que Jinx');
+    expect(run2([lead(-6)], 'JUNGLE').cons[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla menos que Jinx');
+    for (const role of ['TOP', 'MIDDLE', 'BOTTOM', 'UTILITY', 'JUNGLE'] as const) expect(run2([lead(-6)], role).cons.join()).not.toContain('-');
+  });
+
+  test('without a lane rival there is no line', () => {
+    expect(run2([{ kind: 'lead', raw: 9, points: 0 }])).toMatchObject({ pros: [], cons: [] });
+  });
+
+  test('a lane matchup that says the opposite hides it, one that agrees comes first', () => {
+    expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Jinx (-2,0 %)'] });
+    expect(run2([lead(9), stat('lane', 2, '2')]).pros).toEqual([
+      'Buen matchup contra Jinx (+2,0 % de winrate)', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx',
+    ]);
+  });
+
+  test('comes after guide tips and before the generic range line', () => {
+    const guide: Guide = { plan: 'x', good: [{ when: 'laneMelee', text: 'Castiga a {who}.' }], bad: [] };
+    const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;
+    const candidate = cand([{ kind: 'lead', raw: 9, points: 0, champ: '1' }], false, '2');
+    const e = explain({ candidate, guide, meta: rangeMeta, met: met({ laneMelee: ['1'] }), role: 'TOP' }, { pros: 5, cons: 2 });
+    expect(texts(e.pros)).toEqual([
+      'Castiga a Zed', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Zed',
+      'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe',
+    ]);
+  });
+
+  test('a weighted lead is not a scored factor and no line repeats it', () => {
+    const e = run2([{ ...lead(9), points: 5 }]);
+    expect(e.pros).toEqual(['Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx']);
+  });
+
+  test('does not leak into the ranking as a repeated generic line', () => {
+    const out = explainRanking([cand([lead(9)]), cand([lead(9)])], meta, met(), () => undefined, 'TOP');
+    expect(out.map((e) => texts(e.pros).length)).toEqual([1, 1]);
+  });
+});
+
 describe('range', () => {
   // Zed (1) cuerpo a cuerpo y Jinx (2) a distancia, como en attributes.json.
   const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;

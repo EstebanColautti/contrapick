@@ -105,6 +105,33 @@ describe('splitByTime', () => {
   });
 });
 
+describe('splitByTime with lead', () => {
+  it('removes the lead of each fold from its counts', () => {
+    const days: Record<string, DayState> = {};
+    for (let i = 1; i <= 9; i++) {
+      const matches = simulate(50, i).map((m) => ({ ...m, lead: { TOP: 3, JUNGLE: -2, MIDDLE: 0, BOTTOM: 5, UTILITY: 5 } }));
+      days[date(i)] = dayOf(matches);
+    }
+    const b = splitByTime({ version: 1, days }, 3);
+    expect(Object.keys(b.testCounts.lead!).length).toBeGreaterThan(0);
+    for (let f = 0; f < FOLDS; f++) {
+      const fold = b.calib.filter((_, i) => i % FOLDS === f);
+      const d = fold[0]!;
+      const key = `${d.blue.TOP}|TOP|${d.red.TOP}`;
+      const same = fold.filter((x) => x.blue.TOP === d.blue.TOP && x.red.TOP === d.red.TOP).length;
+      const other = fold.filter((x) => x.red.TOP === d.blue.TOP && x.blue.TOP === d.red.TOP).length;
+      const before = b.testCounts.lead![key]!;
+      const after = b.calibCounts[f]!.lead![key] ?? [0, 0, 0];
+      expect(after).toEqual([before[0]! - same - other, before[1]! - 3 * same + 3 * other, before[2]! - 9 * (same + other)]);
+    }
+  });
+
+  it('old state without lead keeps working', () => {
+    const b = splitByTime(state(() => 50), 3);
+    expect(b.calibCounts.every((c) => c.lead === undefined || Object.keys(c.lead).length === 0)).toBe(true);
+  });
+});
+
 describe('backtest', () => {
   const big = state(() => 450);
 
@@ -193,6 +220,7 @@ describe('backtest propose', () => {
     expect(Object.keys(p.weights).sort()).toEqual([...FEATURES].sort());
     for (const v of Object.values(p.weights)) expect(Number.isFinite(v) && v >= 0).toBe(true);
     expect(p.weights.enemyShields).toBeGreaterThan(0); // columna sin variación: no cae a cero
+    expect(p.weights.lead).toBe(0); // sin ventaja en los datos se queda en su peso actual
     expect(Number.isFinite(p.gain) && p.gainSe > 0).toBe(true);
   });
 

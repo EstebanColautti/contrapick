@@ -1,5 +1,5 @@
 import rawGuides from '../data/guides.json';
-import { BASE_TEXTS, NEUTRAL_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { BASE_TEXTS, LEAD_TEXTS, NEUTRAL_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
@@ -23,6 +23,7 @@ export interface Explanation {
 export interface Limits { pros: number; cons: number }
 
 export const EXPLAIN_MIN = 0.3; // |points| mínimo para mencionar un factor
+const LEAD_MIN = 4; // súbditos de ventaja que vale la pena nombrar
 export const PICK_LIMITS: Limits = { pros: 3, cons: 2 };
 export const ROW_LIMITS: Limits = { pros: 2, cons: 1 };
 const MAX_NAMES = 3;
@@ -144,13 +145,14 @@ export function explain(
   const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
   const relevant = factors
     // 'counters' negativo: el candidato sufre una amenaza; no hay texto para eso.
-    .filter((f) => f.kind !== 'base' && Math.abs(f.points) >= EXPLAIN_MIN
+    .filter((f) => f.kind !== 'base' && f.kind !== 'lead' && Math.abs(f.points) >= EXPLAIN_MIN
       && !(f.hit?.effect === 'counters' && f.points < 0))
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
 
   // Una condición con consejo a favor y en contra (p. ej. contra rango) solo la decide el factor medido.
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
   const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
+  const leadF = factors.find((f) => f.kind === 'lead');
   const side = (tips: Tip[], good: boolean, limit: number): Line[] => {
     const met_ = [...tips]
       .map((t) => (role === 'JUNGLE' && t.when.startsWith('lane') ? inJungle(t) : t))
@@ -182,11 +184,18 @@ export function explain(
     });
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
+    const laneClash = laneRaw !== 0 && laneRaw > 0 !== good;
     const contradicts = (when: Condition) => (when.startsWith('lane')
-      ? laneRaw === 0 ? twoSided.has(when) : laneRaw > 0 !== good
+      ? laneRaw === 0 ? twoSided.has(when) : laneClash
       : twoSided.has(when));
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when)).map((t) => tipLine(t, met[t.when]!));
-    // La línea genérica de alcance va al final y solo si ningún consejo ni otra fila ya dijo lo mismo.
+    // Líneas genéricas al final, en este orden: la ventaja medida y el alcance. Ganar la línea y perder
+    // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde.
+    const raw = leadF?.raw ?? 0;
+    if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good && !laneClash) {
+      rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
+    }
+    // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
     if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {

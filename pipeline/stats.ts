@@ -42,7 +42,8 @@ export function shrink(g: number, k: number): number {
 }
 
 // `noise` es lo que valdría g·d² solo por azar; τ² es la varianza del efecto real que queda al restarlo.
-export function estimateK(deltas: { g: number; d: number; noise: number }[]): number {
+// `variance` es la de una partida (0,25 en victorias): K = varianza / τ².
+export function estimateK(deltas: { g: number; d: number; noise: number }[], variance = 0.25): number {
   let sumG = 0;
   let excess = 0;
   for (const { g, d, noise } of deltas) {
@@ -51,7 +52,7 @@ export function estimateK(deltas: { g: number; d: number; noise: number }[]): nu
   }
   if (sumG === 0) return K_RANGE[1];
   const tau2 = Math.max(1e-6, excess / sumG);
-  return Math.min(K_RANGE[1], Math.max(K_RANGE[0], 0.25 / tau2));
+  return Math.min(K_RANGE[1], Math.max(K_RANGE[0], variance / tau2));
 }
 
 type Table = 'lane' | 'vs' | 'syn';
@@ -67,6 +68,8 @@ interface Pair { table: Table; role: Role; a: ChampId; b: ChampId; roleB?: Role;
 
 // Centésimas: un draft suma ocho matchups y sinergias, y redondearlos más los borraría.
 const round2 = (x: number): number => Math.round(x * 100) / 100 + 0; // +0 evita -0
+// Simétrico: Math.round(-2.5) y Math.round(2.5) no son opuestos, y la tabla de ventaja debe serlo.
+const round1 = (x: number): number => Math.sign(x) * Math.round(Math.abs(x) * 10) / 10 + 0;
 
 export function buildPublished(
   c: Counts,
@@ -145,6 +148,25 @@ export function buildPublished(
     } else {
       (rd[p.table][p.a] ??= {})[p.b] = v;
     }
+  }
+
+  // Ventaja media de súbditos a los 10 minutos, suavizada hacia 0 con la varianza propia de la medida.
+  const leads: { role: Role; a: ChampId; b: ChampId; g: number; mean: number; noise: number }[] = [];
+  let within = 0; // suma de cuadrados dentro de cada par
+  let freedom = 0;
+  for (const [key, [g = 0, sum = 0, sumSq = 0]] of Object.entries(c.lead ?? {})) {
+    if (g < PAIR_MIN_GAMES) continue;
+    const [a, role, b] = key.split('|') as [ChampId, Role, ChampId];
+    if (!known(a) || !known(b)) continue;
+    const ss = Math.max(0, sumSq - (sum * sum) / g);
+    within += ss;
+    freedom += g - 1;
+    leads.push({ role, a, b, g, mean: sum / g, noise: ss / (g - 1) });
+  }
+  const leadK = estimateK(leads.map((p) => ({ g: p.g, d: p.mean, noise: p.noise })), freedom > 0 ? within / freedom : 0);
+  for (const p of leads) {
+    const v = round1(p.mean * shrink(p.g, leadK));
+    if (v !== 0) ((roles[p.role].lead ??= {})[p.a] ??= {})[p.b] = v;
   }
 
   const jungle: Record<ChampId, JungleProfile> = {};

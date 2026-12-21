@@ -32,6 +32,15 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
   },
 };
 
+// Ventaja a los 10 minutos: súbditos de línea (top y mid), del dúo (ADC y soporte) o monstruos de jungla.
+// `n` es un entero de 4 o más, así que el plural siempre aplica.
+export const LEAD_TEXTS = (role: Role, ahead: boolean, n: number, who: string): string => {
+  const more = ahead ? `${n} súbditos de ventaja sobre` : `${n} súbditos menos que`;
+  if (role === 'JUNGLE') return `Suele llegar a los 10 minutos con ${n} monstruos de jungla ${ahead ? 'más' : 'menos'} que ${who}`;
+  if (role === 'BOTTOM' || role === 'UTILITY') return `Su línea suele llegar a los 10 minutos con ${more} la línea con ${who}`;
+  return `Suele llegar a los 10 minutos con ${more} ${who}`;
+};
+
 // Alcance base propio y del rival de línea. Los soportes no toman súbditos: hostigan.
 export const RANGE_TEXTS = {
   good: (own: number, other: number, who: string, lastHit: boolean) => `Pega desde ${own} de alcance contra ${other} de ${who}: ${lastHit ? 'castiga cada último golpe' : 'hostiga sin recibir golpes de vuelta'}`,

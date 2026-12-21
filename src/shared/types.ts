@@ -52,6 +52,8 @@ export interface RoleData {
   lane: Record<ChampId, Record<ChampId, number>>; // delta en puntos contra el rival de línea
   vs: Record<ChampId, Record<ChampId, number>>; // delta contra otro enemigo (cualquier rol)
   syn: Record<ChampId, Partial<Record<Role, Record<ChampId, number>>>>; // aliado por rol
+  // Súbditos de ventaja a los 10 minutos contra el rival del rol (en BOTTOM y UTILITY, la del dúo; en JUNGLE, de jungla).
+  lead?: Record<ChampId, Record<ChampId, number>>;
 }
 export interface ChampAttrs {
   ap: number; // 0..1, proporción de daño mágico

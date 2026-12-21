@@ -30,6 +30,13 @@ describe('features', () => {
     expect(value(match, roles, 'vs')).toBe(1);
   });
 
+  it('counts the lead like the lane, once per side, and zero without data', () => {
+    const roles = emptyRoles();
+    expect(value(match, roles, 'lead')).toBe(0);
+    roles.TOP.lead = { '1': { '6': 6 }, '6': { '1': -6 } };
+    expect(value(match, roles, 'lead')).toBe(6);
+  });
+
   it('swapping sides flips every sign', () => {
     const named = {
       off_role: 0,

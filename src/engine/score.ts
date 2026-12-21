@@ -9,9 +9,9 @@ import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 
 export interface Factor {
-  kind: 'lane' | 'vs' | 'syn' | 'base' | 'rule';
+  kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule';
   points: number; // aporte ponderado; la suma de todos es `value`
-  raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base)
+  raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base) o súbditos de ventaja (lead)
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
   hit?: RuleHit;
@@ -115,7 +115,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     if (!K) return 0;
     let variance = 0;
     for (const f of factors) {
-      if (f.kind === 'rule') continue;
+      if (f.kind === 'rule' || f.kind === 'lead') continue; // lead no tiene K
       let g = games(champ);
       if (f.kind !== 'base') {
         const total = totals[f.role!]!;
@@ -134,6 +134,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     for (const [role, enemy] of enemies) {
       const kind = role === playerRole ? 'lane' : 'vs';
       addStat(kind, data[kind][champ]?.[enemy], { champ: enemy, role });
+      if (kind === 'lane') addStat('lead', data.lead?.[champ]?.[enemy], { champ: enemy, role });
     }
     for (const [role, ally] of allies) {
       addStat('syn', data.syn[champ]?.[role]?.[ally], { champ: ally, role });
