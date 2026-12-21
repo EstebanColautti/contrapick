@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { playsRole } from '../engine/roles';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
+import { ChampPanel } from './ChampPanel';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
 import { ChampArt, ChampImage } from './ChampImage';
 import { matches, sortedByName } from './champions';
@@ -320,6 +321,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
             onTogglePool={togglePool}
           />
         </div>
+        <ChampPanel meta={meta} draft={draft} champ={shown ?? null} />
       </div>
 
       <TeamColumn side="red" team={draft.red} meta={meta} player={draft.playerSide === 'red' ? player : null} hidden={hidden.red} />
