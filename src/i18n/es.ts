@@ -201,7 +201,9 @@ export const UI = {
   bansTitle: 'Bans',
   outOf: 'de 5',
   verdict: (grade: number) =>
-    grade >= 4.5 ? 'Encaje ideal' : grade >= 3.5 ? 'Buen encaje' : grade >= 2 ? 'Encaje discutible' : 'Otros encajaban mucho mejor',
+    grade >= 5 ? 'Encaje perfecto' : grade >= 4.5 ? 'Encaje excelente' : grade >= 3.5 ? 'Buen encaje' : grade >= 2 ? 'Encaje discutible' : 'Otros encajaban mucho mejor',
+  bestAvailable: 'Era el mejor disponible: nadie encajaba perfecto.',
+  noPerfect: (grade: string) => `Nadie encajaba perfecto: el mejor llegaba a ${grade}.`,
   whyTitle: 'Por qué',
   lineupsTitle: 'El draft',
   poolTitle: 'Tu pool',
@@ -229,7 +231,7 @@ export const UI = {
   // Por separado de la nota: qué tan bien le va al campeón en general.
   strength: (winrate: number) =>
     winrate >= 51.5 ? 'Muy fuerte' : winrate >= 50.5 ? 'Fuerte' : winrate > 49.5 ? 'Promedio' : winrate > 48.5 ? 'Flojo' : 'Muy flojo',
-  strengthNote: 'La nota mide qué tan bien encaja en este draft. La fuerza general del campeón va aparte.',
+  strengthNote: 'La nota mide qué tan bien encaja en este draft, y el 5 es un encaje perfecto. La fuerza general del campeón va aparte.',
   pros: 'A favor',
   cons: 'En contra',
   buildLabel: 'Ítem',

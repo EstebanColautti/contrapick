@@ -10,6 +10,11 @@ export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, e
 // Notas por punto de winrate de diferencia. Con 2, la mediana de los campeones del rol queda cerca de 3;
 // con 1, unos 39 por draft pasaban de 3,5, porque el encaje varía menos que el valor con la fuerza incluida.
 export const GRADE_SLOPE = 2.0;
+// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 67 000 partidas lo
+// alcanza el mejor de ~1 de cada 6 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
+// Con más datos los encajes se separan más: volver a medirlo.
+export const PERFECT_FIT = 1.5;
+export const CEILING_SLOPE = 1.0;
 // Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
 // todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
 export const TIE_SE = 0.3;

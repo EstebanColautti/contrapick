@@ -3,7 +3,7 @@ import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import {
-  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
+  ANSWER_CUTS, CEILING_SLOPE, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, PERFECT_FIT, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
@@ -95,8 +95,11 @@ export function available(draft: Draft, meta: Meta): ChampId[] {
   return Object.keys(meta.champions).filter((c) => !taken.has(c));
 }
 
+const ceilingOf = (value: number): number => 5 - Math.max(0, PERFECT_FIT - value) * CEILING_SLOPE;
+
+/** Lo que se aleja de la referencia, con un tope: ni el mejor llega a 5,0 si no encaja perfecto. */
 export function gradeOf(value: number, refValue: number): number {
-  const grade = Math.min(5, Math.max(0, 5 - (refValue - value) * GRADE_SLOPE));
+  const grade = Math.max(0, Math.min(ceilingOf(value), ceilingOf(refValue) - (refValue - value) * GRADE_SLOPE));
   return Math.round(grade * 10 + 1e-9) / 10; // 1e-9: un x.x5 exacto no debe bajar por la coma flotante
 }
 

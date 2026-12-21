@@ -166,7 +166,7 @@ describe('generateDraft', () => {
 });
 
 describe('integration', () => {
-  test('a generated draft gets a ranking, best pick grades 5.0 and every top-5 candidate has an explanation', () => {
+  test('a generated draft gets a ranking, nobody grades above the best and every top-5 candidate has an explanation', () => {
     const meta = makeMeta(80);
     for (let seed = 0; seed < 10; seed++) {
       const draft = generateDraft(meta, mulberry32(seed));
@@ -176,7 +176,7 @@ describe('integration', () => {
       const data: RoleData = { role: draft.playerRole, base, lane: {}, vs: {}, syn: {} };
       const ranking = scoreDraft(draft, meta, data)!;
       expect(ranking).not.toBeNull();
-      expect(gradePick(ranking, ranking.best.champ).grade).toBe(5);
+      expect(gradePick(ranking, ranking.best.champ).grade).toBe(Math.max(...ranking.eligible.map((c) => c.grade)));
       for (const e of explainRanking(ranking.eligible.slice(0, 5), meta, metConditions(draft, meta))) {
         expect(e.pros.length > 0 || e.cons.length > 0 || e.plan !== null || e.note !== null).toBe(true);
       }
