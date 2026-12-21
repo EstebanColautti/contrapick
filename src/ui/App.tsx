@@ -5,7 +5,6 @@ import { scoreDraft, type Ranking } from '../engine/score';
 import { UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role } from '../shared/types';
 import { ChampSelect } from './ChampSelect';
-import { Footer } from './Footer';
 import { loadMeta, loadRole, NoDataError } from './loadData';
 import { isEmptyPool, loadPool, loadUsePool, savePool, saveUsePool, type Pool } from './pool';
 import { PoolEditor } from './PoolEditor';
@@ -191,7 +190,6 @@ export function App({ seed }: { seed?: number }) {
           onBack={backToSetup}
         />
       )}
-      {screen.kind !== 'pick' && <Footer />}
     </>
   );
 }
