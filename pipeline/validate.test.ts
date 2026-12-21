@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../src/engine/rng';
 import { ROLES, type ChampId, type ChampInfo, type Meta, type Role, type RoleData } from '../src/shared/types';
-import { emptyCounts } from './counts';
 import type { ParsedMatch } from './parse';
-import { FEATURES, features, logistic, validate } from './validate';
+import { FEATURES, features, logistic } from './validate';
 
 // Ids sin atributos: las reglas no distinguen a un campeón de otro.
 const champions: Record<ChampId, ChampInfo> = Object.fromEntries(
@@ -61,43 +60,5 @@ describe('logistic', () => {
     const { coef } = logistic([[1, 0], [1, 0], [1, 0]], [true, false, true]);
     expect(coef[0]).toBeCloseTo(Math.log(2), 4);
     expect(coef[1]).toBe(0);
-  });
-});
-
-describe('validate', () => {
-  // Cada rol tiene 10 campeones; `strength` es el efecto real del campeón, en log-odds.
-  const simulate = (n: number, spread: number): ParsedMatch[] => {
-    const rng = mulberry32(9);
-    const strength = Array.from({ length: 50 }, () => (rng() < 0.5 ? -spread : spread));
-    return Array.from({ length: n }, () => {
-      const blue = {} as Record<Role, ChampId>;
-      const red = {} as Record<Role, ChampId>;
-      let z = 0;
-      for (const [i, r] of ROLES.entries()) {
-        const a = Math.floor(rng() * 10);
-        const b = (a + 1 + Math.floor(rng() * 9)) % 10;
-        blue[r] = String(i * 10 + a);
-        red[r] = String(i * 10 + b);
-        z += strength[i * 10 + a]! - strength[i * 10 + b]!;
-      }
-      return { patch: '16.24', blue, red, blueWin: rng() < 1 / (1 + Math.exp(-z)), minutes: 30, bans: [] };
-    });
-  };
-
-  it('published base values are calibrated on matches they have not seen', () => {
-    const v = validate(simulate(8000, 0.15), emptyCounts(), champions)!;
-    const base = v.slopes.find((s) => s.feature === 'base')!;
-    expect(v.n).toBe(8000);
-    expect(Math.abs(base.coef - 1)).toBeLessThan(0.2);
-    expect(v.models.base.accuracy).toBeGreaterThan(0.55);
-    expect(v.pass).toBe(true);
-  });
-
-  it('pure noise does not pass', () => {
-    expect(validate(simulate(4000, 0), emptyCounts(), champions)!.pass).toBe(false);
-  });
-
-  it('too few matches give no validation', () => {
-    expect(validate(simulate(999, 0.15), emptyCounts(), champions)).toBeNull();
   });
 });

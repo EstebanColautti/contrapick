@@ -1,14 +1,9 @@
-import { WEIGHTS } from '../src/engine/config';
 import { teamRules, type RuleId } from '../src/engine/rules';
 import { attrsOf } from '../src/engine/score';
-import { ROLES, type ChampInfo, type Meta, type Role, type RoleData } from '../src/shared/types';
-import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
+import { ROLES, type Meta, type Role, type RoleData } from '../src/shared/types';
 import type { ParsedMatch } from './parse';
-import { buildPublished } from './stats';
 
-const FOLDS = 5;
-export const MIN_VALIDATION = 1000;
-const LOGIT_PER_POINT = 0.04; // cerca del 50 %, un punto de winrate son 0.04 en log-odds
+export const LOGIT_PER_POINT = 0.04; // cerca del 50 %, un punto de winrate son 0.04 en log-odds
 
 const STATS = ['base', 'lane', 'vs', 'syn'] as const;
 const RULES: readonly RuleId[] = [
@@ -19,7 +14,7 @@ export type Feature = (typeof STATS)[number] | RuleId;
 export const FEATURES: readonly Feature[] = [...STATS, ...RULES];
 
 /** Ventaja del azul sobre el rojo, en puntos de winrate sin ponderar. */
-export function features(m: ParsedMatch, roles: Record<Role, RoleData>, meta: Meta): number[] {
+export function features(m: Pick<ParsedMatch, 'blue' | 'red'>, roles: Record<Role, RoleData>, meta: Meta): number[] {
   const team = (own: ParsedMatch['blue'], enemy: ParsedMatch['blue']): Record<Feature, number> => {
     const f = Object.fromEntries(FEATURES.map((k) => [k, 0])) as Record<Feature, number>;
     for (const r of ROLES) {
@@ -89,66 +84,3 @@ function invert(m: number[][]): number[][] {
   }
   return a.map((row) => row.slice(n));
 }
-
-export interface Model { accuracy: number; logLoss: number; gain: number; gainSe: number } // gain: mejora de log loss frente a solo base
-export interface Validation {
-  n: number;
-  models: Record<'base' | 'stats' | 'full', Model>;
-  slopes: { feature: Feature; coef: number; se: number; active: number }[]; // 1: el valor publicado es exacto; 0: no predice nada
-  pass: boolean;
-}
-
-/** Validación cruzada: cada partida se predice con conteos que no la incluyen. */
-export function validate(
-  matches: ParsedMatch[],
-  previous: Counts,
-  champions: Record<string, ChampInfo>,
-): Validation | null {
-  const known = matches.filter((m) => [m.blue, m.red].every((t) => ROLES.every((r) => Object.hasOwn(champions, t[r]))));
-  const n = known.length;
-  if (n < MIN_VALIDATION) return null;
-  const parts = Array.from({ length: FOLDS }, () => emptyCounts());
-  known.forEach((m, i) => addMatch(parts[i % FOLDS]!, m));
-
-  const x: number[][] = new Array(n);
-  for (let fold = 0; fold < FOLDS; fold++) {
-    const train = mergeCounts([previous, ...parts.filter((_, i) => i !== fold)]);
-    const { roles, meta } = buildPublished(train, champions, '', '');
-    for (let i = fold; i < n; i += FOLDS) x[i] = features(known[i]!, roles, meta);
-  }
-  const y = known.map((m) => m.blueWin);
-  const side = Math.log(y.filter(Boolean).length / y.filter((w) => !w).length) || 0; // ventaja de jugar en azul
-
-  const weight = (f: Feature): number => (f in WEIGHTS ? WEIGHTS[f as keyof typeof WEIGHTS] : 1);
-  const losses = (used: readonly Feature[]) => {
-    const w = FEATURES.map((f) => (used.includes(f) ? weight(f) * LOGIT_PER_POINT : 0));
-    return x.map((row, i) => {
-      const z = side + dot(row, w);
-      return { hit: z > 0 === y[i], loss: Math.log1p(Math.exp(y[i] ? -z : z)) };
-    });
-  };
-  const reference = losses(['base']);
-  const model = (used: readonly Feature[]): Model => {
-    const rows = losses(used);
-    const gains = rows.map((r, i) => reference[i]!.loss - r.loss);
-    const gain = mean(gains);
-    return {
-      accuracy: mean(rows.map((r) => (r.hit ? 1 : 0))),
-      logLoss: mean(rows.map((r) => r.loss)),
-      gain,
-      gainSe: Math.sqrt(mean(gains.map((g) => (g - gain) ** 2)) / n),
-    };
-  };
-  const models = { base: model(['base']), stats: model(STATS), full: model(FEATURES) };
-
-  const { coef, se } = logistic(x.map((row) => [1, ...row.map((v) => v * LOGIT_PER_POINT)]), y);
-  const slopes = FEATURES.map((feature, i) => ({
-    feature, coef: coef[i + 1]!, se: se[i + 1]!, active: mean(x.map((row) => (row[i] !== 0 ? 1 : 0))),
-  }));
-  const margin = (1.96 * 0.5) / Math.sqrt(n);
-  // Pasa si acierta más que el azar y el cálculo completo no es peor que solo base más allá del ruido.
-  const pass = models.full.accuracy - margin > 0.5 && models.full.gain > -1.96 * models.full.gainSe;
-  return { n, models, slopes, pass };
-}
-
-const mean = (v: number[]): number => v.reduce((t, a) => t + a, 0) / v.length;

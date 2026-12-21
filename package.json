@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "pipeline": "tsx pipeline/main.ts",
+    "backtest": "tsx pipeline/backtest.ts",
     "sample-data": "tsx pipeline/sample.ts"
   },
   "dependencies": {
