@@ -2721,6 +2721,19 @@ h1:focus {
   }
 }
 
+.demo-badge {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.demo-badge + .legal-wrap {
+  margin-left: 12px;
+}
+
 /* Aviso legal: un ícono a la derecha de la barra y el texto debajo. */
 
 .legal-wrap {
