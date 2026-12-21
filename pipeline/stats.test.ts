@@ -194,6 +194,14 @@ describe('buildPublished', () => {
     expect(build(c).meta.phases).toEqual({ '3|TOP': [8, 0, -13.33] });
   });
 
+  it('publishes the measured damage split only with enough games', () => {
+    const c = base();
+    const perf = (g: number, phys: number, magic: number, tru: number) => [g, 0, 0, 0, 0, 0, 0, 0, phys, magic, tru, 0];
+    c.perf['3|JUNGLE'] = perf(40, 600, 300, 100);
+    c.perf['1|MIDDLE'] = perf(19, 1, 1, 1);
+    expect(build(c).meta.damage).toEqual({ '3|JUNGLE': [0.6, 0.3, 0.1, 40] });
+  });
+
   it('empty counts produce no NaN and every role', () => {
     const { meta, roles, report } = build(emptyCounts());
     for (const r of ROLES as readonly Role[]) {

@@ -35,9 +35,12 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
 // x: campeón, d: AD/AP. `fixes` es el primer texto de la regla y `lacks` el segundo;
 // las reglas contra el enemigo (`counters`) tienen uno solo.
 // `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar.
-export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string }) => string> = {
-  dmgBalance: ({ d, fixes, who }) => (fixes
-    ? (who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo era casi todo ${d}`)
+// `hybrid`: el candidato pega físico y mágico a la vez.
+export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string; hybrid?: boolean }) => string> = {
+  dmgBalance: ({ d, fixes, who, hybrid }) => (fixes
+    ? (hybrid
+      ? (who ? `Su daño mixto compensa a ${who}, que pegan ${d}: no alcanza una sola resistencia` : 'Su daño mixto no deja al rival cubrirse con una sola resistencia')
+      : who ? `Equilibra el daño: ${who} pegan ${d}` : `Equilibra el daño: tu equipo era casi todo ${d}`)
     : (who ? `Con ${who}, casi todo el daño queda ${d}: al rival le basta una resistencia` : `El equipo queda con casi todo el daño ${d}, fácil de contrarrestar con ítems`)),
   frontline: ({ fixes }) => (fixes
     ? 'Será la primera línea que el equipo no tenía'

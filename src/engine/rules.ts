@@ -1,5 +1,5 @@
 import type { ChampAttrs, ChampId } from '../shared/types';
-import { NEUTRAL, RULE_WEIGHTS } from './config';
+import { NEUTRAL, RULE_WEIGHTS, TRUE_PRIOR } from './config';
 
 export type RuleId =
   | 'dmgBalance' | 'frontline' | 'engage' | 'peel'
@@ -10,6 +10,7 @@ export interface RuleHit {
   points: number;
   effect: 'fixes' | 'lacks' | 'counters'; // 'counters' puede restar: el candidato sufre la amenaza
   dmg?: 'AD' | 'AP';
+  hybrid?: boolean; // dmgBalance: el candidato pega físico y mágico
   ref?: ChampId;
 }
 
@@ -21,20 +22,33 @@ type Level = 'frontline' | 'engage' | 'peel' | 'sustain' | 'shields' | 'dive' | 
 
 const sum = (team: ChampAttrs[], key: Level): number => team.reduce((t, a) => t + a[key], 0);
 
-// Se redondea para que los umbrales no dependan del orden de la suma en coma flotante.
-const meanAp = (team: ChampAttrs[]): number =>
-  Math.round((team.reduce((t, a) => t + a.ap, 0) / team.length) * 1e9) / 1e9;
+export const trueShareOf = (a: ChampAttrs): number => a.trueShare ?? TRUE_PRIOR[a.trueDamage];
 
-const dmgType = (ap: number): 'AD' | 'AP' => (ap < 0.5 ? 'AD' : 'AP');
+/** Reparto medio de daño del equipo. El verdadero no se resiste: no cuenta ni como físico ni como mágico. */
+function mix(team: ChampAttrs[]): { phys: number; magic: number } {
+  let phys = 0;
+  let magic = 0;
+  for (const a of team) {
+    const t = trueShareOf(a);
+    magic += a.ap * (1 - t);
+    phys += (1 - a.ap) * (1 - t);
+  }
+  // Se redondea para que los umbrales no dependan del orden de la suma en coma flotante.
+  const r = (x: number) => Math.round((x / team.length) * 1e9) / 1e9;
+  return { phys: r(phys), magic: r(magic) };
+}
+
+const dmgType = (m: { phys: number; magic: number }): 'AD' | 'AP' => (m.magic > m.phys ? 'AP' : 'AD');
+/** Lo que una sola resistencia bloquea del daño del equipo. */
+const blockable = (m: { phys: number; magic: number }): number => Math.max(m.phys, m.magic);
+export const isHybrid = (a: ChampAttrs): boolean => Math.min(a.ap, 1 - a.ap) * (1 - trueShareOf(a)) >= 0.25;
 
 export function isCarry(a: ChampAttrs): boolean {
   return a.ranged && a.scaling === 'late' && a.style === 'sustained';
 }
 
-function dmgPenalty(team: ChampAttrs[]): number {
-  const s = meanAp(team);
-  return -6 * Math.max(0, 0.25 - s, s - 0.75);
-}
+// Sin daño verdadero equivale a castigar un AP medio por fuera de 0,25..0,75.
+const dmgPenalty = (team: ChampAttrs[]): number => -6 * Math.max(0, blockable(mix(team)) - 0.75);
 const frontlinePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 4 - sum(team, 'frontline'));
 const engagePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 3 - sum(team, 'engage'));
 const peelPenalty = (team: ChampAttrs[]): number =>
@@ -60,7 +74,7 @@ export function compositionRules(
   };
 
   const balance = own('dmgBalance', dmgPenalty);
-  add({ ...balance, dmg: dmgType(meanAp(balance.effect === 'fixes' ? allyAttrs : withCand)) });
+  add({ ...balance, dmg: dmgType(mix(balance.effect === 'fixes' ? allyAttrs : withCand)), hybrid: isHybrid(cand) });
   add(own('frontline', frontlinePenalty));
   add(own('engage', engagePenalty));
   add({ ...own('peel', peelPenalty), ref: allies.find(([, a]) => isCarry(a))?.[0] ?? candId });
@@ -74,13 +88,13 @@ function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
   const add = (hit: RuleHit) => hits.push(hit);
   const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points: weighted(rule, points), effect: 'counters' });
 
-  const enemyAp = meanAp(enemies);
-  if (enemyAp <= 0.3 || enemyAp >= 0.7) {
-    add({ ...counter('enemyDmg', 0.2 * (cand.frontline - 1)), dmg: dmgType(enemyAp) });
+  const enemyMix = mix(enemies);
+  if (blockable(enemyMix) >= 0.7) {
+    add({ ...counter('enemyDmg', 0.2 * (cand.frontline - 1)), dmg: dmgType(enemyMix) });
   }
   if (sum(enemies, 'sustain') >= 6) add(counter('enemyHeal', 0.2 * cand.antiHeal));
   if (sum(enemies, 'shields') >= 6) add(counter('enemyShields', 0.2 * cand.shieldBreak));
-  if (sum(enemies, 'frontline') >= 7) add(counter('enemyTanks', 0.2 * cand.trueDamage));
+  if (sum(enemies, 'frontline') >= 7) add(counter('enemyTanks', 0.2 * Math.min(3, trueShareOf(cand) / 0.045)));
   if (sum(enemies, 'dive') >= 9) add(counter('enemyDive', 0.2 * (cand.peel - 1)));
   if (sum(enemies, 'poke') >= 6) add(counter('enemyPoke', 0.2 * (Math.max(cand.engage, cand.dive) - 1)));
 

@@ -92,13 +92,13 @@ const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return
 export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = draft.playerRole): GamePlan {
   const mine = draft.playerSide;
   const theirs = mine === 'blue' ? 'red' : 'blue';
-  const attrs = (c: ChampId) => attrsOf(c, meta);
+  const attrs = (c: ChampId, r: Role) => attrsOf(c, meta, r);
   const allySlots = filled({ ...draft[mine], [role]: champ });
-  const ally: Member[] = allySlots.map(([, c]) => [c, attrs(c)]);
+  const ally: Member[] = allySlots.map(([r, c]) => [c, attrs(c, r)]);
   const enemySlots = filled(draft[theirs]);
-  const enemy: Member[] = enemySlots.map(([, c]) => [c, attrs(c)]);
+  const enemy: Member[] = enemySlots.map(([r, c]) => [c, attrs(c, r)]);
   const others = ally.filter(([c]) => c !== champ);
-  const me = attrs(champ);
+  const me = attrs(champ, role);
   const name = (c: ChampId) => meta.champions[c]?.name ?? c;
   const names = (cs: ChampId[]) => joinNames(cs.map(name));
   const T = PLAN_TEXTS;
@@ -108,7 +108,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = 
   const allyRead = readTeam(ally);
   const enemyRead = readTeam(enemy);
   const curves = new Map<ChampId, { curve: Curve; measured: boolean }>(
-    [...allySlots, ...enemySlots].map(([r, x]) => [x, curveOf(meta, x, r, attrs(x))]),
+    [...allySlots, ...enemySlots].map(([r, x]) => [x, curveOf(meta, x, r, attrs(x, r))]),
   );
   const curve = (x: ChampId) => curves.get(x)!.curve;
   const ph = phases(ally.map(([x]) => curve(x)), enemy.map(([x]) => curve(x)));
@@ -144,7 +144,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, role: Role = 
   // Prioridad de líneas: quién limpia rápido y gana su línea temprano.
   const prio = (a: ChampAttrs) => a.waveclear >= 2 && a.scaling !== 'late';
   if (role === 'JUNGLE') {
-    const lanes = allySlots.filter(([r, x]) => r !== 'JUNGLE' && r !== 'UTILITY' && prio(attrs(x))).map(([, x]) => x);
+    const lanes = allySlots.filter(([r, x]) => r !== 'JUNGLE' && r !== 'UTILITY' && prio(attrs(x, r))).map(([, x]) => x);
     if (lanes.length >= 2) add('good', T.junglePrio(names(lanes)));
     else if (lanes.length === 0) add('bad', T.jungleNoPrio);
   } else if (role === 'MIDDLE' && prio(me)) {

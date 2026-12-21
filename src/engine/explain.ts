@@ -71,10 +71,10 @@ function ruleWho({ rule, dmg }: RuleHit): Condition | undefined {
 function factorLine(f: Factor, meta: Meta, met: MetConditions): Line {
   const good = f.points > 0;
   if (f.kind === 'rule') {
-    const { rule, ref, dmg } = f.hit!;
+    const { rule, ref, dmg, hybrid } = f.hit!;
     const cond = ruleWho(f.hit!);
     const who = joinNames((cond && met[cond] || []).map((c) => nameOf(meta, c)));
-    const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who });
+    const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who, hybrid });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];

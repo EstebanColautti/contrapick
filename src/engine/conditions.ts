@@ -97,7 +97,7 @@ export function metConditions(draft: Draft, meta: Meta): MetConditions {
   const allies = filled(draft[playerSide]);
   const enemies = filled(draft[playerSide === 'blue' ? 'red' : 'blue']);
   const matching = (team: typeof allies, check: Check): ChampId[] =>
-    team.map(([, c]) => c).filter((c) => check(attrsOf(c, meta)));
+    team.filter(([r, c]) => check(attrsOf(c, meta, r))).map(([, c]) => c);
   const atLeast = (min: number, who: ChampId[]) => (who.length >= min ? who : null);
   const evaluate = <T>(group: Record<string, T>, f: (rule: T) => ChampId[] | null) =>
     Object.entries(group).map(([name, rule]) => [name, f(rule)]);

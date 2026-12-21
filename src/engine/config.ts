@@ -6,6 +6,10 @@ export const WEIGHTS = { lane: 1.0, vs: 0.5, syn: 0.5, base: 1.0 };
 // pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, enemyShields: 0 };
 export const GRADE_SLOPE = 1.0;
+// Sin daño medido, fracción de daño verdadero que se supone por nivel de `trueDamage`.
+export const TRUE_PRIOR = [0, 0.04, 0.08, 0.14] as const;
+// Partidas medidas que pesan lo mismo que los atributos escritos a mano al mezclar el reparto de daño.
+export const DAMAGE_K = 40;
 export const MIN_GAMES = 200;
 export const NEUTRAL: ChampAttrs = {
   ap: 0.5, engage: 1, peel: 1, cc: 1, frontline: 1, waveclear: 1, ranged: false,

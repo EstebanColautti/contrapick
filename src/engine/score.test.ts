@@ -193,4 +193,15 @@ describe('gradePick', () => {
   test('a champion outside the ranking throws', () => {
     expect(() => gradePick(r, '10')).toThrow('10');
   });
+
+  test('measured damage moves the hand-written split by how many games back it', () => {
+    const m = meta({ '20': 500 }, { '20': 'CampeonNuevo' });
+    m.damage = { '20|TOP': [0.2, 0.6, 0.2, 40] }; // NEUTRAL: ap 0,5, sin verdadero; 40 partidas pesan la mitad
+    const a = attrsOf('20', m, 'TOP');
+    expect(a.trueShare).toBeCloseTo(0.1, 9);
+    expect(a.ap).toBeCloseTo(0.55 / 0.9, 9);
+    expect(a.trueDamage).toBe(2);
+    expect(attrsOf('20', m, 'MIDDLE')).toEqual(NEUTRAL); // sin medir en ese rol
+    expect(attrsOf('20', m)).toEqual(NEUTRAL);
+  });
 });
