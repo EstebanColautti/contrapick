@@ -112,3 +112,11 @@ test('the pick shows its game plan with both teams and the three phases', () => 
   expect(within(plan).getByText(UI.planAlly)).toBeTruthy();
   expect(within(plan).getByRole('list', { name: UI.planPhases }).children).toHaveLength(3);
 });
+
+test('the whole draft stays on top with the pick in its slot', () => {
+  show(cand('50'));
+  const strip = screen.getByRole('navigation', { name: UI.lineupsTitle });
+  const teams = within(strip).getAllByRole('list');
+  expect(teams.map((t) => t.children.length)).toEqual([5, 5]);
+  expect(strip.querySelectorAll('.is-mine')).toHaveLength(1);
+});

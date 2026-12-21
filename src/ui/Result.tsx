@@ -77,23 +77,25 @@ function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; r
   );
 }
 
-function Lineup({ side, draft, meta, champ }: { side: Side; draft: Draft; meta: Meta; champ: ChampId | null }) {
+/** El draft entero, siempre a la vista mientras se lee la explicación. */
+function DraftStrip({ draft, meta, champ }: { draft: Draft; meta: Meta; champ: ChampId | null }) {
   return (
-    <section className={`lineup lineup-${side}`}>
-      <h3 id={`lineup-${side}`}>{UI.teams[side]}</h3>
-      <ul aria-labelledby={`lineup-${side}`}>
-        {ROLES.map((role) => {
-          const mine = side === draft.playerSide && role === draft.playerRole;
-          const shown = mine ? champ : draft[side][role];
-          return (
-            <li key={role} className={mine ? 'is-mine' : undefined}>
-              <span className="lineup-portrait">{shown && <ChampImage meta={meta} champ={shown} />}</span>
-              <span>{shown ? meta.champions[shown]!.name : UI.yourPick}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <nav className="draft-strip" aria-label={UI.lineupsTitle}>
+      {SIDES.map((side) => (
+        <ul key={side} className={`strip-team strip-${side}`} aria-label={UI.teams[side]}>
+          {ROLES.map((role) => {
+            const mine = side === draft.playerSide && role === draft.playerRole;
+            const shown = mine ? champ : draft[side][role];
+            const label = `${ROLE_NAMES[role]}: ${shown ? meta.champions[shown]!.name : UI.noPick}`;
+            return (
+              <li key={role} className={mine ? 'is-mine' : undefined} title={label} aria-label={label}>
+                {shown && <ChampImage meta={meta} champ={shown} />}
+              </li>
+            );
+          })}
+        </ul>
+      ))}
+    </nav>
   );
 }
 
@@ -134,6 +136,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
 
   return (
     <main className={`result tier-${tier(grade)}`}>
+      <DraftStrip draft={draft} meta={meta} champ={champ} />
       <section className="result-hero">
         {pick && <ChampArt meta={meta} champ={pick.champ} className="hero-art" />}
         <div className="hero-score">
@@ -167,16 +170,13 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         </div>
       </section>
 
-      <section className="verdict" aria-labelledby="why">
-        <h2 id="why">{pick ? UI.whyTitle : UI.lineupsTitle}</h2>
+      {(pick || pool) && <section className="verdict" aria-labelledby="why">
+        <h2 id="why">{pick ? UI.whyTitle : UI.poolTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
         {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
-        <div className="lineups">
-          {SIDES.map((side) => <Lineup key={side} side={side} draft={draft} meta={meta} champ={champ} />)}
-        </div>
-      </section>
+      </section>}
 
       <section className="ranking">
         <h2 id="ranking">{UI.ranking}</h2>

@@ -11,7 +11,10 @@ const MAX_LENGTH = 110;
 const placeholders = (text: string): string[] => text.match(/\{[^{}]*\}/g) ?? [];
 const ABILITIES = ['{P}', '{Q}', '{W}', '{E}', '{R}'];
 
-function checkText(text: string, allowed: string[]) {
+function checkText(raw: string, allowed: string[]) {
+  // {n:singular|plural} solo tiene sentido junto a {who}; se mide con la forma plural.
+  if (raw.includes('{n:')) expect(raw, raw).toContain('{who}');
+  const text = raw.replace(/\{n:[^|}]*\|([^}]*)\}/g, '$1');
   expect(text.trim(), text).toBe(text);
   expect(text.length, text).toBeGreaterThan(0);
   expect(text.length, text).toBeLessThanOrEqual(MAX_LENGTH);

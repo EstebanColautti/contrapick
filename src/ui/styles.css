@@ -1421,7 +1421,7 @@ h1:focus {
   gap: 6px;
   width: 280px;
   max-width: calc(100vw - 32px);
-  margin-top: 18px;
+  margin-top: 30px;
 }
 
 .meter-seg {
@@ -1794,59 +1794,71 @@ h1:focus {
   margin-top: 8px;
 }
 
-.lineups {
-  display: grid;
-  gap: 20px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+/* El draft completo, fijo arriba y en voz baja: se consulta, no se lee. */
+.draft-strip {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin: 0 -16px -40px;
+  padding: 8px 16px;
+  background: rgb(10 22 30 / 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
 }
 
-.lineup h3 {
-  margin-bottom: 10px;
-  font-size: var(--t-md);
+.strip-team {
+  display: flex;
+  gap: 4px;
 }
 
-.lineup-blue h3 {
-  color: var(--blue);
-}
-
-.lineup-red h3 {
-  color: var(--red);
-}
-
-.lineup ul {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.lineup li {
-  font-size: var(--t-sm);
-  font-stretch: 75%;
-  line-height: 1.15;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.lineup-portrait {
-  --bevel: 8px;
-  display: block;
-  width: 100%;
-  max-width: 56px;
+.strip-team li {
+  --bevel: 5px;
+  width: 34px;
   aspect-ratio: 1;
-  margin-bottom: 6px;
   background: var(--panel);
+  box-shadow: inset 0 -2px 0 var(--side);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
 }
 
-.lineup .is-mine {
-  color: var(--gold);
-  font-weight: 700;
+.strip-team li img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.85;
 }
 
-.lineup .is-mine .lineup-portrait {
+.strip-blue {
+  --side: var(--blue);
+}
+
+.strip-red {
+  --side: var(--red);
+  flex-direction: row;
+}
+
+.strip-team .is-mine {
   padding: 2px;
   background: var(--gold-fill);
+}
+
+.strip-team .is-mine img {
+  opacity: 1;
+}
+
+.draft-strip::before {
+  content: '';
+  align-self: center;
+  order: 1;
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+
+.strip-red {
+  order: 2;
 }
 
 /* Ranking */
@@ -2017,9 +2029,14 @@ h1:focus {
     padding: 56px 32px 44px;
   }
 
+  .draft-strip {
+    grid-column: 1 / -1;
+    margin: 0 -32px -40px;
+  }
+
   .verdict {
     position: sticky;
-    top: 24px;
+    top: 74px; /* debajo del draft fijo */
   }
 }
 
@@ -2077,5 +2094,19 @@ h1:focus {
 
   .is-urgent .clock-number {
     transform: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .draft-strip {
+    gap: 12px;
+  }
+
+  .strip-team {
+    gap: 3px;
+  }
+
+  .strip-team li {
+    width: 28px;
   }
 }

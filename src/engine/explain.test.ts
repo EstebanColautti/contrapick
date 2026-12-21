@@ -50,6 +50,8 @@ describe('text', () => {
     expect(resolve('Usa {Q}, luego {R}.', [])).toEqual(['Usa ', { ability: 'Q' }, ', luego ', { ability: 'R' }, '.']);
     expect(resolve('{P}{E}', [])).toEqual([{ ability: 'P' }, { ability: 'E' }]);
     expect(resolve('Cuida a {who} hoy.', ['Jinx', 'Zed'])).toEqual(['Cuida a Jinx y Zed hoy.']);
+    expect(resolve('{who} {n:se queda|se quedan} atrás', ['Karma'])).toEqual(['Karma se queda atrás']);
+    expect(resolve('{who} {n:se queda|se quedan} atrás', ['Karma', 'Lulu'])).toEqual(['Karma y Lulu se quedan atrás']);
   });
 
   test.each([

@@ -132,6 +132,7 @@ export const UI = {
     grade >= 4.5 ? 'Pick ideal' : grade >= 3.5 ? 'Buen pick' : grade >= 2 ? 'Pick discutible' : 'Hubo opciones mucho mejores',
   whyTitle: 'Por qué',
   lineupsTitle: 'El draft',
+  poolTitle: 'Tu pool',
   planTitle: 'Plan de partida',
   planAlly: 'Tu equipo',
   planEnemy: 'Rival',
