@@ -191,9 +191,11 @@ export function explain(
       : twoSided.has(when));
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when)).map((t) => tipLine(t, met[t.when]!));
     // Líneas genéricas al final, en este orden: la ventaja medida y el alcance. Ganar la línea y perder
-    // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde.
+    // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde: se calla si el matchup
+    // contrario es tan grande como para nombrarlo.
     const raw = leadF?.raw ?? 0;
-    if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good && !laneClash) {
+    if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good
+      && !(laneClash && Math.abs(laneRaw) >= EXPLAIN_MIN)) {
       rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
     }
     // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo, y la ventaja medida no dice lo contrario.
