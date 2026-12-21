@@ -47,6 +47,8 @@ export function joinNames(names: string[]): string {
 export function resolve(text: string, who: string[]): Part[] {
   return text
     .replaceAll('{who}', joinNames(who))
+    // {n:singular|plural}: el verbo concuerda con cuántos nombra {who}.
+    .replace(/\{n:([^|}]*)\|([^}]*)\}/g, (_, one: string, many: string) => (who.length > 1 ? many : one))
     .split(/\{([PQWER])\}/) // las posiciones impares son habilidades
     .map((part, i): Part => (i % 2 === 1 ? { ability: part as AbilityKey } : part))
     .filter((part) => part !== '');
