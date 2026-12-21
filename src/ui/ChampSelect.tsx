@@ -13,9 +13,9 @@ import { useCountdown } from './useCountdown';
 const URGENT_SECONDS = 10;
 // Antes del reloj, como en el juego: los 10 bans aparecen uno a uno al centro, se reparten juntos a sus filas
 // y luego se revelan los 9 picks; unos 12 s en total.
-export const BAN_STEP_MS = 900; // cada ban aparece en el centro y ahí se queda
-export const SPREAD_MS = 1600; // con los 10 a la vista, se sostienen y se reparten a sus filas
-export const PICK_STEP_MS = 150;
+const BAN_STEP_MS = 900; // cada ban aparece en el centro y ahí se queda
+const SPREAD_MS = 1600; // con los 10 a la vista, se sostienen y se reparten a sus filas
+const PICK_STEP_MS = 150;
 const BAN_COUNT = 10;
 
 /** Orden de revelado de los picks: alterna equipos por rol, sin el slot del jugador. */
@@ -321,7 +321,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
             onTogglePool={togglePool}
           />
         </div>
-        <ChampPanel meta={meta} draft={draft} champ={shown ?? null} />
+        <ChampPanel meta={meta} draft={draft} champ={shown ?? null} showRival={!revealing} />
       </div>
 
       <TeamColumn side="red" team={draft.red} meta={meta} player={draft.playerSide === 'red' ? player : null} hidden={hidden.red} />

@@ -5,7 +5,7 @@ import {
 import type { Counts, WL } from './counts';
 import { PERF_STATS } from './parse';
 
-export const PAIR_MIN_GAMES = 20;
+const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
 const JUNGLE_MIN_GAMES = 100;
 const PHASE_MIN_GAMES = 60; // por fase

@@ -6,7 +6,7 @@ import { whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import type { Candidate, Factor } from './score';
 
-export interface Tip { when: Condition; text: string }
+interface Tip { when: Condition; text: string }
 export interface Guide { plan: string; good: Tip[]; bad: Tip[] }
 
 export type Part = string | { ability: AbilityKey };

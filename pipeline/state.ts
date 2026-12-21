@@ -20,7 +20,7 @@ export interface State {
 export const WINDOW_DAYS = 14; // lo que entra en la nota publicada: el meta actual
 // Conteos y drafts anónimos se guardan 60 días para entrenar y validar (aprobado por el usuario el 2026-12-21).
 // Los ids de partida solo sirven para no contar dos veces una partida: 14 días.
-export const KEEP_DAYS = 60;
+const KEEP_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 /** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */

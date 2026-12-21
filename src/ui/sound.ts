@@ -1,4 +1,5 @@
 import type { ChampId } from '../shared/types';
+import { read, write } from './storage';
 
 const MUTED_KEY = 'contrapick.muted';
 
@@ -14,14 +15,6 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta
 }
 
 let ctx: AudioContext | null = null;
-
-function readMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTED_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
 
 function beep(ac: AudioContext, freq: number, delay: number, length: number, volume: number, type: OscillatorType) {
   const at = ac.currentTime + delay;
@@ -44,16 +37,12 @@ function play(sounds: (ac: AudioContext) => void) {
 }
 
 export const sound = {
-  muted: readMuted(),
+  muted: read(MUTED_KEY) === 'true',
   setMuted(m: boolean): void {
     sound.muted = m;
     real?.setMuted(m);
     if (track) track.out.gain.setTargetAtTime(m ? 0 : MUSIC_VOLUME, track.ac.currentTime, 0.05);
-    try {
-      localStorage.setItem(MUTED_KEY, String(m));
-    } catch {
-      // Sin almacenamiento, el silencio dura lo que dure la página.
-    }
+    write(MUTED_KEY, String(m));
   },
   // Debe llamarse desde un gesto del usuario.
   unlock(): void {

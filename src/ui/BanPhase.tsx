@@ -7,7 +7,7 @@ import { matches, sortedByName } from './champions';
 import { sound } from './sound';
 import { useCountdown } from './useCountdown';
 
-export const BAN_SECONDS = 30;
+const BAN_SECONDS = 30;
 const NONE: Unavailable = new Map();
 
 /** Fase de bans: el jugador elige uno; los otros nueve los pone el generador. Sin elegir a tiempo, no banea. */

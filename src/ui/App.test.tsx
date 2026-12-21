@@ -501,6 +501,36 @@ test('bans and picks are revealed one by one before the clock runs, and the reve
   expect(timer()).toBe('29');
 });
 
+test('the lane rival stays hidden until the reveal ends', async () => {
+  const { draft } = expected(mulberry32(SEED));
+  const enemy = draft[draft.playerSide === 'blue' ? 'red' : 'blue'][draft.playerRole]!;
+  const rival = UI.panel.lane(ROLE_NAMES[draft.playerRole], nameOf(enemy));
+  render(<App seed={SEED} ownBan={false} />);
+  await click(UI.start);
+  expect(screen.queryByText(rival)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(UI.skip) }));
+  await advance(0);
+  expect(screen.getByText(rival)).toBeTruthy();
+});
+
+test('without storage the page still opens', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado'); });
+  render(<App seed={SEED} intro={false} />);
+  expect(button(UI.start)).toBeTruthy();
+});
+
+test('retrying a custom draft from a link keeps that draft', async () => {
+  window.history.replaceState(null, '', `/?draft=b2.1${'.0'.repeat(18)}`);
+  served = null;
+  render(<App seed={SEED} intro={false} ownBan={false} />);
+  await advance(0);
+  expect(heading().textContent).toBe(UI.noData);
+  served = meta;
+  await click(UI.retry);
+  expect(heading().textContent).toBe(UI.custom.title);
+  expect(screen.getByText(UI.custom.left(18))).toBeTruthy();
+});
+
 test('custom mode: build by hand, fill the rest, play without a clock', async () => {
   render(<App seed={SEED} intro={false} ownBan={false} />);
   const nav = within(screen.getByRole('navigation', { name: UI.nav.label }));

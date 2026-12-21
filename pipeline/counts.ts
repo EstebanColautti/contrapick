@@ -46,7 +46,7 @@ function addTo(map: Record<string, number[]>, key: string, values: number[]): vo
 }
 
 // Duración en minutos que separa las fases: early < 25 ≤ mid < 32 ≤ late. Cerca de los tercios de solo/duo.
-export const PHASE_CUTS = [25, 32] as const;
+const PHASE_CUTS = [25, 32] as const;
 export const phaseOf = (minutes: number): 0 | 1 | 2 => (minutes < PHASE_CUTS[0] ? 0 : minutes < PHASE_CUTS[1] ? 1 : 2);
 
 export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat[]> = {}): void {
