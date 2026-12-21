@@ -380,6 +380,7 @@ export const UI = {
   ability: (key: string, name: string) => `${key}, ${name}`,
   ranking: 'Los que mejor encajan',
   more: 'Ver más',
+  rankWhy: 'Ver por qué',
   again: 'Otro draft',
   dataFrom: (date: string, patch: string) => `Datos del ${date}, parche ${patch}`,
   patch: (patch: string) => `Parche ${patch}`,

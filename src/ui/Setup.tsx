@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type Role } from '../shared/types';
+import { artOf } from './portrait';
 
 export type RoleChoice = Role | 'RANDOM';
 const SECONDS = [30, 40] as const;
@@ -38,6 +39,8 @@ const ROLE_OPTIONS: [RoleChoice, string][] = [
   ['RANDOM', UI.randomRole],
   ...ROLES.map((role): [RoleChoice, string] => [role, ROLE_NAMES[role]]),
 ];
+// Un draft de ejemplo; el hueco es el tuyo. Por id, porque aquí todavía no hay datos cargados.
+const MOTIF = [['Garen', 'LeeSin', 'Ahri', null, 'Thresh'], ['Darius', 'Vi', 'Syndra', 'Jinx', 'Leona']];
 const TIME_OPTIONS = SECONDS.map((n) => [n, UI.seconds(n)] as const);
 
 export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, onRole, onSeconds, onUsePool, onOwnBan, onEditPool, onStart }: {
@@ -63,7 +66,9 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, o
         <div className="draft-motif" aria-hidden="true">
           {[0, 1].map((team) => (
             <span key={team} className={`motif-team motif-${team ? 'red' : 'blue'}`}>
-              {[0, 1, 2, 3, 4].map((i) => <span key={i} className={team === 0 && i === 3 ? 'motif-slot is-yours' : 'motif-slot'} />)}
+              {MOTIF[team]!.map((id) => (id
+                ? <span key={id} className="motif-slot"><img src={artOf(id)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} /></span>
+                : <span key="yours" className="motif-slot is-yours" />))}
             </span>
           ))}
         </div>
@@ -77,7 +82,6 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, o
         <Options name="role" legend={UI.role} options={ROLE_OPTIONS} value={role} onChange={onRole} />
         <Options name="time" legend={UI.time} options={TIME_OPTIONS} value={seconds} onChange={onSeconds} />
         <div className="pool-options">
-          <button type="button" className="secondary" onClick={onEditPool}>{UI.myPool}</button>
           <div>
             <label className="check">
               <input
@@ -91,11 +95,12 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, o
             </label>
             <p id="pool-hint">{poolEmpty ? UI.emptyPoolHint : UI.usePoolHint}</p>
           </div>
+          <button type="button" className="secondary" onClick={onEditPool}>{UI.myPool}</button>
+          <label className="check">
+            <input type="checkbox" checked={ownBan} onChange={(e) => onOwnBan(e.target.checked)} />
+            {UI.ownBan.setting}
+          </label>
         </div>
-        <label className="check">
-          <input type="checkbox" checked={ownBan} onChange={(e) => onOwnBan(e.target.checked)} />
-          {UI.ownBan.setting}
-        </label>
         <button type="submit" className="primary">{UI.start}</button>
       </form>
     </main>
