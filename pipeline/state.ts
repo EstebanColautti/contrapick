@@ -53,7 +53,8 @@ export function pruneState(s: State, today: string): State {
   const days: Record<string, DayState> = {};
   for (const [d, v] of Object.entries(s.days)) {
     if (d > today || d < keep) continue;
-    days[d] = d >= window ? v : { ...v, seen: [] };
+    // `answer` es más de la mitad del archivo y solo se usa en la ventana de la nota; el resto sirve para la IA.
+    days[d] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {} } };
   }
   return { version: 1, days };
 }

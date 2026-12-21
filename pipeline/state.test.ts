@@ -27,6 +27,15 @@ describe('state', () => {
     expect(s.days['2026-12-04']!.seen).toEqual(['a']);
   });
 
+  it('prune drops `answer` after 14 days and keeps the other counts', () => {
+    const v = day(5, []);
+    v.counts.answer = { '1|TOP|3075|2': [3, 1] };
+    v.counts.item = { '1|TOP|3075': [3, 1] };
+    const p = pruneState({ version: 1, days: { '2026-12-04': v, '2026-12-05': v } }, '2026-12-18');
+    expect(p.days['2026-12-04']!.counts).toEqual({ ...v.counts, answer: {} });
+    expect(p.days['2026-12-05']!.counts).toEqual(v.counts);
+  });
+
   it('prune drops days after today', () => {
     const s: State = { version: 1, days: { '2026-12-18': day(1, ['a']), '2026-12-19': day(1, ['b']) } };
     expect(Object.keys(pruneState(s, '2026-12-18').days)).toEqual(['2026-12-18']);
