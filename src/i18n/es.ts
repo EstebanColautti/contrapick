@@ -114,11 +114,7 @@ export const PLAN_TEXTS = {
   splits: (c: string) => `${c} puede presionar solo un costado y obligar a un rival a responderle`,
 };
 
-// Sin nada propio del draft, lo que pesa es cómo le va al campeón en el rol este parche.
-export const BASE_TEXTS = {
-  good: (p: string) => `Fuerte en este parche (${p} % de winrate)`,
-  bad: (p: string) => `Flojo en este parche (${p} %)`,
-};
+export const OFF_ROLE_TEXT = (p: string) => `Casi no se juega en este rol, y ahí rinde peor (${p} % de winrate)`;
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
@@ -205,7 +201,7 @@ export const UI = {
   bansTitle: 'Bans',
   outOf: 'de 5',
   verdict: (grade: number) =>
-    grade >= 4.5 ? 'Pick ideal' : grade >= 3.5 ? 'Buen pick' : grade >= 2 ? 'Pick discutible' : 'Hubo opciones mucho mejores',
+    grade >= 4.5 ? 'Encaje ideal' : grade >= 3.5 ? 'Buen encaje' : grade >= 2 ? 'Encaje discutible' : 'Otros encajaban mucho mejor',
   whyTitle: 'Por qué',
   lineupsTitle: 'El draft',
   poolTitle: 'Tu pool',
@@ -230,12 +226,16 @@ export const UI = {
   yourGrade: 'Tu nota:',
   noPick: 'No fijaste ningún campeón.',
   winrate: (p: string) => `${p} % de winrate en el rol`,
+  // Por separado de la nota: qué tan bien le va al campeón en general.
+  strength: (winrate: number) =>
+    winrate >= 51.5 ? 'Muy fuerte' : winrate >= 50.5 ? 'Fuerte' : winrate > 49.5 ? 'Promedio' : winrate > 48.5 ? 'Flojo' : 'Muy flojo',
+  strengthNote: 'La nota mide qué tan bien encaja en este draft. La fuerza general del campeón va aparte.',
   pros: 'A favor',
   cons: 'En contra',
   buildLabel: 'Ítem',
   build: (who: string, item: string, rate: number) => `Contra ${who}, arma ${item} (lo lleva en el ${rate} % de sus partidas).`,
   ability: (key: string, name: string) => `${key}, ${name}`,
-  ranking: 'Mejores picks',
+  ranking: 'Los que mejor encajan',
   more: 'Ver más',
   again: 'Otro draft',
   dataFrom: (date: string, patch: string) => `Datos del ${date}, parche ${patch}`,
@@ -252,7 +252,7 @@ export const UI = {
   poolBack: 'Volver al inicio',
   poolBest: 'Mejor de tu pool',
   absoluteBest: 'Mejor de todos',
-  poolDiff: (points: string) => `${points} puntos de winrate más`,
+  poolDiff: (points: string) => `${points} puntos de encaje más`,
   poolWasBest: (x: string) => `${x}, el mejor de tu pool, era también el mejor de todos.`,
   poolUnused: (role: string) => `Nada de tu pool de ${role} estaba disponible: la nota es contra el mejor de todos.`,
   poolGradeNote: 'Tu nota es contra tu pool; la lista, contra el mejor de todos.',

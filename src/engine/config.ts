@@ -7,7 +7,9 @@ export const WEIGHTS = { lane: 1.0, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 // Multiplica los puntos de cada regla; sin entrada vale 1. Medido con 16 926 partidas (validación cruzada,
 // pendientes 10.2 ± 2.7 y -20.7 ± 6.7); solo se cambian las que se alejan de 1 más de dos errores estándar.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = { dmgBalance: 10, enemyShields: 0 };
-export const GRADE_SLOPE = 1.0;
+// Notas por punto de winrate de diferencia. Con 2, la mediana de los campeones del rol queda cerca de 3;
+// con 1, unos 39 por draft pasaban de 3,5, porque el encaje varía menos que el valor con la fuerza incluida.
+export const GRADE_SLOPE = 2.0;
 // Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
 // todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
 export const TIE_SE = 0.3;

@@ -156,14 +156,14 @@ describe('winrate and note', () => {
     expect(of(cand([stat('base', -3)], true))).toMatchObject({ pros: [], cons: [], note: SAMPLE_TEXT });
   });
 
-  test('with nothing from the draft, its winrate in the role is the reason, next to the general plan', () => {
-    const strong = of(cand([stat('base', 2.1), stat('lane', 0.1, '1')]), GUIDE);
-    expect(strong.pros.map((l) => flat(l.parts))).toEqual(['Fuerte en este parche (+2,1 % de winrate)']);
-    expect(strong).toMatchObject({ cons: [], note: null });
-    expect(flat(strong.plan!)).toBe('Entra con [Q] y cierra con [R].');
-    expect(of(cand([stat('base', -1.4)])).cons.map((l) => flat(l.parts))).toEqual(['Flojo en este parche (-1,4 %)']);
-    expect(of(cand([stat('base', 0.2)]))).toMatchObject({ pros: [], cons: [], note: NEUTRAL_TEXT });
-    expect(of(cand([stat('base', 2.1), stat('lane', 2, '1')])).pros.map((l) => flat(l.parts))).toEqual([expect.stringContaining('matchup')]);
+  test('general strength is not a reason, except against a champion outside its role', () => {
+    const strong = { kind: 'base' as const, points: 0, raw: 2.1 };
+    expect(of(cand([strong]))).toMatchObject({ winrate: 52.1, pros: [], cons: [], note: NEUTRAL_TEXT });
+    expect(of(cand([strong]), GUIDE)).toMatchObject({ pros: [], cons: [], note: null });
+    const off = of(cand([stat('base', -4.6), stat('lane', -2, '1')]));
+    expect(off.cons.map((l) => flat(l.parts))).toEqual([
+      'Casi no se juega en este rol, y ahí rinde peor (-4,6 % de winrate)', 'Mal matchup contra Zed (-2,0 %)',
+    ]);
   });
 
   test('neutral text only when nothing remains', () => {

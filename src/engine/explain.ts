@@ -1,5 +1,5 @@
 import rawGuides from '../data/guides.json';
-import { BASE_TEXTS, LEAD_TEXTS, NEUTRAL_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_TEXT, RANGE_TEXTS, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
@@ -212,10 +212,10 @@ export function explain(
   const plan = guide && !own ? resolve(guide.plan, []) : null;
   const baseF = factors.find((f) => f.kind === 'base');
   const base = baseF?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
-  // Si nada del draft pesa, el motivo de su lugar en el ranking es su winrate en el rol.
-  if (!own && !lowSample && baseF && Math.abs(baseF.points) >= EXPLAIN_MIN) {
-    const good = baseF.points > 0;
-    (good ? pros : cons).push({ parts: [(good ? BASE_TEXTS.good : BASE_TEXTS.bad)(percent(base))] });
+  // Solo cuenta en la nota fuera del rol: ahí es el motivo principal y va primero.
+  if (!lowSample && baseF && baseF.points <= -EXPLAIN_MIN) {
+    cons.unshift({ parts: [OFF_ROLE_TEXT(percent(base))] });
+    cons.splice(limits.cons);
   }
   const empty = !plan && pros.length === 0 && cons.length === 0;
   return {
