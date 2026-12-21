@@ -2038,6 +2038,12 @@ h1:focus {
     position: sticky;
     top: 74px; /* debajo del draft fijo */
   }
+
+  /* Sin pick ni pool no hay explicación: el ranking ocupa su lugar, a una medida legible. */
+  .result-hero + .ranking {
+    grid-column: 1 / -1;
+    width: min(100%, 760px);
+  }
 }
 
 /* Pie: solo el acceso al aviso legal. */
