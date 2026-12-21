@@ -68,17 +68,30 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   const order = useMemo(() => pickOrder(draft), [draft]);
   const steps = BAN_COUNT + 1 + order.length; // el paso BAN_COUNT es el reparto
   const [step, setStep] = useState(intro ? 0 : steps);
+  const sounded = useRef(-1);
   const revealing = step < steps;
 
   useEffect(() => {
     if (!revealing) return;
-    if (step < BAN_COUNT) sound.ban(); // al aparecer
+    // StrictMode repite el efecto al montar: cada paso suena una sola vez.
+    const fresh = sounded.current !== step;
+    sounded.current = step;
+    if (fresh && step === 0) sound.banIntro();
+    if (fresh && step < BAN_COUNT) {
+      const side: Side = step % 2 === 0 ? 'blue' : 'red';
+      sound.ban(side === draft.playerSide, draft.bans[side][Math.floor(step / 2)]); // al aparecer
+    }
+    if (fresh && step === BAN_COUNT) {
+      sound.bansLocked();
+      music.toPicks();
+    }
     const id = setTimeout(() => {
-      if (step > BAN_COUNT) sound.reveal();
+      if (step > BAN_COUNT) sound.reveal(order[step - BAN_COUNT - 1]?.[0] === 'blue');
+      if (step + 1 === steps) sound.yourTurn();
       setStep(step + 1);
     }, step < BAN_COUNT ? BAN_STEP_MS : step === BAN_COUNT ? SPREAD_MS : PICK_STEP_MS);
     return () => clearTimeout(id);
-  }, [step, revealing]);
+  }, [step, revealing, steps, order, draft]);
   // Orden de los bans: azul y rojo alternan. Hasta el reparto viven en el centro; después, en sus filas.
   const onStage = step <= BAN_COUNT && revealing;
   const staged = (side: Side, i: number) => i * 2 + (side === 'blue' ? 0 : 1) <= step;
@@ -102,6 +115,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   const { leftMs, stop } = useCountdown(
     totalMs,
     (left) => {
+      music.level(left);
       if (left > URGENT_SECONDS || left === 0) return;
       music.urgent(true);
       setAnnouncement((prev) => prev || UI.secondsLeft(left));
@@ -121,7 +135,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
     if (selected === null || !finish('locked')) return;
     stop();
     sound.unlock();
-    sound.lock();
+    sound.lock(selected);
     onDone(selected);
   };
 
@@ -129,12 +143,14 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
     if (!done.current) setSelected(champ);
   }, []);
   const showPreview = useCallback((champ: ChampId | null) => {
-    if (!done.current) setPreview(champ);
+    if (done.current) return;
+    if (champ) sound.hover();
+    setPreview(champ);
   }, []);
 
   // Música desde que se abre la selección hasta fijar, expirar o salir.
   useEffect(() => {
-    music.start();
+    music.start(intro ? 'bans' : 'picks');
     return () => music.stop();
   }, []);
 
@@ -312,7 +328,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
       <TeamColumn side="red" team={draft.red} meta={meta} player={draft.playerSide === 'red' ? player : null} hidden={hidden.red} />
 
       <div className="lock-bar">
-        <button type="button" className="lock" disabled={selected === null || ended !== null || revealing} onClick={lock}>
+        <button type="button" className="lock" onMouseEnter={() => sound.lockHover()} disabled={selected === null || ended !== null || revealing} onClick={lock}>
           {UI.lock}
         </button>
       </div>
