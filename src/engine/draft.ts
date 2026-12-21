@@ -38,10 +38,10 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
   return out;
 }
 
-function build(meta: Meta, rng: () => number, playerRole: Role, playerSide: Side): Draft | null {
-  const used = new Set<ChampId>();
+function build(meta: Meta, rng: () => number, playerRole: Role, playerSide: Side, playerBan?: ChampId): Draft | null {
+  const used = new Set<ChampId>(playerBan ? [playerBan] : []);
   const bans: ChampId[] = [];
-  for (let i = 0; i < 2 * BANS_PER_SIDE; i++) {
+  for (let i = playerBan ? 1 : 0; i < 2 * BANS_PER_SIDE; i++) {
     const open = Object.keys(meta.champions).filter((c) => !used.has(c));
     const ban = weightedPick(open.map((c) => [c, (meta.ban[c] ?? 0) + 0.001]), rng);
     if (ban === null) break;
@@ -63,6 +63,8 @@ function build(meta: Meta, rng: () => number, playerRole: Role, playerSide: Side
     teams[side][role] = champ;
   }
 
+  // El ban del jugador va en su equipo, en el lugar de su rol.
+  if (playerBan) bans.splice((playerSide === 'blue' ? 0 : BANS_PER_SIDE) + ROLES.indexOf(playerRole), 0, playerBan);
   return {
     playerSide, playerRole,
     blue: teams.blue, red: teams.red,
@@ -78,7 +80,7 @@ function candidates(draft: Draft, meta: Meta): number {
   return eligible(meta, draft.playerRole).filter((c) => !taken.has(c)).length;
 }
 
-export function generateDraft(meta: Meta, rng: () => number, role?: Role, side?: Side): Draft {
+export function generateDraft(meta: Meta, rng: () => number, role?: Role, side?: Side, playerBan?: ChampId): Draft {
   const roles = ROLES.filter((r) => eligibleCount(meta, r) >= 1);
   if (role === undefined && roles.length === 0) throw new Error('Ningún rol tiene campeones con partidas suficientes');
   const playerRole = role ?? roles[Math.floor(rng() * roles.length)]!;
@@ -86,7 +88,7 @@ export function generateDraft(meta: Meta, rng: () => number, role?: Role, side?:
 
   let last: Draft | null = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const draft = build(meta, rng, playerRole, playerSide);
+    const draft = build(meta, rng, playerRole, playerSide, playerBan);
     if (draft === null) continue;
     last = draft;
     if (candidates(draft, meta) >= MIN_CANDIDATES) break;

@@ -3,8 +3,9 @@ import { eligibleCount, generateDraft } from '../engine/draft';
 import { mulberry32 } from '../engine/rng';
 import { scoreDraft, type Ranking } from '../engine/score';
 import { UI } from '../i18n/es';
-import { ROLES, type ChampId, type Draft, type Meta, type Role } from '../shared/types';
+import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData, type Side } from '../shared/types';
 import { ChampSelect } from './ChampSelect';
+import { BanPhase } from './BanPhase';
 import { CustomBuilder } from './CustomBuilder';
 import { decode, emptyCustom, fill, toDraft, type Custom } from './customDraft';
 import { loadMeta, loadRole, NoDataError } from './loadData';
@@ -32,6 +33,7 @@ type Screen =
   | { kind: 'noData'; retry: 'draft' | 'pool' }
   | { kind: 'pool'; meta: Meta }
   | { kind: 'custom'; meta: Meta }
+  | { kind: 'ban'; meta: Meta; role: Role; side: Side; data: RoleData }
   | { kind: 'pick'; round: Round }
   | { kind: 'result'; round: Round; champ: ChampId | null };
 
@@ -46,10 +48,21 @@ function seedFromUrl(): number | undefined {
 // Con movimiento reducido, sin revelado: el draft aparece completo y el reloj arranca.
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) {
+const OWN_BAN_KEY = 'contrapick.ownBan';
+
+export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed?: number; intro?: boolean; ownBan?: boolean }) {
   const [rng] = useState(() => mulberry32(seed ?? seedFromUrl() ?? Date.now()));
   const [choice, setChoice] = useState<RoleChoice>('RANDOM');
   const [seconds, setSeconds] = useState<Seconds>(30);
+  const [ownBan, setOwnBan] = useState(() => ownBanDefault && localStorage.getItem(OWN_BAN_KEY) !== 'false');
+  const changeOwnBan = (on: boolean) => {
+    setOwnBan(on);
+    try {
+      localStorage.setItem(OWN_BAN_KEY, String(on));
+    } catch {
+      // sin almacenamiento, la opción dura lo que la sesión
+    }
+  };
   const [pool, setPool] = useState(loadPool);
   const [usePool, setUsePool] = useState(() => loadUsePool() && !isEmptyPool(pool));
   const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
@@ -141,14 +154,26 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
       if (!role) throw new NoDataError();
       const data = await loadRole(role);
       if (left()) return null;
-      const draft = generateDraft(meta, rng, role);
-      const ranking = scoreDraft(draft, meta, data);
-      if (!ranking) throw new NoDataError();
-      return {
-        kind: 'pick',
-        round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: false, timed: true },
-      };
+      if (ownBan) return { kind: 'ban', meta, role, data, side: rng() < 0.5 ? 'blue' : 'red' };
+      return toPick(meta, data, generateDraft(meta, rng, role));
     });
+  };
+
+  const toPick = (meta: Meta, data: RoleData, draft: Draft): Screen => {
+    const ranking = scoreDraft(draft, meta, data);
+    if (!ranking) throw new NoDataError();
+    return {
+      kind: 'pick',
+      round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: false, timed: true },
+    };
+  };
+
+  const banned = (s: Extract<Screen, { kind: 'ban' }>, ban: ChampId | null) => {
+    try {
+      setScreen(toPick(s.meta, s.data, generateDraft(s.meta, rng, s.role, s.side, ban ?? undefined)));
+    } catch {
+      setScreen({ kind: 'noData', retry: 'draft' });
+    }
   };
 
   const backToSetup = () => {
@@ -158,14 +183,14 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
 
   const go = (to: Mode | 'home') => {
     // Con el reloj corriendo, un toque accidental no debe tirar el draft.
-    if (screen.kind === 'pick' && !window.confirm(UI.leaveDraft)) return;
+    if ((screen.kind === 'pick' || screen.kind === 'ban') && !window.confirm(UI.leaveDraft)) return;
     if (to === 'pool') editPool();
     else if (to === 'custom') openCustom();
     else backToSetup();
   };
   const mode: Mode | null = screen.kind === 'pool' ? 'pool'
     : screen.kind === 'custom' || ((screen.kind === 'pick' || screen.kind === 'result') && screen.round.custom) ? 'custom'
-    : screen.kind === 'setup' || screen.kind === 'pick' || screen.kind === 'result' ? 'play' : null;
+    : screen.kind === 'setup' || screen.kind === 'ban' || screen.kind === 'pick' || screen.kind === 'result' ? 'play' : null;
 
   const back = <button type="button" className="quiet" onClick={backToSetup}>{UI.backToSetup}</button>;
 
@@ -182,6 +207,8 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
           usePool={usePool}
           poolEmpty={isEmptyPool(pool)}
           onUsePool={changeUsePool}
+          ownBan={ownBan}
+          onOwnBan={changeOwnBan}
           onEditPool={editPool}
           onStart={start}
         />
@@ -202,6 +229,10 @@ export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) 
       )}
       {screen.kind === 'pool' && (
         <PoolEditor headingRef={heading} meta={screen.meta} pool={pool} onToggle={togglePool} onBack={backToSetup} />
+      )}
+      {screen.kind === 'ban' && (
+        <BanPhase key={runId.current} headingRef={heading} meta={screen.meta} role={screen.role} side={screen.side}
+          onDone={(ban) => banned(screen, ban)} />
       )}
       {screen.kind === 'custom' && (
         <CustomBuilder

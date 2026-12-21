@@ -118,6 +118,14 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
 
 export const UI = {
   nav: { label: 'Modos', home: 'Contrapick, ir al inicio', play: 'Jugar', custom: 'Personalizado' },
+  ownBan: {
+    title: 'Tu ban',
+    intro: (role: string, team: string) => `Vas de ${role} en el ${team.toLowerCase()}. Elige a quién banear; los otros nueve bans los ponen los demás.`,
+    lock: 'Banear',
+    lockNamed: (name: string) => `Banear a ${name}`,
+    none: 'No banear',
+    setting: 'Elegir mi ban',
+  },
   custom: {
     title: 'Draft personalizado',
     intro: 'Arma los bans y los picks. Toca un lugar y elige su campeón.',

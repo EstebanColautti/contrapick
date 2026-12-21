@@ -41,6 +41,16 @@ describe('generateDraft', () => {
 
   test('same seed gives same draft', () => {
     expect(generateDraft(meta, mulberry32(7))).toEqual(generateDraft(meta, mulberry32(7)));
+  });
+
+  test('the player ban goes in the player team at the slot of their role, and nobody else uses it', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const d = generateDraft(meta, mulberry32(seed), 'MIDDLE', 'red', '5');
+      expect(d.bans.red[ROLES.indexOf('MIDDLE')]).toBe('5');
+      expect(d.bans.blue).toHaveLength(5);
+      expect(d.bans.red).toHaveLength(5);
+      expect(everyone(d).filter((c) => c === '5')).toHaveLength(1);
+    }
     expect(generateDraft(meta, mulberry32(7))).not.toEqual(generateDraft(meta, mulberry32(8)));
   });
 
