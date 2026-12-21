@@ -543,6 +543,10 @@ test('custom mode: build by hand, fill the rest, play without a clock', async ()
   fireEvent.click(screen.getAllByRole('button', { name: /^Ban 1:/ })[0]!);
   fireEvent.click(screen.getAllByRole('button', { name: 'Campeón 1' })[0]!);
   expect(screen.getByText(UI.custom.left(18))).toBeTruthy();
+  expect(screen.getByRole('button', { name: `Campeón 1, ${UI.unavailable.banned}` })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: `${UI.custom.ban(1)}: Campeón 1` }));
+  fireEvent.click(screen.getByRole('button', { name: UI.custom.remove('Campeón 1') }));
+  expect(screen.getByText(UI.custom.left(19))).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: UI.custom.fill }));
   expect(play.disabled).toBe(false);
   fireEvent.click(play);
