@@ -202,6 +202,19 @@ h1:focus {
   background: var(--line);
 }
 
+.primary:disabled,
+.secondary:disabled {
+  background: var(--panel);
+  color: var(--muted);
+  filter: none;
+  cursor: not-allowed;
+}
+
+.quiet:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .quiet,
 .more {
   min-height: 44px;
@@ -690,19 +703,14 @@ h1:focus {
 
 .custom {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 16px;
-  height: calc(100dvh - var(--bar));
-  min-height: 640px;
   max-width: none;
-  padding: 16px clamp(12px, 2.5vw, 32px) 12px;
+  padding: 16px clamp(12px, 2.5vw, 32px) 0;
 }
 
 .custom-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
+  display: grid;
+  gap: 12px;
 }
 
 .custom-head h1 {
@@ -710,180 +718,276 @@ h1:focus {
   font-stretch: 75%;
 }
 
-.custom-head p {
-  color: var(--muted);
+.custom-player {
+  display: grid;
+  gap: 6px;
 }
 
-.custom-player {
+.custom-player .roles button {
+  flex: 1 1 auto;
+}
+
+.custom-label {
+  display: none;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+/* Lo del jugador, en dorado apagado; el teal queda para los filtros. */
+.custom-player .roles button[aria-pressed='true'] {
+  background: linear-gradient(0deg, var(--gold) 3px, rgb(230 180 80 / 0.18) 3px);
+  color: var(--gold-hi);
+}
+
+.custom-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-left: auto;
+  align-items: center;
+  gap: 20px;
+}
+
+.custom-tools .secondary {
+  height: 42px;
 }
 
 .custom-board {
   display: grid;
-  grid-template-columns: clamp(200px, 17vw, 300px) minmax(0, 1fr) clamp(200px, 17vw, 300px);
-  gap: clamp(16px, 2vw, 32px);
-  min-height: 0;
+  gap: 16px;
 }
 
-.cteam {
+.custom .team {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 10px;
-  min-height: 0;
+  grid-area: auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
 }
 
-.cteam h2 {
-  color: var(--team);
-  font-size: var(--t-lg);
-  font-stretch: 75%;
-}
-
-.cteam-blue {
-  --team: var(--blue);
-}
-
-.cteam-red {
-  --team: var(--red);
-  text-align: right;
-}
-
-.cbans {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.custom .team .bans {
+  display: flex;
+  grid-area: auto;
   gap: 4px;
 }
 
-.cbans .cslot {
-  aspect-ratio: 1;
-  padding: 0;
+.custom .team .bans li {
+  flex: 0 0 38px;
 }
 
-.cbans .cslot-text {
-  display: none;
+.custom-picks {
+  grid-column: 1 / -1;
 }
 
-.cbans .cslot img {
-  filter: grayscale(1) brightness(0.6);
-}
-
-.cpicks {
-  display: grid;
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 6px;
-  min-height: 0;
-}
-
-.cslot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.ban-slot {
+  display: block;
   width: 100%;
   height: 100%;
-  min-height: 44px;
-  padding: 6px;
-  background: var(--panel);
-  color: var(--text);
-  text-align: left;
-  box-shadow: inset 3px 0 0 var(--team);
-  transition: background 0.15s;
+  padding: 0;
+  background: none;
 }
 
-.cteam-red .cslot {
-  flex-direction: row-reverse;
-  text-align: right;
-  box-shadow: inset -3px 0 0 var(--team);
-}
-
-.cslot:hover {
-  background: var(--raised);
-}
-
-.cslot.is-active {
-  outline: 2px solid var(--teal);
-  outline-offset: -2px;
-  background: var(--raised);
-}
-
-.cslot.is-player {
-  justify-content: center;
-  border: 1px dashed var(--gold);
-  background: rgb(230 180 80 / 0.06);
-  box-shadow: none;
-  color: var(--gold);
-}
-
-.cslot-portrait {
-  flex: 0 0 auto;
-  width: clamp(36px, 4vw, 56px);
-  aspect-ratio: 1;
-  overflow: hidden;
-  background: var(--base);
-}
-
-.cbans .cslot-portrait {
+button.slot-body {
   width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
 }
 
-.cslot-text {
-  display: grid;
-  min-width: 0;
+/* Lugar vacío: un hueco con una cruz. */
+.ban-slot:empty,
+button.slot-body .slot-portrait:empty {
+  background:
+    linear-gradient(var(--muted), var(--muted)) center / 14px 2px no-repeat,
+    linear-gradient(var(--muted), var(--muted)) center / 2px 14px no-repeat,
+    rgb(8 20 27 / 0.55);
 }
 
-.cslot-label {
-  color: var(--muted);
-  font-size: var(--t-xs);
+.ban-slot:hover,
+button.slot-body:hover {
+  filter: brightness(1.25);
 }
 
-.cslot-name {
-  overflow: hidden;
-  font-size: var(--t-md);
-  font-stretch: 75%;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* El corte recorta el contorno: el lugar activo y el foco se marcan por dentro. */
+.ban-slot::before,
+button.slot-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0 solid var(--teal);
+  pointer-events: none;
+}
+
+.ban-slot[aria-pressed='true']::before,
+button.slot-body[aria-pressed='true']::before {
+  border-width: 2px;
+  background: rgb(61 191 174 / 0.16);
+}
+
+.ban-slot:focus-visible::before,
+button.slot-body:focus-visible::before {
+  border-width: 3px;
+  border-color: var(--text);
 }
 
 .custom-picker {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
+  order: 1; /* en el celular va debajo de los dos equipos */
+  height: 66vh;
   min-height: 0;
 }
 
 .custom-target {
-  color: var(--teal);
-  font-size: var(--t-sm);
-}
-
-.custom-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.custom-left {
-  margin-right: auto;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: 44px;
   color: var(--muted);
 }
 
-@media (max-width: 899px) {
+/* `team-*` solo le presta el color. */
+.custom .custom-target {
+  grid-area: auto;
+}
+
+.custom-target strong {
+  color: var(--text);
+  font-size: var(--t-2xl);
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+.custom-target strong + span {
+  color: var(--team);
+  font-size: var(--t-lg);
+  font-stretch: 75%;
+  font-weight: 650;
+}
+
+.custom .grid-scroll[inert] {
+  opacity: 0.35;
+}
+
+.custom-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 -12px;
+  padding: 10px 12px 12px;
+  background: rgb(8 20 27 / 0.96);
+  border-top: 1px solid var(--line);
+}
+
+.custom-actions .secondary {
+  padding: 0 16px;
+}
+
+.custom-actions .primary {
+  padding: 0 16px;
+}
+
+.custom-progress {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+.custom-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--panel);
+}
+
+.custom-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--gold-fill);
+  transform-origin: left;
+  transition: transform 0.3s var(--ease);
+}
+
+@media (min-width: 900px) {
   .custom {
-    height: auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100dvh - var(--bar));
+    min-height: 640px;
+    padding-inline: 28px;
+  }
+
+  .custom-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 32px;
+  }
+
+  .custom-player {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .custom-tools {
+    margin-left: auto;
   }
 
   .custom-board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: clamp(210px, 19vw, 400px) minmax(0, 1fr) clamp(210px, 19vw, 400px);
+    gap: 40px;
+    min-height: 0;
+  }
+
+  .custom .team {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .custom .team .bans {
+    flex: none;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .custom .team .bans li {
+    flex: 0 1 52px;
   }
 
   .custom-picker {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    height: 60vh;
+    order: 0;
+    height: auto;
+  }
+
+  .custom-label {
+    display: block;
+  }
+
+  .custom-actions {
+    display: flex;
+    gap: 20px;
+    margin: 0 -28px;
+    padding: 10px 28px;
+    background: none;
+  }
+
+  .custom-actions .primary {
+    min-width: 220px;
+  }
+
+  .custom-progress {
+    flex: 0 1 360px;
+    margin-right: auto;
   }
 }
 
@@ -1036,6 +1140,7 @@ h1:focus {
   inset: 0;
   background: rgb(238 243 244 / 0.85);
   clip-path: polygon(0 calc(100% - 2px), calc(100% - 2px) 0, 100% 0, 100% 2px, 2px 100%, 0 100%);
+  pointer-events: none;
 }
 
 /* Revelado antes del reloj: cada ban cae grande y se apaga; cada pick entra a su slot. */
@@ -1721,7 +1826,7 @@ h1:focus {
 
 @media (max-width: 899px) {
   /* En filas, los roles de arriba sirven también para el equipo de abajo. */
-  .team-red .slot:not(.slot-player) .slot-role {
+  .select .team-red .slot:not(.slot-player) .slot-role {
     display: none;
   }
 }
