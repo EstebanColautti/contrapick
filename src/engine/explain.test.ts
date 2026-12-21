@@ -395,6 +395,14 @@ describe('range', () => {
     expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Zed (-2,0 %)'] });
   });
 
+  test('a lead line that says the opposite hides the range line, a small one does not', () => {
+    const lead = (raw: number, champ: '1' | '2'): Factor => ({ kind: 'lead', raw, points: 0, champ });
+    expect(duel('2', [lead(-6, '1')])).toMatchObject({ pros: [], cons: [expect.stringContaining('6 súbditos menos que Zed')] });
+    expect(duel('1', [lead(6, '2')])).toMatchObject({ pros: [expect.stringContaining('6 súbditos de ventaja sobre Jinx')], cons: [] });
+    expect(duel('2', [lead(-3.9, '1')]).pros).toEqual([GOOD]);
+    expect(duel('2', [lead(6, '1')]).pros).toEqual([expect.stringContaining('súbditos de ventaja'), GOOD]);
+  });
+
   test('the ranking shows it once', () => {
     const conditions = met({ laneMelee: ['1'] });
     const out = explainRanking([cand([], false, '2'), cand([], false, '2')], rangeMeta, conditions, () => undefined, 'TOP');
