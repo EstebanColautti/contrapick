@@ -10,8 +10,8 @@ import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
 
 const URGENT_SECONDS = 10;
-// Antes del reloj, como en el juego: los 10 bans uno a uno y luego los 9 picks, unos 6 s en total.
-export const BAN_STEP_MS = 450;
+// Antes del reloj, como en el juego: los 10 bans uno a uno y luego los 9 picks, unos 11 s en total.
+export const BAN_STEP_MS = 1000; // cada ban se ve en grande en el centro y luego vuela a su fila
 export const PICK_STEP_MS = 150;
 const BAN_COUNT = 10;
 
@@ -70,13 +70,17 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
 
   useEffect(() => {
     if (!revealing) return;
+    if (step < BAN_COUNT) sound.ban(); // al aparecer en grande
     const id = setTimeout(() => {
-      if (step < BAN_COUNT) sound.ban();
-      else sound.reveal();
+      if (step >= BAN_COUNT) sound.reveal();
       setStep(step + 1);
     }, step < BAN_COUNT ? BAN_STEP_MS : PICK_STEP_MS);
     return () => clearTimeout(id);
   }, [step, revealing]);
+  // El ban en curso: azul y rojo alternan.
+  const spotlight: [Side, ChampId] | null = step < BAN_COUNT
+    ? [step % 2 === 0 ? 'blue' : 'red', draft.bans[step % 2 === 0 ? 'blue' : 'red'][Math.floor(step / 2)]!]
+    : null;
   const bansShown = (side: Side) => Math.min(5, Math.floor((Math.min(step, BAN_COUNT) + (side === 'blue' ? 1 : 0)) / 2));
   const hidden = useMemo(() => {
     const out: Record<Side, Set<Role>> = { blue: new Set(), red: new Set() };
@@ -228,6 +232,18 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
         <Bans side="red" draft={draft} meta={meta} shown={bansShown('red')} />
         <p className="visually-hidden" aria-live="polite">{announcement}</p>
       </header>
+
+      {spotlight && (
+        <div key={step} className={`ban-spotlight ban-${spotlight[0]}`} aria-hidden="true">
+          <div className="ban-card">
+            <ChampArt meta={meta} champ={spotlight[1]} className="ban-art" />
+            <span className="ban-text">
+              <span className="ban-team">{UI.bannedBy[spotlight[0]]}</span>
+              <span className="ban-name">{meta.champions[spotlight[1]]!.name}</span>
+            </span>
+          </div>
+        </div>
+      )}
 
       <TeamColumn side="blue" team={draft.blue} meta={meta} player={draft.playerSide === 'blue' ? player : null} hidden={hidden.blue} />
 

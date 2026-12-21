@@ -119,6 +119,7 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
 export const UI = {
   nav: { label: 'Modos', home: 'Contrapick, ir al inicio', play: 'Jugar' },
   banPhase: 'Baneos',
+  bannedBy: { blue: 'Baneo del equipo azul', red: 'Baneo del equipo rojo' },
   pickPhase: 'Picks',
   skip: 'Saltar',
   leaveDraft: '¿Salir del draft? Se pierde este pick.',
