@@ -191,8 +191,8 @@ describe('buildPublished', () => {
     Object.assign(c.phase, { '3|TOP|0': [600, 360], '3|TOP|1': [600, 300], '3|TOP|2': [300, 90] });
     c.champ['1|TOP'] = [500, 250];
     Object.assign(c.phase, { '1|TOP|0': [250, 125], '1|TOP|1': [200, 100], '1|TOP|2': [50, 25] });
-    // +10 y -20 puntos, suavizados por 600/(600+150) y 300/(300+150).
-    expect(build(c).meta.phases).toEqual({ '3|TOP': [8, 0, -13.33] });
+    // +10 y -20 puntos, suavizados por 600/(600+500) y 300/(300+500).
+    expect(build(c).meta.phases).toEqual({ '3|TOP': [5.45, 0, -7.5] });
   });
 
   it('publishes the measured damage split only with enough games', () => {
