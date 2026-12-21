@@ -25,7 +25,8 @@ function dataText(meta: Meta): string {
 }
 
 // El número no se separa del signo.
-const winrateText = (winrate: number): string => UI.winrate(oneDecimal(winrate)).replace(' %', '\u00a0%');
+const strengthText = (winrate: number): string =>
+  `${UI.strength(winrate)}: ${UI.winrate(oneDecimal(winrate))}`.replace(' %', '\u00a0%');
 
 function buildText(champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): string | null {
   const tip = buildTip(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta);
@@ -165,7 +166,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
               <p>
                 <span className="picked-role">{ROLE_NAMES[draft.playerRole]}</span>
                 <span className="picked-name">{meta.champions[pick.champ]!.name}</span>
-                {explained.pick!.winrate !== null && <span className="picked-winrate">{winrateText(explained.pick!.winrate)}</span>}
+                {explained.pick!.winrate !== null && <span className="picked-winrate">{strengthText(explained.pick!.winrate)}</span>}
               </p>
             </div>
           ) : (
@@ -191,6 +192,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
 
       <section className="ranking">
         <h2 id="ranking">{UI.ranking}</h2>
+        <p className="strength-note">{UI.strengthNote}</p>
         <ol aria-labelledby="ranking">
           {candidates.slice(0, expanded ? LONG : SHORT).map((c, i) => {
             const mine = c.champ === champ;
@@ -208,7 +210,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
                     {meta.champions[c.champ]!.name}
                     {mine && <span className="rank-mine">{UI.yourPick}</span>}
                   </p>
-                  {explanation.winrate !== null && <p className="rank-winrate">{winrateText(explanation.winrate)}</p>}
+                  {explanation.winrate !== null && <p className="rank-winrate">{strengthText(explanation.winrate)}</p>}
                 </div>
                 <span className="rank-grade">
                   {oneDecimal(c.grade)}

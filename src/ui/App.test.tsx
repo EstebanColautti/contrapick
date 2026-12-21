@@ -18,8 +18,9 @@ const meta: Meta = {
   pick: perRole(perChamp(0.1)), games_in_role: perRole(perChamp(500)), ban: perChamp(0.1),
 };
 const roleData = (role: Role): RoleData => ({
-  role, lane: {}, vs: {}, syn: {},
-  base: Object.fromEntries(IDS.map((c, i) => [c, ((i * 7) % 80) / 20 - 2])),
+  role, base: {}, vs: {}, syn: {},
+  // Encaje distinto por campeón, igual contra cualquier rival de línea.
+  lane: Object.fromEntries(IDS.map((c, i) => [c, Object.fromEntries(IDS.map((e) => [e, ((i * 7) % 80) / 20 - 2]))])),
 });
 
 let served: Meta | null;

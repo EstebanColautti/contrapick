@@ -10,7 +10,7 @@ import { compositionRules, type RuleHit } from './rules';
 
 export interface Factor {
   kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule';
-  points: number; // aporte ponderado; la suma de todos es `value`
+  points: number; // aporte ponderado a la nota; la suma de todos es `value`
   raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base) o súbditos de ventaja (lead)
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
@@ -18,7 +18,7 @@ export interface Factor {
 }
 export interface Candidate {
   champ: ChampId;
-  value: number;
+  value: number; // encaje con este draft: sin la fuerza general del campeón, que va aparte en el factor `base`
   se: number; // error estándar de `value`, en puntos; 0 sin `meta.K`
   grade: number; // contra `Ranking.best`
   factors: Factor[];
@@ -109,7 +109,11 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
   const totals = Object.fromEntries(ROLES.map((r) => [r, Object.values(meta.games_in_role[r]).reduce((a, b) => a + b, 0)]));
 
-  // Varianza de la base y de cada par con un rival o aliado, tenga o no entrada publicada: 1e4 · 0.25 / (g + K)
+  // La fuerza general no entra en la nota: enseñaría a elegir siempre al mismo campeón. Fuera del rol sí cuenta,
+  // y solo en contra: sin partidas que lo midan, el encaje saldría casi neutro y parecería un pick razonable.
+  const inRole = (champ: ChampId): boolean => games(champ) >= MIN_GAMES && playsRole(meta, champ, playerRole);
+
+  // Varianza de la base (si cuenta) y de cada par con un rival o aliado, tenga o no entrada publicada: 1e4 · 0.25 / (g + K)
   // por su peso al cuadrado. Sin la entrada, menos datos no deben dar menos error. Las reglas y `lead` no suman.
   const standardError = (champ: ChampId): number => {
     const K = meta.K;
@@ -119,7 +123,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
       ...allies.map(([role, c]) => ({ kind: 'syn' as const, role, champ: c })),
     ];
     const g = games(champ);
-    let variance = (WEIGHTS.base ** 2 * 1e4 * 0.25) / (g + K.base);
+    let variance = inRole(champ) ? 0 : (WEIGHTS.base ** 2 * 1e4 * 0.25) / (g + K.base);
     for (const p of pairs) {
       const total = totals[p.role]!;
       const gp = total > 0 ? (g * (meta.games_in_role[p.role][p.champ] ?? 0)) / total : 0;
@@ -142,7 +146,8 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
       addStat('syn', data.syn[champ]?.[role]?.[ally], { champ: ally, role });
     }
     // Sin partidas en el rol: el winrate típico de los picks fuera de rol.
-    addStat('base', data.base[champ] ?? meta.off_role);
+    const base = data.base[champ] ?? meta.off_role;
+    if (base !== 0) factors.push({ kind: 'base', points: inRole(champ) ? 0 : Math.min(0, WEIGHTS.base * base), raw: base });
     for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta, playerRole)], enemyAttrs)) {
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
@@ -153,8 +158,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const scored = available(draft, meta)
     .map(score)
     .sort((a, b) => b.value - a.value || games(b.champ) - games(a.champ) || Number(a.champ) - Number(b.champ));
-  const isEligible = (c: { champ: ChampId; lowSample: boolean }) =>
-    !c.lowSample && playsRole(meta, c.champ, playerRole);
+  const isEligible = (c: { champ: ChampId }) => inRole(c.champ);
   const firstEligible = scored.find(isEligible);
   const top = firstEligible ?? scored[0];
   if (!top) return null;

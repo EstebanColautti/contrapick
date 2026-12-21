@@ -28,24 +28,28 @@ function meta(games: Record<ChampId, number>, ids: Record<ChampId, string> = {})
 }
 const data = (d: Partial<RoleData> = {}): RoleData => ({ role: 'MIDDLE', base: {}, lane: {}, vs: {}, syn: {}, ...d });
 
-const ranked = (base: Record<ChampId, number>, games: Record<ChampId, number> = {}) =>
-  scoreDraft(draft(), meta({ ...Object.fromEntries(Object.keys(base).map((c) => [c, 500])), ...games }), data({ base }))!;
+// Encaje por campeón, puesto en su línea contra el 7; con base 0 nadie paga por estar fuera del rol.
+const ranked = (fit: Record<ChampId, number>, games: Record<ChampId, number> = {}) =>
+  scoreDraft(draft(), meta({ ...Object.fromEntries(Object.keys(fit).map((c) => [c, 500])), ...games }), data({
+    base: Object.fromEntries(Object.keys(fit).map((c) => [c, 0])),
+    lane: Object.fromEntries(Object.entries(fit).map(([c, v]) => [c, { '7': v }])),
+  }))!;
 
 describe('gradeOf', () => {
-  test('one point costs one grade, clamped to 0..5 with one decimal', () => {
+  test('half a point costs one grade, clamped to 0..5 with one decimal', () => {
     expect(gradeOf(2, 2)).toBe(5);
-    expect(gradeOf(1, 2)).toBe(4);
+    expect(gradeOf(1.5, 2)).toBe(4);
     expect(gradeOf(3, 2)).toBe(5);
     expect(gradeOf(-20, 2)).toBe(0);
     expect(Object.is(gradeOf(-3, 2), 0)).toBe(true);
-    expect(gradeOf(1.26, 2)).toBe(4.3);
-    expect(gradeOf(0.05, 2.1)).toBe(3); // 2.95, que en coma flotante queda apenas por debajo
+    expect(gradeOf(1.63, 2)).toBe(4.3);
+    expect(gradeOf(1.075, 2.1)).toBe(3); // 2.95, que en coma flotante queda apenas por debajo
   });
 });
 
 describe('scoreDraft', () => {
-  test('best eligible gets 5.0 and one point below best gets 4.0', () => {
-    const r = ranked({ '20': 1, '21': 2 });
+  test('best eligible gets 5.0 and half a point below best gets 4.0', () => {
+    const r = ranked({ '20': 1.5, '21': 2 });
     expect(r.best.champ).toBe('21');
     expect(r.bestIsFallback).toBe(false);
     expect(r.eligible.map((c) => [c.champ, c.grade])).toEqual([['21', 5], ['20', 4]]);
@@ -78,10 +82,29 @@ describe('scoreDraft', () => {
       { kind: 'vs', points: 0.2, raw: 0.4, champ: '9', role: 'UTILITY' },
       { kind: 'syn', points: 0.4, raw: 0.8, champ: '1', role: 'TOP' },
       { kind: 'syn', points: -0.5, raw: -1, champ: '4', role: 'UTILITY' },
-      { kind: 'base', points: 2, raw: 2 },
+      { kind: 'base', points: 0, raw: 2 },
     ]);
-    expect(c.value).toBeCloseTo(3.8, 9);
+    expect(c.value).toBeCloseTo(1.8, 9);
     expect(c.value).toBe(c.factors.reduce((t, f) => t + f.points, 0));
+  });
+
+  test('general strength does not move the grade of a champion that plays the role', () => {
+    const of = (base: number) => scoreDraft(draft(), meta({ '20': 500, '21': 500 }), data({
+      base: { '20': base, '21': 0 }, lane: { '20': { '7': 1 }, '21': { '7': 1.5 } },
+    }))!;
+    for (const base of [-4, 4]) {
+      expect(of(base).best.champ).toBe('21');
+      expect(of(base).all.get('20')).toMatchObject({ value: 1, grade: 4 });
+    }
+  });
+
+  test('outside the role strength counts, but only against', () => {
+    const m = meta({ '20': 500, '21': 500, '22': 500 });
+    for (const c of ['21', '22']) m.pick.TOP[c] = 2; // se juegan en TOP
+    const r = scoreDraft(draft(), m, data({ base: { '20': 0, '21': -2, '22': 2 } }))!;
+    expect(r.all.get('21')).toMatchObject({ value: -2, grade: 1 });
+    expect(r.all.get('22')).toMatchObject({ value: 0, grade: 5 });
+    expect(r.eligible.map((c) => c.champ)).toEqual(['20']);
   });
 
   test('composition rules add their points as factors', () => {
@@ -89,10 +112,10 @@ describe('scoreDraft', () => {
     const garens = Object.fromEntries(['5', '6', '7', '8', '9'].map((c) => [c, 'Garen']));
     const r = scoreDraft(draft(), meta({ '20': 500 }, { ...garens, '20': 'Malphite' }), data({ base: { '20': 1 } }))!;
     expect(r.best.factors).toEqual([
-      { kind: 'base', points: 1, raw: 1 },
+      { kind: 'base', points: 0, raw: 1 },
       { kind: 'rule', points: 0.4, hit: { rule: 'enemyDmg', points: 0.4, effect: 'counters', dmg: 'AD' } },
     ]);
-    expect(r.best.value).toBeCloseTo(1.4, 9);
+    expect(r.best.value).toBeCloseTo(0.4, 9);
   });
 
   test('works from the red side', () => {
@@ -129,7 +152,7 @@ describe('scoreDraft', () => {
     d.red.MIDDLE = null;
     d.red.BOTTOM = null;
     const r = scoreDraft(d, meta({ '20': 500 }), data({ base: { '20': 1 }, lane: { '20': { '7': 3 } } }))!;
-    expect(r.best.value).toBe(1);
+    expect(r.best.value).toBe(0);
   });
 
   test('banned and picked champions are not candidates', () => {
@@ -151,7 +174,7 @@ describe('scoreDraft', () => {
     const m = meta({ '20': 500 });
     m.champions['30'] = { id: 'Test30', name: '30' };
     const c = scoreDraft(draft(), m, data({ base: { '20': 1 } }))!.all.get('30')!;
-    expect(c).toEqual({ champ: '30', value: -3, se: 0, grade: 1, lowSample: true, factors: [{ kind: 'base', points: -3, raw: -3 }] });
+    expect(c).toEqual({ champ: '30', value: -3, se: 0, grade: 0, lowSample: true, factors: [{ kind: 'base', points: -3, raw: -3 }] });
   });
 
   test('ties go to the champion with more games, then to the lower id', () => {
@@ -160,7 +183,7 @@ describe('scoreDraft', () => {
   });
 
   test('no eligible candidates falls back to best of all', () => {
-    const r = ranked({ '20': 1, '21': 3 }, { '20': 10, '21': 10 });
+    const r = ranked({ '20': 2, '21': 3 }, { '20': 10, '21': 10 });
     expect(r.eligible).toEqual([]);
     expect(r.bestIsFallback).toBe(true);
     expect(r.best).toMatchObject({ champ: '21', grade: 5 });
@@ -180,7 +203,7 @@ describe('scoreDraft', () => {
 });
 
 describe('gradePick', () => {
-  const r = ranked({ '20': 4, '21': 3, '22': 1.5 });
+  const r = ranked({ '20': 4, '21': 3.5, '22': 2.75 });
 
   test('without pool grades against the best', () => {
     const p = gradePick(r, '21');
@@ -206,7 +229,7 @@ describe('gradePick', () => {
   });
 
   test('low-sample pool members are never the reference', () => {
-    const low = ranked({ '20': 2, '21': 8, '22': 1 }, { '21': 30 });
+    const low = ranked({ '20': 2, '21': 8, '22': 1.5 }, { '21': 30 });
     expect(gradePick(low, '20', ['20', '21'])).toMatchObject({ grade: 5, poolUsed: true, reference: { champ: '20' } });
     expect(gradePick(low, '22', ['21'])).toMatchObject({ grade: 4, poolUsed: false, reference: { champ: '20' } });
   });
@@ -252,18 +275,17 @@ describe('se and tie', () => {
     const m = withK({ '20': 1000 });
     m.games_in_role.MIDDLE['7'] = 1000; // total 2000: g = 1000 * 1000 / 2000 = 500
     const c = scoreDraft(draft(), m, data({ lane: { '20': { '7': 1 } } }))!.all.get('20')!;
-    // base (g = 1000) y lane (g = 500), peso 1 y K = 500; los otros 4 rivales y 4 aliados, sin partidas: peso 0.5, g = 0
-    expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1500 + 2500 / 1000 + 8 * (625 / 500)), 6);
+    // lane (g = 500), peso 1 y K = 500; la base no cuenta en su rol; los otros 4 rivales y 4 aliados, sin partidas: peso 0.5, g = 0
+    expect(c.se).toBeCloseTo(Math.sqrt(2500 / 1000 + 8 * (625 / 500)), 6);
   });
 
   test('vs and syn use the games of the other champion in its own role', () => {
     const m = withK({ '20': 1000 });
     m.games_in_role.JUNGLE = { '6': 300, '2': 100 }; // total 400
-    const base = 2500 / 1500;
     const vs = scoreDraft(draft(), m, data({ vs: { '20': { '6': 1 } } }))!.all.get('20')!;
     // Con una sola de las dos tablas, el otro campeón de JUNGLE igual suma su parte; la línea y los 6 pares de otros roles tienen g = 0.
     const rest = 2500 / 500 + 6 * (625 / 500);
-    expect(vs.se).toBeCloseTo(Math.sqrt(base + rest + 625 / (750 + 500) + 625 / (250 + 500)), 6); // g = 1000 * 300 / 400 y 1000 * 100 / 400
+    expect(vs.se).toBeCloseTo(Math.sqrt(rest + 625 / (750 + 500) + 625 / (250 + 500)), 6); // g = 1000 * 300 / 400 y 1000 * 100 / 400
     const syn = scoreDraft(draft(), m, data({ syn: { '20': { JUNGLE: { '2': 1 } } } }))!.all.get('20')!;
     expect(syn.se).toBeCloseTo(vs.se, 6); // mismo draft: cada par suma su varianza exista o no la entrada
   });
