@@ -38,7 +38,8 @@ const nameOf = (meta: Meta, champ: ChampId | undefined): string =>
 
 /** "A, B y C"; "e" ante sonido i, pero no ante diptongo ("y Hielo"). */
 export function joinNames(names: string[]): string {
-  const shown = names.slice(0, MAX_NAMES);
+  // "Nunu y Willump" en una lista se confunde con dos campeones.
+  const shown = names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n));
   const last = shown.pop() ?? '';
   if (shown.length === 0) return last;
   return `${shown.join(', ')} ${/^h?[ií](?![aeou])/i.test(last) ? 'e' : 'y'} ${last}`;
