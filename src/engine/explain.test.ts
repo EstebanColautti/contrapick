@@ -15,7 +15,7 @@ const meta = {
 } as unknown as Meta;
 
 const cand = (factors: Factor[], lowSample = false, champ = '1'): Candidate =>
-  ({ champ, value: 0, grade: 5, factors, lowSample });
+  ({ champ, value: 0, se: 0, grade: 5, factors, lowSample });
 const stat = (kind: 'lane' | 'vs' | 'syn' | 'base', raw: number, champ?: string, weight = 1): Factor =>
   ({ kind, raw, points: raw * weight, champ });
 const rule = (hit: Partial<RuleHit> & { rule: RuleId; points: number }): Factor =>

@@ -1972,6 +1972,11 @@ h1:focus {
   font-weight: 650;
 }
 
+.tie {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
 .hero-pick {
   display: grid;
   align-content: end;

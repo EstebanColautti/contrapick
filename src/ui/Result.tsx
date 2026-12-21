@@ -147,6 +147,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
           </h1>
           <GradeMeter grade={filled ? grade : 0} />
           <p className="verdict-word">{pick ? UI.verdict(grade) : UI.timeUp}</p>
+          {result.tie && <p className="tie">{UI.tie(meta.champions[result.reference.champ]!.name)}</p>}
         </div>
         <div className="hero-pick">
           {pick ? (

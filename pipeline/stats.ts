@@ -187,7 +187,7 @@ export function buildPublished(
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit, K },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };

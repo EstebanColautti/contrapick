@@ -56,6 +56,11 @@ describe('rareDelta', () => {
 });
 
 describe('buildPublished', () => {
+  it('publishes K in meta', () => {
+    const { meta, report } = build(base());
+    expect(meta.K).toEqual(report.K);
+  });
+
   it('a rarely played champion starts from the off-role winrate, a common one from 50 %', () => {
     const c = base();
     c.champ['3|TOP'] = [1, 1];

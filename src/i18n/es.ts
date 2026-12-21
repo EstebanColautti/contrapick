@@ -239,5 +239,6 @@ export const UI = {
   poolWasBest: (x: string) => `${x}, el mejor de tu pool, era también el mejor de todos.`,
   poolUnused: (role: string) => `Nada de tu pool de ${role} estaba disponible: la nota es contra el mejor de todos.`,
   poolGradeNote: 'Tu nota es contra tu pool; la lista, contra el mejor de todos.',
+  tie: (x: string) => `Empate técnico con ${x}: la diferencia está dentro del margen de error.`,
   legal: 'Aviso legal',
 } as const;

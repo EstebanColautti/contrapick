@@ -30,7 +30,7 @@ const FACTORS: Factor[] = [
   { kind: 'base', raw: 2.1, points: 2.1 }, { kind: 'lane', raw: 2, points: 2, champ: '6' }, { kind: 'vs', raw: -2, points: -1, champ: '7' },
 ];
 const cand = (champ: string, factors: Factor[] = FACTORS, lowSample = false): Candidate =>
-  ({ champ, value: 0, grade: 5, factors, lowSample });
+  ({ champ, value: 0, se: 0, grade: 5, factors, lowSample });
 function show(pick: Candidate, pickValue = 0) {
   const best = cand('32');
   const picked = { ...pick, value: pickValue };
@@ -119,4 +119,20 @@ test('the whole draft stays on top with the pick in its slot', () => {
   const teams = within(strip).getAllByRole('list');
   expect(teams.map((t) => t.children.length)).toEqual([5, 5]);
   expect(strip.querySelectorAll('.is-mine')).toHaveLength(1);
+});
+
+test('a technical tie shows its note under the grade', () => {
+  const best = { ...cand('32'), value: 2, se: 0.5 };
+  const picked = { ...cand('50'), value: 1.8, se: 0.5 };
+  const ranking: Ranking = { eligible: [best, picked], all: new Map([['32', best], ['50', picked]]), best, bestIsFallback: false };
+  render(<Result
+    headingRef={createRef()} meta={meta} draft={draft} ranking={ranking} champ="50" pool={null}
+    onAgain={() => {}} onBack={() => {}}
+  />);
+  expect(within(document.querySelector<HTMLElement>('.hero-score')!).getByText(UI.tie('Amumu'))).toBeTruthy();
+});
+
+test('no tie note when the pick is clearly worse', () => {
+  show(cand('50'), -2);
+  expect(document.querySelector('.tie')).toBeNull();
 });
