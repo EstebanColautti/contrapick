@@ -58,6 +58,7 @@ describe('run', () => {
       sleep: async (ms) => void waits.push(ms),
       champions: async () => ({ version: '16.24.1', champions, tags: {} }),
       items: async () => ({ '3075': ['antiHeal'] }),
+      buildItems: async () => ({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } }),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {
           calls.push(`${h}${path}`);
@@ -224,6 +225,14 @@ describe('run', () => {
     expect(await run(args(), env, d)).toBe(0);
     expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(5);
     expect(await summary()).toContain('sin red');
+  });
+
+  it('without the items to recommend it still publishes', async () => {
+    await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
+    const d = deps(5);
+    d.buildItems = async () => { throw new Error('sin red'); };
+    expect(await run(args(), env, d)).toBe(0);
+    expect(JSON.parse(await readFile(join(out, 'meta.json'), 'utf8')).items).toBeUndefined();
   });
 
   describe('--publish-only', () => {

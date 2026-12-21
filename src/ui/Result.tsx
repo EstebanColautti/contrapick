@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { buildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
-import { explain, explainRanking, guideOf, PICK_LIMITS } from '../engine/explain';
-import { gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
+import { explain, explainRanking, guideOf, joinNames, PICK_LIMITS } from '../engine/explain';
+import { filled, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
@@ -25,6 +26,13 @@ function dataText(meta: Meta): string {
 
 // El número no se separa del signo.
 const winrateText = (winrate: number): string => UI.winrate(oneDecimal(winrate)).replace(' %', '\u00a0%');
+
+function buildText(champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): string | null {
+  const tip = buildTip(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta);
+  if (!tip) return null;
+  const who = joinNames(tip.who.map((c) => meta.champions[c]!.name));
+  return UI.build(who, meta.items![tip.item]!.name, Math.round(tip.rate * 100)).replace(' %', '\u00a0%');
+}
 
 // Cuenta hasta la nota una sola vez; sin animación si el sistema pide menos movimiento.
 function useCountUp(target: number): number {
@@ -123,14 +131,15 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     const met = metConditions(draft, meta);
     return {
       pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met, role: draft.playerRole }, PICK_LIMITS),
+      build: pick && buildText(pick.champ, draft, meta),
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
   }, [draft, meta, ranking, champ]);
 
   const shownGrade = useCountUp(grade);
-  const [filled, setFilled] = useState(false);
+  const [meterOn, setMeterOn] = useState(false);
   useEffect(() => {
-    const id = setTimeout(() => setFilled(true), 60);
+    const id = setTimeout(() => setMeterOn(true), 60);
     return () => clearTimeout(id);
   }, []);
 
@@ -145,7 +154,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
             <span aria-hidden="true">{oneDecimal(shownGrade)}</span>
             <span className="grade-max" aria-hidden="true">{UI.outOf}</span>
           </h1>
-          <GradeMeter grade={filled ? grade : 0} />
+          <GradeMeter grade={meterOn ? grade : 0} />
           <p className="verdict-word">{pick ? UI.verdict(grade) : UI.timeUp}</p>
           {result.tie && <p className="tie">{UI.tie(meta.champions[result.reference.champ]!.name)}</p>}
         </div>
@@ -175,6 +184,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         <h2 id="why">{pick ? UI.whyTitle : UI.poolTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
+        {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
         {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
       </section>}

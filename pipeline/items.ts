@@ -1,13 +1,14 @@
-// Ítems que responden a algo del rival, leídos de Data Dragon. Se cuentan por ítem contra cada enemigo; la
-// categoría solo los elige, así que es amplia a propósito: el análisis puede descartar ítems después.
-export const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist'] as const;
-export type ItemCat = (typeof ITEM_CATS)[number];
-
-const BASE = 'https://ddragon.leagueoflegends.com';
+import type { ItemCat, Meta } from '../src/shared/types';
+import { BASE, getJson } from './ddragon';
 
 interface ItemFile {
-  data: Record<string, { description?: string; tags?: string[]; maps?: Record<string, boolean> }>;
+  data: Record<string, {
+    name?: string; description?: string; tags?: string[]; maps?: Record<string, boolean>;
+    from?: string[]; into?: string[]; gold?: { purchasable: boolean };
+  }>;
 }
+
+const plain = (description = '') => description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 // Daño por % de vida del rival: una frase con el porcentaje, la vida del blanco y "damage". Las que hablan de
 // la vida propia ("your health") o la usan de umbral ("of a champion's") no cuentan.
@@ -15,11 +16,13 @@ const PERCENT_HP = /(\d+(\.\d+)?\s*%|% |percentage)\s*(of )?(the |an? )?(target'
 const percentHp = (text: string) =>
   text.split(/(?<=\.)\s/).some((s) => PERCENT_HP.test(s) && /damage|\bdeals?\b|\bburns?\b/i.test(s) && !/\byour (bonus |max(imum)? )?health|of a champion's/i.test(s));
 
+// Se cuentan por ítem contra cada enemigo; la categoría solo los elige, así que es amplia a propósito: el
+// análisis puede descartar ítems después.
 export function itemCats({ data }: ItemFile): Record<string, ItemCat[]> {
   const out: Record<string, ItemCat[]> = {};
   for (const [id, item] of Object.entries(data)) {
     if (item.maps?.['11'] === false) continue; // solo la Grieta del Invocador
-    const text = (item.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const text = plain(item.description);
     const tags = item.tags ?? [];
     const cats: ItemCat[] = [];
     if (/\bWounds\b/i.test(text)) cats.push('antiHeal');
@@ -34,14 +37,47 @@ export function itemCats({ data }: ItemFile): Record<string, ItemCat[]> {
   return out;
 }
 
+// Contra tanques solo sirve la penetración porcentual o bajar la resistencia: la letalidad y la plana no.
+const ARMOR_PEN = /\d% Armor Penetration|reduces (the target's|their) Armor/i;
+const MAGIC_PEN = /\d% (Armor Penetration and )?Magic Penetration|reduces (the target's|their) Magic Resist/i;
+
+/** Ítems que se pueden aconsejar: terminados (con receta y sin mejora), con categorías más estrictas. */
+export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
+  const out: Record<string, ItemCat[]> = {};
+  for (const [id, all] of Object.entries(itemCats(file))) {
+    const item = file.data[id]!;
+    if (Number(id) >= 100_000 || !item.gold?.purchasable || !item.from?.length || item.into?.length || item.tags?.includes('Boots')) continue;
+    const text = plain(item.description);
+    const cats = all.filter((cat) => {
+      if (cat === 'armorPen') return ARMOR_PEN.test(text);
+      if (cat === 'magicPen') return MAGIC_PEN.test(text);
+      // Fuera Redemption (de soporte) y Cyclosword (letalidad, con un solo golpe por % de vida).
+      if (cat === 'percentHp') return !/Heal and Shield Power|Lethality/i.test(text);
+      // Lo que da las dos resistencias se arma igual contra cualquier daño: no responde a uno solo.
+      return cat !== 'armor' && cat !== 'magicResist' || !(all.includes('armor') && all.includes('magicResist'));
+    });
+    if (cats.length) out[id] = cats;
+  }
+  return out;
+}
+
+async function itemFiles<L extends string>(langs: L[], fetchFn: typeof fetch): Promise<Record<L, ItemFile>> {
+  const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn);
+  if (!version) throw new Error('Data Dragon: sin versiones');
+  const files = await Promise.all(langs.map(async (lang) =>
+    [lang, await getJson<ItemFile>(`${BASE}/cdn/${version}/data/${lang}/item.json`, fetchFn)] as const));
+  return Object.fromEntries(files) as Record<L, ItemFile>;
+}
+
 // En inglés: los patrones buscan los nombres de los efectos.
 export async function fetchItemCats(fetchFn: typeof fetch = fetch): Promise<Record<string, ItemCat[]>> {
-  const get = async <T>(url: string): Promise<T> => {
-    const res = await fetchFn(url, { signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`Data Dragon: ${res.status}`);
-    return (await res.json()) as T;
-  };
-  const [version] = await get<string[]>(`${BASE}/api/versions.json`);
-  if (!version) throw new Error('Data Dragon: sin versiones');
-  return itemCats(await get<ItemFile>(`${BASE}/cdn/${version}/data/en_US/item.json`));
+  return itemCats((await itemFiles(['en_US'], fetchFn)).en_US);
+}
+
+export async function fetchBuildItems(fetchFn: typeof fetch = fetch): Promise<NonNullable<Meta['items']>> {
+  const { en_US, es_MX } = await itemFiles(['en_US', 'es_MX'], fetchFn);
+  return Object.fromEntries(Object.entries(buildItems(en_US)).flatMap(([id, cats]) => {
+    const name = es_MX.data[id]?.name;
+    return name ? [[id, { name, cats }]] : [];
+  }));
 }

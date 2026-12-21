@@ -1,5 +1,5 @@
 import type { ChampAttrs, ChampId } from '../shared/types';
-import { NEUTRAL, RULE_WEIGHTS, TRUE_PRIOR } from './config';
+import { NEUTRAL, RULE_WEIGHTS, THREATS, TRUE_PRIOR } from './config';
 
 export type RuleId =
   | 'dmgBalance' | 'frontline' | 'engage' | 'peel'
@@ -21,12 +21,12 @@ const weighted = (rule: RuleId, points: number): number => points * (RULE_WEIGHT
 
 type Level = 'frontline' | 'engage' | 'peel' | 'sustain' | 'shields' | 'dive' | 'poke';
 
-const sum = (team: ChampAttrs[], key: Level): number => team.reduce((t, a) => t + a[key], 0);
+export const sum = (team: ChampAttrs[], key: Level): number => team.reduce((t, a) => t + a[key], 0);
 
 export const trueShareOf = (a: ChampAttrs): number => a.trueShare ?? TRUE_PRIOR[a.trueDamage];
 
 /** Reparto medio de daño del equipo. El verdadero no se resiste: no cuenta ni como físico ni como mágico. */
-function mix(team: ChampAttrs[]): { phys: number; magic: number } {
+export function mix(team: ChampAttrs[]): { phys: number; magic: number } {
   let phys = 0;
   let magic = 0;
   for (const a of team) {
@@ -39,9 +39,9 @@ function mix(team: ChampAttrs[]): { phys: number; magic: number } {
   return { phys: r(phys), magic: r(magic) };
 }
 
-const dmgType = (m: { phys: number; magic: number }): 'AD' | 'AP' => (m.magic > m.phys ? 'AP' : 'AD');
+export const dmgType = (m: { phys: number; magic: number }): 'AD' | 'AP' => (m.magic > m.phys ? 'AP' : 'AD');
 /** Lo que una sola resistencia bloquea del daño del equipo. */
-const blockable = (m: { phys: number; magic: number }): number => Math.max(m.phys, m.magic);
+export const blockable = (m: { phys: number; magic: number }): number => Math.max(m.phys, m.magic);
 export const isHybrid = (a: ChampAttrs): boolean => Math.min(a.ap, 1 - a.ap) * (1 - trueShareOf(a)) >= 0.25;
 
 export function isCarry(a: ChampAttrs): boolean {
@@ -90,12 +90,12 @@ function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
   const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points: weighted(rule, points), effect: 'counters' });
 
   const enemyMix = mix(enemies);
-  if (blockable(enemyMix) >= 0.7) {
+  if (blockable(enemyMix) >= THREATS.damage) {
     add({ ...counter('enemyDmg', 0.2 * (cand.frontline - 1)), dmg: dmgType(enemyMix) });
   }
-  if (sum(enemies, 'sustain') >= 6) add(counter('enemyHeal', 0.2 * cand.antiHeal));
-  if (sum(enemies, 'shields') >= 6) add(counter('enemyShields', 0.2 * cand.shieldBreak));
-  if (sum(enemies, 'frontline') >= 7) {
+  if (sum(enemies, 'sustain') >= THREATS.heal) add(counter('enemyHeal', 0.2 * cand.antiHeal));
+  if (sum(enemies, 'shields') >= THREATS.shields) add(counter('enemyShields', 0.2 * cand.shieldBreak));
+  if (sum(enemies, 'frontline') >= THREATS.tanks) {
     const fromTrue = trueShareOf(cand) / 0.045;
     const fromItems = 3 * (cand.percentHp ?? 0);
     add({ ...counter('enemyTanks', 0.2 * Math.min(3, fromTrue + fromItems)), via: fromItems > fromTrue ? 'percent' : 'true' });

@@ -142,3 +142,21 @@ test('no tie note when the pick is clearly worse', () => {
   />);
   expect(document.querySelector('.tie')).toBeNull();
 });
+
+test('the pick shows the item it builds against this draft', () => {
+  // Dos rivales que curan mucho; el resto es neutral.
+  const kit = { games: 1e9, sustain: 1, shields: 0, build: {} };
+  meta.items = { 3033: { name: 'Recordatorio mortal', cats: ['antiHeal'] } };
+  meta.kit = Object.fromEntries([['5|TOP', kit], ['6|JUNGLE', kit], ['50|JUNGLE', { ...kit, games: 0, builds: { 3033: 0.3 } }]]);
+  try {
+    show(cand('50'));
+    expect(screen.getByText(UI.buildLabel).nextSibling!.textContent)
+      .toBe('Contra Campeón 5 y Campeón 6, arma Recordatorio mortal (lo lleva en el 30\u00a0% de sus partidas).');
+    cleanup();
+    show(cand('32'));
+    expect(screen.queryByText(UI.buildLabel)).toBeNull();
+  } finally {
+    delete meta.items;
+    delete meta.kit;
+  }
+});

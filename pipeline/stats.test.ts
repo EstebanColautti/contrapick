@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_GAMES } from '../src/engine/config';
-import { ROLES, type ChampInfo, type Role } from '../src/shared/types';
+import { ROLES, type ChampInfo, type ItemCat, type Role } from '../src/shared/types';
 import { emptyCounts, type Counts, type WL } from './counts';
 import { mulberry32 } from '../src/engine/rng';
-import type { ItemCat } from './items';
 import { buildPublished, estimateK, K_RANGE, rareDelta, shrink } from './stats';
 
 const champs: Record<string, ChampInfo> = {
@@ -227,6 +226,26 @@ describe('buildPublished', () => {
     expect(kit['2|MIDDLE']!.shields).toBe(1);
     expect(kit['3|JUNGLE']).toMatchObject({ games: 100, sustain: 0.5, build: { antiHeal: 0.3, shieldBreak: 0, percentHp: 0 }, vsHeal: 0.5 });
     expect(build(c).meta.kit!['3|JUNGLE']!.build).toEqual({}); // sin categorías, sin tasas
+  });
+
+  it('publishes how often each champion builds the items worth recommending', () => {
+    const c = base();
+    const perf = (g: number) => [g, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0];
+    c.perf['1|MIDDLE'] = perf(300);
+    c.perf['3|JUNGLE'] = perf(100);
+    c.item['1|MIDDLE|3165'] = [100, 50];
+    c.item['1|MIDDLE|3135'] = [14, 7]; // menos del 5 %
+    c.item['1|MIDDLE|9999'] = [200, 100]; // no se recomienda
+    c.item['3|JUNGLE|3075'] = [5, 2];
+    const items = Object.fromEntries((['3165', '3135', '3075', '3033'] as const)
+      .map((id) => [id, { name: `Ítem ${id}`, cats: ['antiHeal'] as ItemCat[] }]));
+    const { meta } = buildPublished(c, champs, '', '', {}, items);
+    expect(meta.kit!['1|MIDDLE']!.builds).toEqual({ '3165': 0.33 });
+    expect(meta.kit!['3|JUNGLE']!.builds).toEqual({ '3075': 0.05 });
+    expect(Object.keys(meta.items!)).toEqual(['3075', '3165']);
+    const without = build(c).meta;
+    expect(without.items).toBeUndefined();
+    expect(without.kit!['1|MIDDLE']!.builds).toBeUndefined();
   });
 
   it('empty counts produce no NaN and every role', () => {

@@ -13,6 +13,9 @@ export const JUNGLE_STATS = ['clear', 'ganks', 'duels', 'presence', 'objectives'
 export type JungleStat = (typeof JUNGLE_STATS)[number];
 /** Promedios por partida de un campeón como jungla. */
 export type JungleProfile = Record<JungleStat, number>;
+// Ítems que responden a algo del rival.
+export const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist'] as const;
+export type ItemCat = (typeof ITEM_CATS)[number];
 export interface Meta {
   generated: string; // ISO
   patch: string; // "16.24"
@@ -30,6 +33,7 @@ export interface Meta {
   // `${champ}|${role}`: fracción de daño físico, mágico y verdadero a campeones, y partidas medidas.
   damage?: Record<string, [number, number, number, number]>;
   kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
+  items?: Record<string, { name: string; cats: ItemCat[] }>; // ítems que se pueden aconsejar
   K?: Record<'base' | 'lane' | 'vs' | 'syn', number>; // encogimiento de cada tabla; sin él no hay margen de error
 }
 /** Lo que un campeón hace de verdad en partidas. Percentiles entre todos los campeones-rol medidos. */
@@ -38,6 +42,7 @@ export interface Kit {
   sustain: number; // percentil de curación propia y a aliados por minuto
   shields: number; // percentil de escudos a aliados por minuto
   build: Partial<Record<'antiHeal' | 'shieldBreak' | 'percentHp', number>>; // fracción de partidas con ese ítem
+  builds?: Record<string, number>; // fracción de partidas con cada ítem de `Meta.items`, desde 0,05
   vsHeal?: number; // fracción con cortacuras cuando un rival cura mucho
   vsShield?: number; // fracción con rompe escudos cuando un rival escuda mucho
 }

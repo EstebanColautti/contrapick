@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { itemCats } from './items';
+import { buildItems, fetchBuildItems, itemCats } from './items';
 
 it('picks the items that answer something of the enemy, only on Summoner\'s Rift', () => {
   const cats = itemCats({
@@ -22,4 +22,48 @@ it('picks the items that answer something of the enemy, only on Summoner\'s Rift
     '3153': ['percentHp'],
     '6653': ['percentHp'],
   });
+});
+
+const SR = { maps: { 11: true }, gold: { purchasable: true }, from: ['1'] };
+const ITEMS = {
+  '3036': { ...SR, description: '35% Armor Penetration', tags: ['ArmorPenetration'] },
+  '3071': { ...SR, description: '<b>Carve</b> reduces the target\'s <x>Armor</x> by 6%', tags: ['ArmorPenetration'] },
+  '3302': { ...SR, description: 'grant 10% Armor Penetration and Magic Penetration', tags: ['ArmorPenetration', 'MagicPenetration'] },
+  '8010': { ...SR, description: 'reduces their Magic Resist by 7.5%', tags: ['MagicPenetration'] },
+  '3075': { ...SR, description: '40% Wounds', tags: ['Armor'] },
+  '3142': { ...SR, description: '18 Lethality', tags: ['ArmorPenetration'] },
+  '4645': { ...SR, description: '15 Magic Penetration', tags: ['MagicPenetration'] },
+  '3107': { ...SR, description: '10% Heal and Shield Power. Deals 10% max Health true damage', tags: [] },
+  '6699': { ...SR, description: '10 Lethality. Energized Attack deals % target\'s Current Health as bonus physical damage', tags: ['ArmorPenetration'] },
+  '3050': { ...SR, description: '25 Armor 25 Magic Resist', tags: ['Armor', 'SpellBlock'] },
+  '3035': { ...SR, description: '18% Armor Penetration', tags: [], into: ['3036'] },
+  '3047': { ...SR, description: '', tags: ['Armor', 'Boots'] },
+  '1120': { ...SR, description: '', tags: ['Armor'], from: undefined },
+  '3042': { ...SR, description: '', tags: ['Armor'], gold: { purchasable: false } },
+  '223075': { ...SR, description: '', tags: ['Armor'] },
+  '3076': { ...SR, description: '', tags: ['Armor'], maps: { 11: false } },
+};
+
+it('recommends only finished items that really answer the threat', () => {
+  expect(buildItems({ data: ITEMS })).toEqual({
+    '3036': ['armorPen'],
+    '3071': ['armorPen'],
+    '3302': ['armorPen', 'magicPen'],
+    '8010': ['magicPen'],
+    '3075': ['antiHeal', 'armor'],
+  });
+});
+
+it('takes the names in Spanish from the same version', async () => {
+  const urls: string[] = [];
+  const reply = (url: string) => {
+    if (url.endsWith('versions.json')) return ['16.24.1'];
+    return url.includes('/es_MX/') ? { data: { '3075': { name: 'Cota de espinas' } } } : { data: { '3075': ITEMS['3075'] } };
+  };
+  const fetchFn = (async (url: string) => {
+    urls.push(url);
+    return new Response(JSON.stringify(reply(url)));
+  }) as typeof fetch;
+  expect(await fetchBuildItems(fetchFn)).toEqual({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } });
+  expect(urls.slice(1).every((u) => u.includes('/16.24.1/'))).toBe(true);
 });

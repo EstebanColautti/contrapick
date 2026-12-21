@@ -1,5 +1,4 @@
-import { JUNGLE_STATS, ROLES, type ChampId } from '../src/shared/types';
-import type { ItemCat } from './items';
+import { JUNGLE_STATS, ROLES, type ChampId, type ItemCat } from '../src/shared/types';
 import type { ParsedMatch } from './parse';
 
 export type WL = [games: number, wins: number];

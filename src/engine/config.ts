@@ -20,6 +20,8 @@ export const SUSTAIN_CUTS = [0.53, 0.77, 0.96] as const;
 export const SHIELD_CUTS = [0.65, 0.83, 0.96] as const;
 // Fracción de partidas en que arma el ítem contra un rival que lo pide, para los niveles 1|2|3.
 export const ANSWER_CUTS = [0.12, 0.3, 0.5] as const;
+// Desde aquí el rival pide respuesta: fracción del daño de un solo tipo y suma de niveles de sus cinco campeones.
+export const THREATS = { damage: 0.7, heal: 6, shields: 6, tanks: 7 } as const;
 export const MIN_GAMES = 200;
 export const NEUTRAL: ChampAttrs = {
   ap: 0.5, engage: 1, peel: 1, cc: 1, frontline: 1, waveclear: 1, ranged: false,
