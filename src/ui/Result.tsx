@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { buildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
-import { explain, explainRanking, guideOf, joinNames, PICK_LIMITS } from '../engine/explain';
+import { explain, explainRanking, guideOf, joinNames, pickLimits } from '../engine/explain';
+import { gapText } from '../engine/reasons';
 import { filled, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
@@ -130,12 +131,14 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
+    const enemies = draft[draft.playerSide === 'blue' ? 'red' : 'blue'];
     return {
-      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met, role: draft.playerRole }, PICK_LIMITS),
+      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met, role: draft.playerRole, enemies }, pickLimits(grade)),
+      gap: gapText(result, meta, joinNames),
       build: pick && buildText(pick.champ, draft, meta),
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
-  }, [draft, meta, ranking, champ]);
+  }, [draft, meta, ranking, champ, pool]);
 
   const shownGrade = useCountUp(grade);
   const [meterOn, setMeterOn] = useState(false);
@@ -187,6 +190,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
       {(pick || pool) && <section className="verdict" aria-labelledby="why">
         <h2 id="why">{pick ? UI.whyTitle : UI.poolTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
+        {explained.gap && <p>{explained.gap}</p>}
         {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
         {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
         {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}

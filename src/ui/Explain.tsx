@@ -43,7 +43,12 @@ export function Explain({ explanation, meta, champ, grade = 5 }: {
           {shown.map(([label, lines]) => (
             <Fragment key={label}>
               <dt>{label}</dt>
-              {lines.map((line, i) => <dd key={i}><Rich parts={line.parts} meta={meta} champ={champ} /></dd>)}
+              {lines.map((line, i) => (
+                <dd key={i}>
+                  <Rich parts={line.parts} meta={meta} champ={champ} />
+                  {line.why && <span className="why">{line.why}</span>}
+                </dd>
+              ))}
             </Fragment>
           ))}
         </dl>
