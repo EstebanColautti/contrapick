@@ -494,3 +494,23 @@ test('bans and picks are revealed one by one before the clock runs, and the reve
   await advance(1000);
   expect(timer()).toBe('29');
 });
+
+test('custom mode: build by hand, fill the rest, play without a clock', async () => {
+  render(<App seed={SEED} intro={false} />);
+  const nav = within(screen.getByRole('navigation', { name: UI.nav.label }));
+  fireEvent.click(nav.getByRole('button', { name: UI.nav.custom }));
+  await advance(0);
+  expect(heading().textContent).toBe(UI.custom.title);
+  expect(screen.getByText(UI.custom.left(19))).toBeTruthy();
+  const play = screen.getByRole('button', { name: UI.custom.untimed }) as HTMLButtonElement;
+  expect(play.disabled).toBe(true);
+  fireEvent.click(screen.getAllByRole('button', { name: /^Ban 1:/ })[0]!);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Campeón 1' })[0]!);
+  expect(screen.getByText(UI.custom.left(18))).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: UI.custom.fill }));
+  expect(play.disabled).toBe(false);
+  fireEvent.click(play);
+  await advance(0);
+  expect(screen.getByRole('timer').textContent).toBe(UI.noClock);
+  expect(nav.getByRole('button', { name: UI.nav.custom }).getAttribute('aria-current')).toBe('page');
+});

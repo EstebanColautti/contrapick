@@ -2,11 +2,11 @@ import { PRODUCT, UI } from '../i18n/es';
 import { Legal } from './Legal';
 import { Logo } from './Logo';
 
-export type Mode = 'play' | 'pool';
+export type Mode = 'play' | 'custom' | 'pool';
 
 /** Barra fija: el logo vuelve al inicio y cada modo se abre desde cualquier pantalla. */
 export function TopBar({ mode, onGo }: { mode: Mode | null; onGo: (mode: Mode | 'home') => void }) {
-  const modes: [Mode, string][] = [['play', UI.nav.play], ['pool', UI.myPool]];
+  const modes: [Mode, string][] = [['play', UI.nav.play], ['custom', UI.nav.custom], ['pool', UI.myPool]];
   return (
     <header className="topbar">
       <a

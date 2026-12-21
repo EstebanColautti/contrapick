@@ -11,12 +11,12 @@ export const ChampionGrid = memo(function ChampionGrid({ champs, meta, unavailab
   meta: Meta;
   unavailable: Unavailable;
   selected: ChampId | null;
-  pool: ChampId[];
-  poolRole: Role;
+  pool?: ChampId[];
+  poolRole?: Role;
   empty: string;
   onSelect: (champ: ChampId) => void;
   onPreview: (champ: ChampId | null) => void;
-  onTogglePool: (champ: ChampId) => void;
+  onTogglePool?: (champ: ChampId) => void; // sin esto no hay estrella de pool
 }) {
   if (champs.length === 0) return <p className="grid-empty">{empty}</p>;
   return (
@@ -42,15 +42,15 @@ export const ChampionGrid = memo(function ChampionGrid({ champs, meta, unavailab
               </span>
               <span className="champ-name">{name}</span>
             </button>
-            <button
+            {onTogglePool && poolRole && <button
               type="button"
               className="star"
-              aria-pressed={pool.includes(champ)}
+              aria-pressed={pool?.includes(champ) ?? false}
               aria-label={UI.poolStar(name, ROLE_NAMES[poolRole])}
               onClick={() => onTogglePool(champ)}
             >
               <StarIcon />
-            </button>
+            </button>}
           </li>
         );
       })}
