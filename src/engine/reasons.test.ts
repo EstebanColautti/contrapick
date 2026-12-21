@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { PAIR_TEXTS, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
-import type { ChampId, Meta, Team } from '../shared/types';
+import attributes from '../data/attributes.json';
+import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { joinNames } from './explain';
+import { GRADE_SLOPE } from './config';
 import { gapText, whyOf } from './reasons';
 import type { Candidate, Factor, PickResult } from './score';
 
@@ -24,9 +26,34 @@ test('a bad pair suffers from the rival that dives', () => {
 });
 
 test('a pair that no trait explains says so only once', () => {
+  const seen = new Set<unknown>();
+  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, seen, enemies)).toBe(PAIR_UNKNOWN);
+  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, seen, enemies)).toBeUndefined();
+});
+
+test('a pair whose scene was already told adds nothing, instead of claiming that no trait explains it', () => {
   const seen = new Set<unknown>(Object.values(PAIR_TEXTS));
-  expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).toBe(PAIR_UNKNOWN);
   expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).toBeUndefined();
+});
+
+test('pairs without an engage, a shield or a wall are explained by what each one brings', () => {
+  const told = (a: string, b: string, points: number) => {
+    const two = { champions: { 1: { id: a, name: a }, 2: { id: b, name: b } } } as unknown as Meta;
+    return whyOf(syn('2', points), '1', 'MIDDLE', two, new Set());
+  };
+  const t = PAIR_TEXTS;
+  expect(told('TwistedFate', 'Jhin', 0.5)).toBe(t.catch('TwistedFate', 'Jhin', SOME_RIVAL));
+  expect(told('Kaisa', 'Rengar', 0.5)).toBe(t.pincer('Rengar', 'Kaisa', SOME_RIVAL));
+  expect(told('Fiora', 'Hecarim', 0.5)).toBe(t.side('Fiora', 'Hecarim', SOME_RIVAL));
+  expect(told('Galio', 'Thresh', -0.5)).toBe(t.crowd('Galio', 'Thresh', SOME_RIVAL));
+});
+
+test('few pairs are left without an explanation', () => {
+  const ids = Object.keys(attributes as Record<string, ChampAttrs>);
+  const all = { champions: Object.fromEntries(ids.map((id) => [id, { id, name: id }])) } as unknown as Meta;
+  let unknown = 0;
+  for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Set()) === PAIR_UNKNOWN) unknown++;
+  expect(unknown / (ids.length * (ids.length - 1))).toBeLessThan(0.1);
 });
 
 test('the gap names what the best had, and a 0 says how it gets there', () => {
@@ -34,6 +61,7 @@ test('the gap names what the best had, and a 0 says how it gets there', () => {
   const text = gapText(result(cand('2', -1), cand('1', 1.5, [front]), 0), meta, joinNames)!;
   expect(text).toContain('Malphite encajaba 2,5 puntos de winrate mejor en este draft: da primera línea.');
   expect(text).toContain('queda en 0');
+  expect(text).toContain(`Cada ${(1 / GRADE_SLOPE).toLocaleString('es', { maximumFractionDigits: 1 })} puntos`);
   expect(gapText(result(cand('1', 1.5), cand('1', 1.5), 5), meta, joinNames)).toBeNull();
   expect(gapText(result(cand('2', 1), cand('1', 1.5), 4), meta, joinNames)).not.toContain('queda en 0');
 });
