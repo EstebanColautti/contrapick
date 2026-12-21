@@ -99,6 +99,11 @@ export const PLAN_TEXTS = {
   splits: (c: string) => `${c} puede presionar solo un costado y obligar a un rival a responderle`,
 };
 
+// Sin nada propio del draft, lo que pesa es cómo le va al campeón en el rol este parche.
+export const BASE_TEXTS = {
+  good: (p: string) => `Fuerte en este parche (${p} % de winrate)`,
+  bad: (p: string) => `Flojo en este parche (${p} %)`,
+};
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
