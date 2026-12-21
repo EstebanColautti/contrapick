@@ -21,6 +21,19 @@ describe('parseMatch', () => {
     });
   });
 
+  it('reads the lane lead at 10 minutes, blue minus red, with the bot lane counted as a pair', () => {
+    const d: Record<string, any> = clone();
+    const cs: Record<string, number> = { TOP: 80, JUNGLE: 60, MIDDLE: 90, BOTTOM: 85, UTILITY: 10 };
+    for (const p of d.info.participants) {
+      const own = cs[p.teamPosition]! + (p.teamId === 100 ? 5 : 0);
+      p.challenges = { ...p.challenges, [p.teamPosition === 'JUNGLE' ? 'jungleCsBefore10Minutes' : 'laneMinionsFirst10Minutes']: own };
+    }
+    expect(parseMatch(d)!.lead).toEqual({ TOP: 5, JUNGLE: 5, MIDDLE: 5, BOTTOM: 10, UTILITY: 10 });
+    delete d.info.participants[0].challenges.laneMinionsFirst10Minutes;
+    delete d.info.participants[0].challenges.jungleCsBefore10Minutes;
+    expect(parseMatch(d)!.lead).toBeUndefined();
+  });
+
   it('reads items and per-minute stats of every player', () => {
     const d: Record<string, any> = clone();
     const minutes = d.info.gameDuration / 60;
