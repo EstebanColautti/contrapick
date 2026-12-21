@@ -1,7 +1,12 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { ChampAttrs, ChampId } from '../shared/types';
 import { NEUTRAL } from './config';
 import { compositionRules, isCarry, type RuleId } from './rules';
+
+// Se prueba la forma de cada regla; los pesos se ajustan por parche en config.ts.
+vi.mock('./config', async (original) => ({
+  ...await original<typeof import('./config')>(), RULE_WEIGHTS: { dmgBalance: 10, enemyShields: 0 },
+}));
 
 const attrs = (a: Partial<ChampAttrs> = {}): ChampAttrs => ({ ...NEUTRAL, ...a });
 const four = (a: Partial<ChampAttrs> = {}): [ChampId, ChampAttrs][] =>
@@ -72,8 +77,8 @@ describe('dmgBalance', () => {
 });
 
 test('frontline missing', () => {
-  expect(hit('frontline', four({ frontline: 0 }), { frontline: 3 })).toEqual({ rule: 'frontline', points: 0.25, effect: 'fixes' });
-  expect(hit('frontline', four({ frontline: 0 }), { frontline: 0 })).toEqual({ rule: 'frontline', points: -0.125, effect: 'lacks' });
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 3 })).toEqual({ rule: 'frontline', points: 1, effect: 'fixes' });
+  expect(hit('frontline', four({ frontline: 0 }), { frontline: 0 })).toEqual({ rule: 'frontline', points: -0.5, effect: 'lacks' });
   expect(hit('frontline', four({ frontline: 1 }), { frontline: 0 })).toBeUndefined();
 });
 

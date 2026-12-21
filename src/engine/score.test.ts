@@ -3,10 +3,10 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } 
 import { NEUTRAL } from './config';
 import { attrsOf, available, gradeOf, gradePick, scoreDraft } from './score';
 
-// Con línea en 1 los valores esperados se leen directo; el peso real se ajusta aparte en config.ts.
+// Con línea y reglas en 1 los valores esperados se leen directo; el peso real se ajusta aparte en config.ts.
 vi.mock('./config', async (original) => {
   const config = await original<typeof import('./config')>();
-  return { ...config, WEIGHTS: { ...config.WEIGHTS, lane: 1 } };
+  return { ...config, WEIGHTS: { ...config.WEIGHTS, lane: 1 }, RULE_WEIGHTS: {} };
 });
 
 // Jugador: azul, MIDDLE. Aliados 1–4, enemigos 5–9 (línea: 7), bans 10 y 11.
