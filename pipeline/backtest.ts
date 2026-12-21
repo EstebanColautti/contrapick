@@ -7,10 +7,11 @@ import { ROLES, type ChampId, type ChampInfo, type Meta } from '../src/shared/ty
 import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
 import { decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
 import { buildPublished } from './stats';
-import { FEATURES, features, LOGIT_PER_POINT, logistic, type Feature } from './validate';
+import { dot, FEATURES, features, LOGIT_PER_POINT, logistic, type Feature } from './validate';
 
 export const MIN_BACKTEST = 1000;
 export const FOLDS = 5;
+export const MAX_CALIB = 150_000; // con 60 días serían ~1.8 M drafts: solo los más nuevos
 const DAY_MS = 86_400_000;
 
 // El draft calib[i] se mide con calibCounts[i % FOLDS]: testCounts sin las partidas de su pliegue.
@@ -43,13 +44,13 @@ function without(c: Counts, rows: DraftRow[]): Counts {
  * Prueba: los drafts de los últimos `days` días con drafts. Calibración: todos los drafts anteriores,
  * con validación cruzada por pliegues para que ningún draft vea conteos que lo incluyan.
  */
-export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWindow): Blocks {
+export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWindow, maxCalib = MAX_CALIB): Blocks {
   const withDrafts = Object.keys(s.days).filter((d) => s.days[d]!.drafts?.length).sort();
   const testDays = withDrafts.slice(-days);
   if (testDays.length === 0) return { calib: [], calibCounts: [], test: [], testCounts: emptyCounts() };
   const rows = (ds: string[]) =>
     ds.flatMap((d) => s.days[d]!.drafts!.map(decodeDraft)).filter((r): r is DraftRow => r !== null);
-  const calib = rows(withDrafts.slice(0, -days));
+  const calib = rows(withDrafts.slice(0, -days)).slice(-maxCalib);
   const testCounts = countsOf(s, testDays[0]!);
   const calibCounts = Array.from({ length: FOLDS }, (_, f) => without(testCounts, calib.filter((_, i) => i % FOLDS === f)));
   return { calib, calibCounts, test: rows(testDays), testCounts };
@@ -130,7 +131,6 @@ export function backtestLines(r: BacktestResult | null): string[] {
   ];
 }
 
-const dot = (a: number[], b: number[]): number => a.reduce((t, v, i) => t + v * b[i]!, 0);
 const mean = (v: number[]): number => v.reduce((t, a) => t + a, 0) / v.length;
 
 async function cli(argv: string[]): Promise<void> {

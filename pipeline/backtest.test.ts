@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../src/engine/rng';
 import { ROLES, type ChampId, type ChampInfo, type Role } from '../src/shared/types';
-import { backtest, FOLDS, MIN_BACKTEST, splitByTime } from './backtest';
+import { backtest, FOLDS, MAX_CALIB, MIN_BACKTEST, splitByTime } from './backtest';
 import { addMatch, emptyCounts, type Counts } from './counts';
 import type { ParsedMatch } from './parse';
 import { decodeDraft, encodeDraft, type DayState, type State } from './state';
@@ -70,6 +70,13 @@ describe('splitByTime', () => {
     expect(b.calib).toEqual(drafts([1, 2, 3, 4, 5, 6]));
     expect(b.testCounts.games).toBe(300); // ninguna partida de 7–9
     expect(b.calibCounts).toHaveLength(FOLDS);
+  });
+
+  it('caps calibration to the newest drafts', () => {
+    const s = state(() => 50);
+    const all = [1, 2, 3, 4, 5, 6].flatMap((d) => s.days[date(d)]!.drafts!.map(decodeDraft));
+    expect(MAX_CALIB).toBe(150_000);
+    expect(splitByTime(s, 3, undefined, 120).calib).toEqual(all.slice(-120));
   });
 
   it('passes the first test day to countsOf', () => {

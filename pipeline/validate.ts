@@ -65,7 +65,7 @@ export function logistic(x: number[][], y: boolean[]): Fit {
 
 const RIDGE = 1e-6; // solo evita una matriz singular si una regla nunca se activa
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
-const dot = (a: number[], b: number[]): number => a.reduce((t, v, i) => t + v * b[i]!, 0);
+export const dot = (a: number[], b: number[]): number => a.reduce((t, v, i) => t + v * b[i]!, 0);
 
 function invert(m: number[][]): number[][] {
   const n = m.length;
