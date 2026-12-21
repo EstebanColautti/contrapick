@@ -87,7 +87,7 @@ async function expire(ms = 30_000) {
 
 test('full flow with seed: start, lock the top candidate, result shows 5,0', async () => {
   const { ranking } = expected(mulberry32(SEED));
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await lock(ranking.best.champ);
 
@@ -106,7 +106,7 @@ test('full flow with seed: start, lock the top candidate, result shows 5,0', asy
 test('a lower pick shows its grade and is marked in the list once expanded', async () => {
   const { ranking } = expected(mulberry32(SEED));
   const pick = ranking.eligible[9]!;
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await lock(pick.champ);
   await advance(900);
@@ -124,7 +124,7 @@ test('a lower pick shows its grade and is marked in the list once expanded', asy
 
 test('dodge shows 0,0 and the top 5', async () => {
   const { ranking } = expected(mulberry32(SEED));
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await expire();
   expect(heading().textContent).toContain('0,0');
@@ -136,7 +136,7 @@ test('dodge shows 0,0 and the top 5', async () => {
 test('without eligible champions after the draft, the ranking is the fallback alone', async () => {
   // El único con partidas suficientes tiene tanto ban que siempre queda fuera.
   served = { ...meta, games_in_role: perRole({ ...perChamp(10), 1: 500 }), ban: { ...perChamp(0), 1: 1e9 } };
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await expire();
   expect(rows()).toHaveLength(1);
@@ -146,7 +146,7 @@ test('without eligible champions after the draft, the ranking is the fallback al
 
 test('App shows "Aún no hay datos" when data is missing, and retrying works', async () => {
   served = null;
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   expect(heading().textContent).toBe('Aún no hay datos');
   expect(document.activeElement).toBe(heading());
@@ -158,7 +158,7 @@ test('App shows "Aún no hay datos" when data is missing, and retrying works', a
 
 test('App shows "Aún no hay datos" when the role has no candidates', async () => {
   served = { ...meta, games_in_role: { ...meta.games_in_role, TOP: perChamp(10) } };
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   fireEvent.click(screen.getByRole('radio', { name: ROLE_NAMES.TOP }));
   await click(UI.start);
   expect(heading().textContent).toBe(UI.noData);
@@ -175,7 +175,7 @@ test('"Otro draft" keeps role and time, and gives a different reproducible draft
   const second = expected(rng, 'JUNGLE').draft;
   expect(second).not.toEqual(first);
 
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   fireEvent.click(screen.getByRole('radio', { name: ROLE_NAMES.JUNGLE }));
   fireEvent.click(screen.getByRole('radio', { name: UI.seconds(40) }));
   await click(UI.start);
@@ -195,7 +195,7 @@ test('two quick clicks start a single draft', async () => {
   const { draft } = expected(mulberry32(SEED));
   let open = () => {};
   gate = new Promise((resolve) => { open = resolve; });
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   const start = button(UI.start);
   act(() => {
     start.click();
@@ -211,7 +211,7 @@ test('two quick clicks start a single draft', async () => {
 test('a load that ends after leaving does not change the screen', async () => {
   let open = () => {};
   gate = new Promise((resolve) => { open = resolve; });
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await click(UI.backToSetup);
   open();
@@ -222,7 +222,7 @@ test('a load that ends after leaving does not change the screen', async () => {
 
 test('the seed comes from the URL, and an invalid one is ignored', async () => {
   window.history.replaceState(null, '', `/?seed=${SEED}`);
-  const { unmount } = render(<App />);
+  const { unmount } = render(<App intro={false} />);
   await click(UI.start);
   expect(shownBans()).toEqual(expected(mulberry32(SEED)).draft.bans.blue.map(nameOf));
   unmount();
@@ -230,7 +230,7 @@ test('the seed comes from the URL, and an invalid one is ignored', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(99);
   for (const bad of ['', 'abc', '1.5', 'Infinity']) {
     window.history.replaceState(null, '', `/?seed=${bad}`);
-    const view = render(<App />);
+    const view = render(<App intro={false} />);
     await click(UI.start);
     expect(shownBans()).toEqual(expected(mulberry32(99)).draft.bans.blue.map(nameOf));
     view.unmount();
@@ -239,7 +239,7 @@ test('the seed comes from the URL, and an invalid one is ignored', async () => {
 
 test('an invalid date shows only the patch', async () => {
   served = { ...meta, generated: '' };
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await expire();
   expect(screen.getByText('Parche 16.24')).toBeTruthy();
@@ -253,7 +253,7 @@ test('the legal notice is one click away on every screen, from the top bar', asy
   let open = () => {};
   gate = new Promise((resolve) => { open = resolve; });
   served = null;
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   legal();
   await click(UI.start);
   expect(screen.getByText(UI.loading)).toBeTruthy();
@@ -274,7 +274,7 @@ test('the legal notice is one click away on every screen, from the top bar', asy
 });
 
 test('works under StrictMode and leaves no timer behind', async () => {
-  const { unmount } = render(<StrictMode><App seed={SEED} /></StrictMode>);
+  const { unmount } = render(<StrictMode><App seed={SEED} intro={false} /></StrictMode>);
   await click(UI.start);
   await advance(30_000);
   expect(vi.getTimerCount()).toBeGreaterThan(0);
@@ -304,7 +304,7 @@ describe('pool', () => {
   test('result shows pool best and absolute best', async () => {
     const { ranking } = seeded((r) => [r.eligible[6]!.champ, r.eligible[3]!.champ]);
     const [best, reference, pick] = [ranking.best, ranking.eligible[3]!, ranking.eligible[6]!];
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     expect(usePool().checked).toBe(true);
     await play(pick.champ);
 
@@ -321,7 +321,7 @@ describe('pool', () => {
 
   test('when the pool holds the best overall, the result only says so', async () => {
     const { ranking } = seeded((r) => [r.best.champ]);
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await play(ranking.eligible[2]!.champ);
     expect(screen.getByText(UI.poolWasBest(nameOf(ranking.best.champ)))).toBeTruthy();
     expect(screen.queryByText(UI.absoluteBest)).toBeNull();
@@ -331,7 +331,7 @@ describe('pool', () => {
   test('pool on without usable champions says so and grades against the best overall', async () => {
     const { ranking, role } = seeded(() => ['desconocido']);
     const pick = ranking.eligible[2]!;
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await play(pick.champ);
     expect(heading().textContent).toContain(comma(pick.grade));
     expect(screen.getByText(UI.poolUnused(role))).toBeTruthy();
@@ -341,7 +341,7 @@ describe('pool', () => {
   test('pool off behaves as before', async () => {
     const { ranking } = seeded((r) => [r.eligible[6]!.champ], false);
     const pick = ranking.eligible[8]!;
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     expect(usePool().checked).toBe(false);
     await play(pick.champ);
     expect(heading().textContent).toContain(comma(pick.grade));
@@ -351,7 +351,7 @@ describe('pool', () => {
   test('the grade uses the pool from the start of the draft', async () => {
     const { ranking, role, playerRole } = seeded((r) => [r.eligible[6]!.champ]);
     const [added, kept] = [ranking.eligible[1]!.champ, ranking.eligible[6]!.champ];
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await click(UI.start);
     await click(UI.poolStar(nameOf(added), role));
     await click(UI.poolStar(nameOf(kept), role));
@@ -364,7 +364,7 @@ describe('pool', () => {
 
   test('a timeout still shows the best of the pool', async () => {
     const { ranking } = seeded((r) => [r.eligible[3]!.champ]);
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await click(UI.start);
     await expire();
     expect(heading().textContent).toContain('0,0');
@@ -373,7 +373,7 @@ describe('pool', () => {
 
   test('marking champions does not turn the pool on, and emptying it turns it off', async () => {
     localStorage.setItem('contrapick.usePool', 'true'); // quedó activo con el pool vacío
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     expect(usePool().disabled).toBe(true);
     expect(usePool().checked).toBe(false);
     expect(screen.getByText(UI.emptyPoolHint)).toBeTruthy();
@@ -398,7 +398,7 @@ describe('pool', () => {
   test('the editor marks champions per role, with search, counts and focus', async () => {
     served = { ...meta, pick: { ...perRole(perChamp(0)), TOP: { 1: 0.1, 2: 0.1 }, MIDDLE: { 3: 0.1 } } };
     localStorage.setItem('contrapick.pool', JSON.stringify({ ...perRole([]), TOP: ['9', 'desconocido'] }));
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await click(UI.myPool);
     expect(heading().textContent).toBe(UI.myPool);
     expect(document.activeElement).toBe(heading());
@@ -436,7 +436,7 @@ describe('pool', () => {
 
   test('without data the editor offers a retry that returns to it', async () => {
     served = null;
-    render(<App seed={SEED} />);
+    render(<App seed={SEED} intro={false} />);
     await click(UI.myPool);
     expect(heading().textContent).toBe(UI.noData);
     served = meta;
@@ -446,7 +446,7 @@ describe('pool', () => {
 });
 
 test('the top bar opens each mode and goes home, asking before leaving a draft', async () => {
-  render(<App seed={SEED} />);
+  render(<App seed={SEED} intro={false} />);
   const nav = within(screen.getByRole('navigation', { name: UI.nav.label }));
   expect(nav.getByRole('button', { name: UI.nav.play }).getAttribute('aria-current')).toBe('page');
   fireEvent.click(nav.getByRole('button', { name: UI.myPool }));
@@ -466,4 +466,31 @@ test('the top bar opens each mode and goes home, asking before leaving a draft',
   expect(heading().textContent).toBe(UI.tagline);
   expect(confirm).toHaveBeenCalledTimes(2);
   confirm.mockRestore();
+});
+
+test('bans and picks are revealed one by one before the clock runs, and the reveal can be skipped', async () => {
+  render(<App seed={SEED} />);
+  await click(UI.start);
+  const timer = () => screen.getByRole('timer').textContent;
+  expect(shownBans()).toEqual([]);
+  expect(timer()).toBe('30');
+  expect(button(UI.lock).hasAttribute('disabled')).toBe(true);
+  await advance(450);
+  expect(shownBans()).toHaveLength(1);
+  // Cada paso agenda el siguiente al renderizar: se avanza de a uno.
+  for (let i = 0; i < 9; i++) await advance(450);
+  for (let i = 0; i < 9; i++) await advance(150);
+  expect(shownBans()).toHaveLength(5);
+  expect(screen.queryByText(UI.skip)).toBeNull();
+  await advance(2000);
+  expect(timer()).toBe('28');
+
+  cleanup();
+  render(<App seed={SEED} />);
+  await click(UI.start);
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(UI.skip) }));
+  await advance(0);
+  expect(shownBans()).toHaveLength(5);
+  await advance(1000);
+  expect(timer()).toBe('29');
 });

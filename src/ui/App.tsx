@@ -36,7 +36,10 @@ function seedFromUrl(): number | undefined {
   return Number.isInteger(seed) ? seed : undefined;
 }
 
-export function App({ seed }: { seed?: number }) {
+// Con movimiento reducido, sin revelado: el draft aparece completo y el reloj arranca.
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function App({ seed, intro = true }: { seed?: number; intro?: boolean }) {
   const [rng] = useState(() => mulberry32(seed ?? seedFromUrl() ?? Date.now()));
   const [choice, setChoice] = useState<RoleChoice>('RANDOM');
   const [seconds, setSeconds] = useState<Seconds>(30);
@@ -168,6 +171,7 @@ export function App({ seed }: { seed?: number }) {
           draft={screen.round.draft}
           meta={screen.round.meta}
           totalMs={seconds * 1000}
+          intro={intro && !reducedMotion()}
           pool={pool[screen.round.draft.playerRole]}
           onTogglePool={(champ) => togglePool(screen.round.draft.playerRole, champ)}
           onDone={(champ) => {

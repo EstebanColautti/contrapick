@@ -645,6 +645,74 @@ h1:focus {
   clip-path: polygon(0 calc(100% - 2px), calc(100% - 2px) 0, 100% 0, 100% 2px, 2px 100%, 0 100%);
 }
 
+/* Revelado antes del reloj: cada ban cae grande y se apaga; cada pick entra a su slot. */
+
+.skip {
+  grid-area: bar;
+  justify-self: start;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+.skip:hover {
+  color: var(--text);
+}
+
+.skip-phase {
+  color: var(--text);
+  font-size: var(--t-md);
+  font-stretch: 75%;
+  font-weight: 700;
+}
+
+.bans li > * {
+  animation: ban-in 0.45s var(--ease);
+}
+
+.bans li:has(img)::after {
+  animation: slash-in 0.45s var(--ease);
+}
+
+@keyframes ban-in {
+  from {
+    opacity: 0;
+    filter: none;
+    transform: scale(1.5);
+  }
+  45% {
+    opacity: 1;
+    filter: none;
+    transform: scale(1);
+  }
+}
+
+@keyframes slash-in {
+  0%,
+  45% {
+    opacity: 0;
+  }
+}
+
+.is-revealing .picker {
+  opacity: 0.45;
+  transition: opacity 0.3s;
+}
+
+.slot.is-waiting .slot-body {
+  opacity: 0.35;
+}
+
+.is-revealing .slot:not(.is-waiting, .slot-player) .slot-portrait > *,
+.is-revealing .slot:not(.is-waiting, .slot-player) .slot-text {
+  animation: enter 0.3s var(--ease);
+}
+
 /* Equipos */
 
 .team-blue {

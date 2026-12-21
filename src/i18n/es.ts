@@ -118,6 +118,9 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
 
 export const UI = {
   nav: { label: 'Modos', home: 'Contrapick, ir al inicio', play: 'Jugar' },
+  banPhase: 'Baneos',
+  pickPhase: 'Picks',
+  skip: 'Saltar',
   leaveDraft: '¿Salir del draft? Se pierde este pick.',
   jungleDuel: 'Duelo de junglas, promedio por partida',
   champSelect: 'Selección de campeón',
