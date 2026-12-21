@@ -10,8 +10,10 @@ import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
 
 const URGENT_SECONDS = 10;
-// Antes del reloj, como en el juego: los 10 bans uno a uno y luego los 9 picks, unos 11 s en total.
-export const BAN_STEP_MS = 1000; // cada ban se ve en grande en el centro y luego vuela a su fila
+// Antes del reloj, como en el juego: los 10 bans aparecen uno a uno al centro, se reparten juntos a sus filas
+// y luego se revelan los 9 picks; unos 12 s en total.
+export const BAN_STEP_MS = 900; // cada ban aparece en el centro y ahí se queda
+export const SPREAD_MS = 1600; // con los 10 a la vista, se sostienen y se reparten a sus filas
 export const PICK_STEP_MS = 150;
 const BAN_COUNT = 10;
 
@@ -64,27 +66,26 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   const [muted, setMuted] = useState(sound.muted);
   const [announcement, setAnnouncement] = useState('');
   const order = useMemo(() => pickOrder(draft), [draft]);
-  const steps = BAN_COUNT + order.length;
+  const steps = BAN_COUNT + 1 + order.length; // el paso BAN_COUNT es el reparto
   const [step, setStep] = useState(intro ? 0 : steps);
   const revealing = step < steps;
 
   useEffect(() => {
     if (!revealing) return;
-    if (step < BAN_COUNT) sound.ban(); // al aparecer en grande
+    if (step < BAN_COUNT) sound.ban(); // al aparecer
     const id = setTimeout(() => {
-      if (step >= BAN_COUNT) sound.reveal();
+      if (step > BAN_COUNT) sound.reveal();
       setStep(step + 1);
-    }, step < BAN_COUNT ? BAN_STEP_MS : PICK_STEP_MS);
+    }, step < BAN_COUNT ? BAN_STEP_MS : step === BAN_COUNT ? SPREAD_MS : PICK_STEP_MS);
     return () => clearTimeout(id);
   }, [step, revealing]);
-  // El ban en curso: azul y rojo alternan.
-  const spotlight: [Side, ChampId] | null = step < BAN_COUNT
-    ? [step % 2 === 0 ? 'blue' : 'red', draft.bans[step % 2 === 0 ? 'blue' : 'red'][Math.floor(step / 2)]!]
-    : null;
-  const bansShown = (side: Side) => Math.min(5, Math.floor((Math.min(step, BAN_COUNT) + (side === 'blue' ? 1 : 0)) / 2));
+  // Orden de los bans: azul y rojo alternan. Hasta el reparto viven en el centro; después, en sus filas.
+  const onStage = step <= BAN_COUNT && revealing;
+  const staged = (side: Side, i: number) => i * 2 + (side === 'blue' ? 0 : 1) <= step;
+  const bansShown = () => (step > BAN_COUNT ? 5 : 0);
   const hidden = useMemo(() => {
     const out: Record<Side, Set<Role>> = { blue: new Set(), red: new Set() };
-    order.slice(Math.max(0, step - BAN_COUNT)).forEach(([side, r]) => out[side].add(r));
+    order.slice(Math.max(0, step - BAN_COUNT - 1)).forEach(([side, r]) => out[side].add(r));
     return out;
   }, [order, step]);
 
@@ -199,12 +200,12 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
       onKeyDown={onKeyDown}
     >
       <header className="select-top">
-        <Bans side="blue" draft={draft} meta={meta} shown={bansShown('blue')} />
+        <Bans side="blue" draft={draft} meta={meta} shown={bansShown()} />
         <div className="clock">
           <span className="clock-number" role="timer" aria-label={UI.timeLeft}>{seconds}</span>
           {revealing ? (
             <button type="button" className="skip" onClick={() => setStep(steps)}>
-              <span className="skip-phase">{step < BAN_COUNT ? UI.banPhase : UI.pickPhase}</span>
+              <span className="skip-phase">{step <= BAN_COUNT ? UI.banPhase : UI.pickPhase}</span>
               {UI.skip}
             </button>
           ) : (
@@ -229,19 +230,29 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
             </svg>
           </button>
         </div>
-        <Bans side="red" draft={draft} meta={meta} shown={bansShown('red')} />
+        <Bans side="red" draft={draft} meta={meta} shown={bansShown()} />
         <p className="visually-hidden" aria-live="polite">{announcement}</p>
       </header>
 
-      {spotlight && (
-        <div key={step} className={`ban-spotlight ban-${spotlight[0]}`} aria-hidden="true">
-          <div className="ban-card">
-            <ChampArt meta={meta} champ={spotlight[1]} className="ban-art" />
-            <span className="ban-text">
-              <span className="ban-team">{UI.bannedBy[spotlight[0]]}</span>
-              <span className="ban-name">{meta.champions[spotlight[1]]!.name}</span>
-            </span>
-          </div>
+      {onStage && (
+        <div className={step === BAN_COUNT ? 'ban-stage is-spreading' : 'ban-stage'} aria-hidden="true">
+          {(['blue', 'red'] as const).map((side) => (
+            <div key={side} className={`stage-team stage-${side}`}>
+              <span className="stage-label">{UI.teams[side]}</span>
+              <ul>
+                {draft.bans[side].map((champ, i) => (
+                  <li key={champ}>
+                    {staged(side, i) && (
+                      <div className="stage-card">
+                        <ChampArt meta={meta} champ={champ} kind="loading" className="stage-art" />
+                        <span className="stage-name">{meta.champions[champ]!.name}</span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
 

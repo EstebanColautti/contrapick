@@ -475,12 +475,12 @@ test('bans and picks are revealed one by one before the clock runs, and the reve
   expect(shownBans()).toEqual([]);
   expect(timer()).toBe('30');
   expect(button(UI.lock).hasAttribute('disabled')).toBe(true);
-  await advance(1000);
-  expect(shownBans()).toHaveLength(1);
-  // Cada paso agenda el siguiente al renderizar: se avanza de a uno.
-  for (let i = 0; i < 9; i++) await advance(1000);
-  for (let i = 0; i < 9; i++) await advance(150);
+  // Cada paso agenda el siguiente al renderizar: se avanza de a uno. Los bans esperan en el centro.
+  for (let i = 0; i < 10; i++) await advance(900);
+  expect(shownBans()).toEqual([]);
+  await advance(1600);
   expect(shownBans()).toHaveLength(5);
+  for (let i = 0; i < 9; i++) await advance(150);
   expect(screen.queryByText(UI.skip)).toBeNull();
   await advance(2000);
   expect(timer()).toBe('28');
