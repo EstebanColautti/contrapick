@@ -7,6 +7,11 @@ import { gradePick, scoreDraft, type Ranking } from '../engine/score';
 import { LEGAL, ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } from '../shared/types';
 
+// Escala fija: la real se ajusta aparte en config.ts.
+vi.mock('../engine/config', async (original) => ({
+  ...await original<typeof import('../engine/config')>(), GRADE_SLOPE: 2, PERFECT_FIT: 1.5, CEILING_SLOPE: 1,
+}));
+
 const SEED = 7;
 const IDS = Array.from({ length: 80 }, (_, i) => String(i + 1));
 const perRole = <T,>(value: T) => Object.fromEntries(ROLES.map((r) => [r, value])) as Record<Role, T>;
