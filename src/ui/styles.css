@@ -699,117 +699,117 @@ h1:focus {
   }
 }
 
-/* Ban en primera plana: entra grande al centro, se sostiene y vuela hacia la fila de su equipo. */
+/* Bans al centro: aparecen uno a uno, se quedan agrupados por equipo y se reparten juntos a sus filas. */
 .is-revealing {
   position: relative;
 }
 
-.ban-spotlight {
+.ban-stage {
   position: absolute;
   inset: 0;
   z-index: 15;
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  padding: 0 16px;
+  background: radial-gradient(ellipse 60% 50% at 50% 50%, rgb(8 20 27 / 0.85), transparent 80%);
   pointer-events: none;
 }
 
-.ban-card {
-  --bevel: 22px;
-  position: relative;
-  width: min(620px, 80vw);
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: var(--panel);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
-  box-shadow: inset 0 -4px 0 var(--team);
-  animation: ban-fly 1s var(--ease) forwards;
+.stage-team {
+  display: grid;
+  gap: 10px;
 }
 
-.ban-blue .ban-card {
+.stage-blue {
   --team: var(--blue);
-  --fly-x: -38vw;
+  --fly-x: -30vw;
 }
 
-.ban-red .ban-card {
+.stage-red {
   --team: var(--red);
-  --fly-x: 38vw;
+  --fly-x: 30vw;
 }
 
-.ban-art {
+.stage-label {
+  color: var(--team);
+  font-size: var(--t-md);
+  font-stretch: 75%;
+  font-weight: 700;
+}
+
+.stage-red .stage-label {
+  text-align: right;
+}
+
+.ban-stage ul {
+  display: flex;
+  gap: 8px;
+}
+
+.ban-stage li {
+  width: clamp(56px, 7vw, 120px);
+  aspect-ratio: 0.55;
+  background: rgb(23 42 53 / 0.6);
+}
+
+.stage-card {
+  --bevel: 10px;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 var(--team);
+  animation: ban-in 0.6s var(--ease);
+}
+
+.stage-art {
   position: absolute;
   inset: 0;
-  object-view-box: none;
-  animation: ban-gray 1s linear forwards;
+  animation: ban-gray 0.9s linear forwards;
 }
 
-/* El tachado cruza la imagen cuando el ban se confirma. */
-.ban-card::after {
+.stage-card::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgb(238 243 244 / 0.9);
-  clip-path: polygon(0 calc(100% - 4px), calc(100% - 4px) 0, 100% 0, 100% 4px, 4px 100%, 0 100%);
-  transform-origin: left bottom;
-  animation: ban-strike 1s var(--ease) forwards;
+  background: rgb(238 243 244 / 0.85);
+  clip-path: polygon(0 calc(100% - 3px), calc(100% - 3px) 0, 100% 0, 100% 3px, 3px 100%, 0 100%);
+  animation: slash-in 0.6s var(--ease);
 }
 
-.ban-text {
+.stage-name {
   position: absolute;
   inset: auto 0 0;
-  display: grid;
-  gap: 2px;
-  padding: 40px 22px 16px;
-  background: linear-gradient(to top, rgb(8 20 27 / 0.92), transparent);
-}
-
-.ban-team {
-  color: var(--team);
-  font-size: var(--t-sm);
-  font-weight: 600;
-}
-
-.ban-name {
-  font-size: var(--t-3xl);
+  padding: 18px 6px 8px;
+  background: linear-gradient(to top, rgb(8 20 27 / 0.95), transparent);
+  font-size: var(--t-xs);
   font-stretch: 75%;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
+  text-align: center;
 }
 
-@keyframes ban-fly {
-  0% {
-    opacity: 0;
-    transform: scale(1.25);
-  }
-  14%,
-  62% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--fly-x), -42vh) scale(0.08);
-  }
+.is-spreading .stage-team {
+  animation: ban-spread 0.9s var(--ease) 0.6s forwards;
 }
 
 @keyframes ban-gray {
   0%,
-  30% {
+  35% {
     filter: none;
   }
-  50%,
+  60%,
   100% {
     filter: grayscale(1) brightness(0.6);
   }
 }
 
-@keyframes ban-strike {
-  0%,
-  30% {
-    transform: scale(0);
-  }
-  45%,
-  100% {
-    transform: scale(1);
+@keyframes ban-spread {
+  to {
+    opacity: 0;
+    transform: translate(var(--fly-x), -38vh) scale(0.35);
   }
 }
 
