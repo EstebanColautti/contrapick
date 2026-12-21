@@ -1,8 +1,9 @@
 import { MIN_GAMES } from '../src/engine/config';
 import {
-  JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type JungleProfile, type Meta, type Role, type RoleData,
+  JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type JungleProfile, type Kit, type Meta, type Role, type RoleData,
 } from '../src/shared/types';
 import type { Counts, WL } from './counts';
+import type { ItemCat } from './items';
 import { PERF_STATS } from './parse';
 
 export const PAIR_MIN_GAMES = 20;
@@ -10,7 +11,10 @@ export const MIN_PUBLISH_GAMES = 1000;
 const JUNGLE_MIN_GAMES = 100;
 const PHASE_MIN_GAMES = 60; // por fase
 const PHASE_K = 150;
-const DAMAGE_MIN_GAMES = 20; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
+const DAMAGE_MIN_GAMES = 20;
+const KIT_MIN_GAMES = 20;
+const HEAVY = 0.8; // percentil desde el que un rival "cura mucho" o "escuda mucho"
+const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
 export const K_RANGE: [number, number] = [100, 20_000];
 
 // Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
@@ -69,6 +73,7 @@ export function buildPublished(
   champions: Record<ChampId, ChampInfo>,
   ddragon: string,
   generated: string,
+  cats: Record<string, ItemCat[]> = {}, // sin categorías no se publican tasas de ítems
 ): { meta: Meta; roles: Record<Role, RoleData>; report: PublishReport } {
   const known = (id: string) => Object.hasOwn(champions, id);
   const empty = <T>(): Record<Role, Record<string, T>> =>
@@ -174,14 +179,94 @@ export function buildPublished(
     damage[key] = [...dealt.map((x) => Math.round((x / total) * 1000) / 1000), g] as [number, number, number, number];
   }
 
+  const kit = buildKit(c, cats, known, champ);
+
   const ban: Record<ChampId, number> = {};
   for (const [id, n] of Object.entries(c.ban)) {
     if (known(id)) ban[id] = c.games > 0 ? n / c.games : 0;
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };
 }
+
+const stat = (k: (typeof PERF_STATS)[number]) => 2 + PERF_STATS.indexOf(k);
+
+/** Percentil de cada valor dentro de la lista (0: el menor; 1: el mayor). */
+function percentiles(values: Map<string, number>): Map<string, number> {
+  const sorted = [...values.values()].sort((a, b) => a - b);
+  const rank = (v: number) => {
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid]! < v) lo = mid + 1; else hi = mid; }
+    return sorted.length > 1 ? lo / (sorted.length - 1) : 0.5;
+  };
+  return new Map([...values].map(([k, v]) => [k, rank(v)]));
+}
+
+/**
+ * Curación, escudos e ítems que cada campeón arma de verdad. Las tasas contra un rival usan como denominador
+ * las partidas contra él, escaladas por la fracción con estadísticas de jugador (son un subconjunto de todas).
+ */
+function buildKit(c: Counts, cats: Record<string, ItemCat[]>, known: (id: string) => boolean, champ: Map<string, WL>): Record<string, Kit> {
+  const perf = Object.entries(c.perf ?? {}).filter(([k, v]) => known(k.split('|')[0]!) && (v[0] ?? 0) >= KIT_MIN_GAMES);
+  const perMin = (v: number[], ...ks: (typeof PERF_STATS)[number][]) => ks.reduce((t, k) => t + (v[stat(k)] ?? 0), 0) / v[0]!;
+  const heal = new Map(perf.map(([k, v]) => [k, perMin(v, 'totalHeal')])); // ya incluye la curación a aliados
+  const shield = new Map(perf.map(([k, v]) => [k, perMin(v, 'totalDamageShieldedOnTeammates')]));
+  const healP = percentiles(heal);
+  const shieldP = percentiles(shield);
+  // Rivales que curan o escudan mucho, en cualquier rol: los `answer` nombran al rival sin rol.
+  const heavy = (p: Map<string, number>) => new Set([...p].filter(([, x]) => x >= HEAVY).map(([k]) => k.split('|')[0]!));
+  const healers = heavy(healP);
+  const shielders = heavy(shieldP);
+
+  const has = (item: string, cat: ItemCat) => cats[item]?.includes(cat) ?? false;
+  const builds: Record<string, Partial<Record<ItemCat, number>>> = {};
+  for (const [key, [g]] of Object.entries(c.item ?? {})) {
+    const i = key.lastIndexOf('|');
+    for (const cat of cats[key.slice(i + 1)] ?? []) {
+      const b = (builds[key.slice(0, i)] ??= {});
+      b[cat] = (b[cat] ?? 0) + g;
+    }
+  }
+  const answered: Record<string, { heal: number; shield: number }> = {};
+  for (const [key, [g]] of Object.entries(c.answer ?? {})) {
+    const [a, r, item, b] = key.split('|') as [string, string, string, string];
+    const t = (answered[`${a}|${r}`] ??= { heal: 0, shield: 0 });
+    if (healers.has(b) && has(item, 'antiHeal')) t.heal += g;
+    if (shielders.has(b) && has(item, 'shieldBreak')) t.shield += g;
+  }
+  const against = (a: string, r: string, set: Set<string>) => {
+    let g = 0;
+    for (const b of set) g += (c.vs[`${a}|${r}|${b}`]?.[0] ?? 0) + (c.lane[`${a}|${r}|${b}`]?.[0] ?? 0);
+    return g;
+  };
+
+  const out: Record<string, Kit> = {};
+  for (const [key, v] of perf) {
+    const g = v[0]!;
+    const [a, r] = key.split('|') as [string, string];
+    const share = g / Math.max(g, champ.get(key)?.[0] ?? g); // partidas con estadísticas / todas
+    const rate = (n: number) => round3(Math.min(1, n / g));
+    const b = builds[key] ?? {};
+    const k: Kit = {
+      games: g,
+      sustain: round3(healP.get(key)!),
+      shields: round3(shieldP.get(key)!),
+      build: Object.keys(cats).length ? { antiHeal: rate(b.antiHeal ?? 0), shieldBreak: rate(b.shieldBreak ?? 0), percentHp: rate(b.percentHp ?? 0) } : {},
+    };
+    if (Object.keys(cats).length) {
+      const vsH = against(a, r, healers) * share;
+      const vsS = against(a, r, shielders) * share;
+      if (vsH >= VS_MIN_GAMES) k.vsHeal = round3(Math.min(1, (answered[key]?.heal ?? 0) / vsH));
+      if (vsS >= VS_MIN_GAMES) k.vsShield = round3(Math.min(1, (answered[key]?.shield ?? 0) / vsS));
+    }
+    out[key] = k;
+  }
+  return out;
+}
+
+const round3 = (x: number) => Math.round(x * 1000) / 1000;

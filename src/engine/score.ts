@@ -2,7 +2,9 @@ import rawAttributes from '../data/attributes.json';
 import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
-import { DAMAGE_K, GRADE_SLOPE, MIN_GAMES, NEUTRAL, TRUE_PRIOR, WEIGHTS } from './config';
+import {
+  ANSWER_CUTS, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, SHIELD_CUTS, SUSTAIN_CUTS, TRUE_PRIOR, WEIGHTS,
+} from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 
@@ -43,16 +45,38 @@ const trueLevel = (t: number): ChampAttrs['trueDamage'] => (t >= 0.11 ? 3 : t >=
  * Atributos del campeón. Con el rol, el reparto de daño (`ap`, `trueShare`, `trueDamage`) mezcla lo medido en
  * partidas con lo escrito a mano, según cuántas partidas hay: así cuentan las builds híbridas que de verdad se arman.
  */
+type Level = ChampAttrs['sustain'];
+const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) => x >= c).length as Level;
+
 export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
-  const a = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
-  const m = role && meta.damage?.[`${champ}|${role}`];
-  if (!m) return a;
-  const t0 = TRUE_PRIOR[a.trueDamage];
-  const w = m[3] / (m[3] + DAMAGE_K);
-  const phys = w * m[0] + (1 - w) * (1 - a.ap) * (1 - t0);
-  const magic = w * m[1] + (1 - w) * a.ap * (1 - t0);
-  const trueShare = w * m[2] + (1 - w) * t0;
-  return { ...a, ap: phys + magic > 0 ? magic / (phys + magic) : a.ap, trueShare, trueDamage: trueLevel(trueShare) };
+  const hand = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
+  if (!role) return hand;
+  let a = hand;
+  const m = meta.damage?.[`${champ}|${role}`];
+  if (m) {
+    const t0 = TRUE_PRIOR[a.trueDamage];
+    const w = m[3] / (m[3] + DAMAGE_K);
+    const phys = w * m[0] + (1 - w) * (1 - a.ap) * (1 - t0);
+    const magic = w * m[1] + (1 - w) * a.ap * (1 - t0);
+    const trueShare = w * m[2] + (1 - w) * t0;
+    a = { ...a, ap: phys + magic > 0 ? magic / (phys + magic) : a.ap, trueShare, trueDamage: trueLevel(trueShare) };
+  }
+  const k = meta.kit?.[`${champ}|${role}`];
+  if (k) {
+    // Cuánto pesa lo medido frente a lo escrito a mano.
+    const w = k.games / (k.games + KIT_K);
+    const mix = (measured: number, written: number) => Math.round(w * measured + (1 - w) * written) as Level;
+    const answer = (vs: number | undefined, written: Level) => (vs === undefined ? written : mix(levelOf(vs, ANSWER_CUTS), written));
+    a = {
+      ...a,
+      sustain: mix(levelOf(k.sustain, SUSTAIN_CUTS), a.sustain),
+      shields: mix(levelOf(k.shields, SHIELD_CUTS), a.shields),
+      antiHeal: answer(k.vsHeal, a.antiHeal),
+      shieldBreak: answer(k.vsShield, a.shieldBreak),
+      ...(k.build.percentHp === undefined ? {} : { percentHp: w * k.build.percentHp }),
+    };
+  }
+  return a;
 }
 
 export const filled = (team: Team): [Role, ChampId][] =>

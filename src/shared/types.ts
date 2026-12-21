@@ -28,6 +28,16 @@ export interface Meta {
   phases?: Record<string, [number, number, number]>;
   // `${champ}|${role}`: fracción de daño físico, mágico y verdadero a campeones, y partidas medidas.
   damage?: Record<string, [number, number, number, number]>;
+  kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
+}
+/** Lo que un campeón hace de verdad en partidas. Percentiles entre todos los campeones-rol medidos. */
+export interface Kit {
+  games: number;
+  sustain: number; // percentil de curación propia y a aliados por minuto
+  shields: number; // percentil de escudos a aliados por minuto
+  build: Partial<Record<'antiHeal' | 'shieldBreak' | 'percentHp', number>>; // fracción de partidas con ese ítem
+  vsHeal?: number; // fracción con cortacuras cuando un rival cura mucho
+  vsShield?: number; // fracción con rompe escudos cuando un rival escuda mucho
 }
 export interface RoleData {
   role: Role;
@@ -54,6 +64,7 @@ export interface ChampAttrs {
   review?: true; // campeón nuevo o dudoso, por revisar
   // Fracción del daño a campeones que es verdadero. No está en attributes.json: la pone attrsOf.
   trueShare?: number;
+  percentHp?: number; // fracción de partidas con un ítem de daño por % de vida; también la pone attrsOf
 }
 export type Team = Record<Role, ChampId | null>;
 export interface Draft {

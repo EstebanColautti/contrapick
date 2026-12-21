@@ -9,7 +9,11 @@ interface ItemFile {
   data: Record<string, { description?: string; tags?: string[]; maps?: Record<string, boolean> }>;
 }
 
-const PERCENT_HP = /(%|percentage)[^.]{0,40}?(current|max(imum)?|missing|bonus) health|based on (their|the target's) (current|max(imum)?|missing|bonus) health/i;
+// Daño por % de vida del rival: una frase con el porcentaje, la vida del blanco y "damage". Las que hablan de
+// la vida propia ("your health") o la usan de umbral ("of a champion's") no cuentan.
+const PERCENT_HP = /(\d+(\.\d+)?\s*%|% |percentage)\s*(of )?(the |an? )?(target's |enemy's |their |enemies' )?(current|max(imum)?|missing) health/i;
+const percentHp = (text: string) =>
+  text.split(/(?<=\.)\s/).some((s) => PERCENT_HP.test(s) && /damage|\bdeals?\b|\bburns?\b/i.test(s) && !/\byour (bonus |max(imum)? )?health|of a champion's/i.test(s));
 
 export function itemCats({ data }: ItemFile): Record<string, ItemCat[]> {
   const out: Record<string, ItemCat[]> = {};
@@ -22,7 +26,7 @@ export function itemCats({ data }: ItemFile): Record<string, ItemCat[]> {
     if (/Shield Reaver|reduces? (any )?shields/i.test(text)) cats.push('shieldBreak');
     if (tags.includes('ArmorPenetration') || /Lethality|Armor Penetration/i.test(text)) cats.push('armorPen');
     if (tags.includes('MagicPenetration') || /Magic Penetration/i.test(text)) cats.push('magicPen');
-    if (PERCENT_HP.test(text)) cats.push('percentHp');
+    if (percentHp(text)) cats.push('percentHp');
     if (tags.includes('Armor')) cats.push('armor');
     if (tags.includes('SpellBlock')) cats.push('magicResist');
     if (cats.length) out[id] = cats;

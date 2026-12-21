@@ -10,6 +10,13 @@ export const GRADE_SLOPE = 1.0;
 export const TRUE_PRIOR = [0, 0.04, 0.08, 0.14] as const;
 // Partidas medidas que pesan lo mismo que los atributos escritos a mano al mezclar el reparto de daño.
 export const DAMAGE_K = 40;
+// Igual para la curación, los escudos y los ítems medidos.
+export const KIT_K = 40;
+// Percentiles que separan los niveles 0|1|2|3, en la misma proporción que los atributos escritos a mano.
+export const SUSTAIN_CUTS = [0.53, 0.77, 0.96] as const;
+export const SHIELD_CUTS = [0.65, 0.83, 0.96] as const;
+// Fracción de partidas en que arma el ítem contra un rival que lo pide, para los niveles 1|2|3.
+export const ANSWER_CUTS = [0.12, 0.3, 0.5] as const;
 export const MIN_GAMES = 200;
 export const NEUTRAL: ChampAttrs = {
   ap: 0.5, engage: 1, peel: 1, cc: 1, frontline: 1, waveclear: 1, ranged: false,

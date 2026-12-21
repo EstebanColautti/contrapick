@@ -46,6 +46,8 @@ describe('true and hybrid damage', () => {
     expect(hit('enemyTanks', four(), { trueShare: 0.09 }, tanks)!.points).toBeCloseTo(0.4, 9);
     expect(hit('enemyTanks', four(), { trueShare: 0.5 }, tanks)!.points).toBeCloseTo(0.6, 9);
     expect(hit('enemyTanks', four(), {}, tanks)).toBeUndefined();
+    expect(hit('enemyTanks', four(), { percentHp: 0.5 }, tanks)).toMatchObject({ points: expect.closeTo(0.3, 9), via: 'percent' });
+    expect(hit('enemyTanks', four(), { trueShare: 0.09, percentHp: 0.1 }, tanks)).toMatchObject({ via: 'true' });
   });
 });
 

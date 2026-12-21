@@ -219,7 +219,12 @@ async function publishWindow(ctx: Context, state: State): Promise<string[] | nul
     return null;
   }
   const { champions, version } = await ctx.champions();
-  return writePublished(ctx.out, buildPublished(counts, champions, version, new Date(ctx.now()).toISOString()));
+  // Sin categorías de ítems se publica igual, sin tasas de ítems.
+  const cats = await ctx.items().catch((e: unknown) => {
+    ctx.log(`Sin categorías de ítems: ${message(e)}`);
+    return {};
+  });
+  return writePublished(ctx.out, buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats));
 }
 
 const ROLE_FILES = ROLES.map((role) => ({ role, file: `role-${role}.json` }));

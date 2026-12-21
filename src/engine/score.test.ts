@@ -204,4 +204,11 @@ describe('gradePick', () => {
     expect(attrsOf('20', m, 'MIDDLE')).toEqual(NEUTRAL); // sin medir en ese rol
     expect(attrsOf('20', m)).toEqual(NEUTRAL);
   });
+
+  test('measured healing, shields and items move the levels by how many games back them', () => {
+    const m = meta({ '20': 500 }, { '20': 'CampeonNuevo' });
+    m.kit = { '20|TOP': { games: 120, sustain: 0.99, shields: 0.1, build: { percentHp: 0.4 }, vsHeal: 0.6 } };
+    // 120 partidas pesan 3/4 frente a NEUTRAL (sustain 0, shields 0, antiHeal 0).
+    expect(attrsOf('20', m, 'TOP')).toMatchObject({ sustain: 2, shields: 0, antiHeal: 2, shieldBreak: 0, percentHp: expect.closeTo(0.3, 9) });
+  });
 });

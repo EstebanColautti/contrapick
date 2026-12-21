@@ -36,7 +36,7 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
 // las reglas contra el enemigo (`counters`) tienen uno solo.
 // `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar.
 // `hybrid`: el candidato pega físico y mágico a la vez.
-export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string; hybrid?: boolean }) => string> = {
+export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string; hybrid?: boolean; via?: 'true' | 'percent' }) => string> = {
   dmgBalance: ({ d, fixes, who, hybrid }) => (fixes
     ? (hybrid
       ? (who ? `Su daño mixto compensa a ${who}, que pegan ${d}: no alcanza una sola resistencia` : 'Su daño mixto no deja al rival cubrirse con una sola resistencia')
@@ -52,7 +52,9 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
   enemyDmg: ({ d, who }) => (who ? `${who} pegan casi todo ${d}: su resistencia rinde más` : `El enemigo tiene casi todo daño ${d}: su resistencia rinde más`),
   enemyHeal: ({ who }) => (who ? `Corta la curación de ${who}` : 'Corta la curación, que el enemigo tiene de sobra'),
   enemyShields: ({ who }) => (who ? `Rompe los escudos de ${who}` : 'Rompe los escudos, que el enemigo tiene de sobra'),
-  enemyTanks: ({ who }) => (who ? `Su daño verdadero atraviesa a ${who}` : 'Su daño verdadero castiga a los tanques enemigos'),
+  enemyTanks: ({ who, via }) => (via === 'percent'
+    ? (who ? `Suele armar daño por % de vida, que castiga a ${who}` : 'Suele armar daño por % de vida, que castiga a los tanques enemigos')
+    : who ? `Su daño verdadero atraviesa a ${who}` : 'Su daño verdadero castiga a los tanques enemigos'),
   enemyDive: ({ who }) => (who ? `Frena a ${who} cuando se lanzan sobre tu equipo` : 'Protege a tu equipo del dive enemigo'),
   enemyPoke: ({ who }) => (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo'),
 };
