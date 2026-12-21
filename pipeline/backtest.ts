@@ -23,11 +23,11 @@ const dayBefore = (d: string): string => new Date(Date.parse(d) - DAY_MS).toISOS
 // `until` queda afuera: solo lo que se sabía antes de ese bloque.
 const lastWindow: CountsOf = (s, until) => windowCounts(s, dayBefore(until), WINDOW_DAYS);
 
-/** Resta las partidas de `rows` de las tablas que usa `features`; el resto de `c` queda igual. */
+/** Resta las partidas de `rows` de las tablas que usa `features` (incluida la ventaja de línea); el resto de `c` queda igual. */
 function without(c: Counts, rows: DraftRow[]): Counts {
   const out = mergeCounts([c]);
   const own = emptyCounts();
-  for (const r of rows) addMatch(own, { blue: r.blue, red: r.red, blueWin: r.blueWin, patch: '', minutes: 0, bans: [] });
+  for (const r of rows) addMatch(own, { blue: r.blue, red: r.red, blueWin: r.blueWin, lead: r.lead, patch: '', minutes: 0, bans: [] });
   out.games -= own.games;
   for (const k of ['champ', 'lane', 'vs', 'syn'] as const) {
     for (const [key, [g, w]] of Object.entries(own[k])) {
@@ -37,6 +37,12 @@ function without(c: Counts, rows: DraftRow[]): Counts {
       e[1] -= w;
       if (e[0] <= 0) delete out[k][key];
     }
+  }
+  for (const [key, v] of Object.entries(own.lead ?? {})) {
+    const e = out.lead?.[key];
+    if (!e) continue;
+    for (const [i, x] of v.entries()) e[i]! -= x;
+    if (e[0]! <= 0) delete out.lead![key];
   }
   return out;
 }

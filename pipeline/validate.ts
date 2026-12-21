@@ -5,7 +5,7 @@ import type { ParsedMatch } from './parse';
 
 export const LOGIT_PER_POINT = 0.04; // cerca del 50 %, un punto de winrate son 0.04 en log-odds
 
-const STATS = ['base', 'lane', 'vs', 'syn'] as const;
+const STATS = ['base', 'lane', 'vs', 'syn', 'lead'] as const;
 const RULES: readonly RuleId[] = [
   'dmgBalance', 'frontline', 'engage', 'peel',
   'enemyDmg', 'enemyHeal', 'enemyShields', 'enemyTanks', 'enemyDive', 'enemyPoke',
@@ -23,6 +23,7 @@ export function features(m: Pick<ParsedMatch, 'blue' | 'red'>, roles: Record<Rol
       f.base += data.base[a] ?? meta.off_role;
       // Entre dos: cada par aparece desde sus dos lados, y un pick solo lo cuenta una vez.
       f.lane += (data.lane[a]?.[enemy[r]] ?? 0) / 2;
+      f.lead += (data.lead?.[a]?.[enemy[r]] ?? 0) / 2;
       for (const other of ROLES) {
         if (other === r) continue;
         f.vs += (data.vs[a]?.[enemy[other]] ?? 0) / 2;

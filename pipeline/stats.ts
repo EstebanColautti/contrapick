@@ -16,6 +16,7 @@ const BUILD_MIN_RATE = 0.1; // con menos, no es algo que el campeón arme
 const HEAVY = 0.8; // percentil desde el que un rival "cura mucho" o "escuda mucho"
 const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
 export const K_RANGE: [number, number] = [100, 20_000];
+const LEAD_K_RANGE: [number, number] = [5, 20_000]; // un par se nota mucho antes en súbditos que en victorias
 
 // Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
 // en línea recta hasta esta frecuencia de pick, donde los datos ya no muestran desventaja.
@@ -42,16 +43,17 @@ export function shrink(g: number, k: number): number {
 }
 
 // `noise` es lo que valdría g·d² solo por azar; τ² es la varianza del efecto real que queda al restarlo.
-export function estimateK(deltas: { g: number; d: number; noise: number }[]): number {
+// `variance` es la de una partida (0,25 en victorias): K = varianza / τ².
+export function estimateK(deltas: { g: number; d: number; noise: number }[], variance = 0.25, [min, max] = K_RANGE): number {
   let sumG = 0;
   let excess = 0;
   for (const { g, d, noise } of deltas) {
     sumG += g;
     excess += g * d * d - noise;
   }
-  if (sumG === 0) return K_RANGE[1];
+  if (sumG === 0) return max;
   const tau2 = Math.max(1e-6, excess / sumG);
-  return Math.min(K_RANGE[1], Math.max(K_RANGE[0], 0.25 / tau2));
+  return Math.min(max, Math.max(min, variance / tau2));
 }
 
 type Table = 'lane' | 'vs' | 'syn';
@@ -67,6 +69,8 @@ interface Pair { table: Table; role: Role; a: ChampId; b: ChampId; roleB?: Role;
 
 // Centésimas: un draft suma ocho matchups y sinergias, y redondearlos más los borraría.
 const round2 = (x: number): number => Math.round(x * 100) / 100 + 0; // +0 evita -0
+// Simétrico: Math.round(-2.5) y Math.round(2.5) no son opuestos, y la tabla de ventaja debe serlo.
+const round1 = (x: number): number => Math.sign(x) * Math.round(Math.abs(x) * 10) / 10 + 0;
 
 export function buildPublished(
   c: Counts,
@@ -144,6 +148,29 @@ export function buildPublished(
       synByRolePair[k] = (synByRolePair[k] ?? 0) + 1;
     } else {
       (rd[p.table][p.a] ??= {})[p.b] = v;
+    }
+  }
+
+  // Ventaja media de súbditos a los 10 minutos, suavizada hacia 0 con la varianza propia de la medida.
+  // Por rol: la jungla, el dúo y las líneas de uno no varían igual.
+  const leads = Object.fromEntries(ROLES.map((r) => [r, { pairs: [], within: 0, freedom: 0 }])) as unknown as
+    Record<Role, { pairs: { a: ChampId; b: ChampId; g: number; d: number; noise: number }[]; within: number; freedom: number }>;
+  for (const [key, [g = 0, sum = 0, sumSq = 0]] of Object.entries(c.lead ?? {})) {
+    if (g < PAIR_MIN_GAMES) continue;
+    const [a, role, b] = key.split('|') as [ChampId, Role, ChampId];
+    if (!known(a) || !known(b)) continue;
+    const ss = Math.max(0, sumSq - (sum * sum) / g);
+    const l = leads[role];
+    l.within += ss; // dentro de cada par
+    l.freedom += g - 1;
+    l.pairs.push({ a, b, g, d: sum / g, noise: ss / (g - 1) });
+  }
+  for (const role of ROLES) {
+    const { pairs: own, within, freedom } = leads[role];
+    const k = estimateK(own, freedom > 0 ? within / freedom : 0, LEAD_K_RANGE);
+    for (const p of own) {
+      const v = round1(p.d * shrink(p.g, k));
+      if (v !== 0) ((roles[role].lead ??= {})[p.a] ??= {})[p.b] = v;
     }
   }
 
