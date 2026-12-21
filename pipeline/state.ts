@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { ROLES } from '../src/shared/types';
-import { emptyCounts, mergeCounts, type Counts } from './counts';
+import { mergeCounts, type Counts } from './counts';
 import type { ParsedMatch } from './parse';
 
 export interface DayState {
@@ -14,9 +14,10 @@ export interface State {
   days: Record<string, DayState>; // clave YYYY-MM-DD (UTC)
 }
 
-export const WINDOW_DAYS = 14;
-// Los drafts anónimos se guardan más tiempo, solo para entrenar la IA (aprobado por el usuario el 2026-12-21).
-export const DRAFT_DAYS = 60;
+export const WINDOW_DAYS = 14; // lo que entra en la nota publicada: el meta actual
+// Conteos y drafts anónimos se guardan 60 días para entrenar y validar (aprobado por el usuario el 2026-12-21).
+// Los ids de partida solo sirven para no contar dos veces una partida: 14 días.
+export const KEEP_DAYS = 60;
 const DAY_MS = 86_400_000;
 
 /** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
@@ -30,21 +31,21 @@ export function emptyState(): State {
 
 const daysBefore = (today: string, n: number) => new Date(Date.parse(today) - (n - 1) * DAY_MS).toISOString().slice(0, 10);
 
-/** Conteos e ids de partida: 14 días. Pasado eso, el día conserva solo sus drafts hasta los 60. */
 export function pruneState(s: State, today: string): State {
   const window = daysBefore(today, WINDOW_DAYS);
-  const drafts = daysBefore(today, DRAFT_DAYS);
+  const keep = daysBefore(today, KEEP_DAYS);
   const days: Record<string, DayState> = {};
   for (const [d, v] of Object.entries(s.days)) {
-    if (d > today || d < drafts) continue;
-    if (d >= window) days[d] = v;
-    else if (v.drafts?.length) days[d] = { counts: emptyCounts(), seen: [], drafts: v.drafts };
+    if (d > today || d < keep) continue;
+    days[d] = d >= window ? v : { ...v, seen: [] };
   }
   return { version: 1, days };
 }
 
-export function windowCounts(s: State): Counts {
-  return mergeCounts(Object.values(s.days).map((d) => d.counts));
+/** Conteos de los últimos `n` días hasta `today` (por defecto, el día más reciente guardado). */
+export function windowCounts(s: State, today = Object.keys(s.days).sort().at(-1) ?? '', n = WINDOW_DAYS): Counts {
+  const from = today ? daysBefore(today, n) : '';
+  return mergeCounts(Object.entries(s.days).filter(([d]) => d >= from && d <= today).map(([, v]) => v.counts));
 }
 
 export function seenIds(s: State): Set<string> {

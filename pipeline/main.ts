@@ -115,7 +115,7 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   await mkdir(dirname(ctx.state), { recursive: true });
   const state = pruneState(await loadState(ctx.state), ctx.today);
   const summary: string[] = [];
-  const previous = windowCounts(state);
+  const previous = windowCounts(state, ctx.today);
 
   const { result, matches, saved } = await collectDay(ctx, client, state, deadline);
   summary.push(...(await validationLines(ctx, matches, previous)));
@@ -213,7 +213,7 @@ async function collectDay(
 }
 
 async function publishWindow(ctx: Context, state: State): Promise<string[] | null> {
-  const counts = windowCounts(state);
+  const counts = windowCounts(state, ctx.today);
   if (counts.games < MIN_PUBLISH_GAMES) {
     await clearPublished(ctx.out);
     return null;
