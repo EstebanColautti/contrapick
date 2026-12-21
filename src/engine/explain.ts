@@ -1,5 +1,5 @@
 import rawGuides from '../data/guides.json';
-import { NEUTRAL_TEXT, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { BASE_TEXTS, NEUTRAL_TEXT, RULE_TEXTS, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role } from '../shared/types';
 import { isAbsence, specificity, type Condition, type MetConditions } from './conditions';
 import type { RuleHit } from './rules';
@@ -184,9 +184,16 @@ export function explain(
   const pros = side(guide?.good ?? [], true, limits.pros);
   const cons = side(guide?.bad ?? [], false, limits.cons);
   // Cómo se juega en general solo aparece si no hay nada propio de este draft.
-  const plan = guide && pros.length + cons.length === 0 ? resolve(guide.plan, []) : null;
+  const own = pros.length + cons.length > 0;
+  const plan = guide && !own ? resolve(guide.plan, []) : null;
+  const baseF = factors.find((f) => f.kind === 'base');
+  const base = baseF?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
+  // Si nada del draft pesa, el motivo de su lugar en el ranking es su winrate en el rol.
+  if (!own && !lowSample && baseF && Math.abs(baseF.points) >= EXPLAIN_MIN) {
+    const good = baseF.points > 0;
+    (good ? pros : cons).push({ parts: [(good ? BASE_TEXTS.good : BASE_TEXTS.bad)(percent(base))] });
+  }
   const empty = !plan && pros.length === 0 && cons.length === 0;
-  const base = factors.find((f) => f.kind === 'base')?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
   return {
     winrate: lowSample ? null : Math.round((50 + base) * 10) / 10,
     plan,
