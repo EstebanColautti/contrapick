@@ -223,6 +223,8 @@ export const UI = {
   winrate: (p: string) => `${p} % de winrate en el rol`,
   pros: 'A favor',
   cons: 'En contra',
+  buildLabel: 'Ítem',
+  build: (who: string, item: string, rate: number) => `Contra ${who}, arma ${item} (lo lleva en el ${rate} % de sus partidas).`,
   ability: (key: string, name: string) => `${key}, ${name}`,
   ranking: 'Mejores picks',
   more: 'Ver más',

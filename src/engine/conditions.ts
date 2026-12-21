@@ -6,18 +6,18 @@ type Check = (a: ChampAttrs) => boolean;
 
 const noEscape: Check = (a) => a.mobility === 0;
 const mobile: Check = (a) => a.mobility >= 2;
-const tank: Check = (a) => a.frontline >= 2;
+export const tank: Check = (a) => a.frontline >= 2;
 const hasCC: Check = (a) => a.cc >= 2;
 const engages: Check = (a) => a.engage >= 2;
 const dives: Check = (a) => a.dive >= 2;
 const peels: Check = (a) => a.peel >= 2;
 const pokes: Check = (a) => a.poke >= 2;
-const heals: Check = (a) => a.sustain >= 2;
-const shields: Check = (a) => a.shields >= 2;
+export const heals: Check = (a) => a.sustain >= 2;
+export const shields: Check = (a) => a.shields >= 2;
 const bursts: Check = (a) => a.style === 'burst';
 const late: Check = (a) => a.scaling === 'late';
-const ad: Check = (a) => a.ap < 0.5;
-const ap: Check = (a) => a.ap >= 0.5;
+export const ad: Check = (a) => a.ap < 0.5;
+export const ap: Check = (a) => a.ap >= 0.5;
 
 /** Sobre el rival de línea. */
 const LANE = {

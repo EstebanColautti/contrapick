@@ -7,7 +7,7 @@ import { ROLES } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
-import { fetchItemCats } from './items';
+import { fetchBuildItems, fetchItemCats } from './items';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
@@ -30,6 +30,7 @@ export interface Deps {
   createClient?: (apiKey: string, deadline: number) => Pick<RiotClient, 'get'>;
   champions?: typeof fetchChampions;
   items?: typeof fetchItemCats;
+  buildItems?: typeof fetchBuildItems;
 }
 
 interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean }
@@ -44,6 +45,7 @@ interface Context extends Args {
   createClient: NonNullable<Deps['createClient']>;
   champions: typeof fetchChampions;
   items: typeof fetchItemCats;
+  buildItems: typeof fetchBuildItems;
 }
 
 export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<number> {
@@ -61,6 +63,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       createClient: deps.createClient ?? ((key, deadline) => new RiotClient(key, { deadline })),
       champions: deps.champions ?? fetchChampions,
       items: deps.items ?? fetchItemCats,
+      buildItems: deps.buildItems ?? fetchBuildItems,
     };
     return ctx.publishOnly ? await publishOnly(ctx) : await collectAndPublish(ctx);
   } catch (e) {
@@ -218,7 +221,11 @@ async function publishWindow(ctx: Context, state: State): Promise<string[] | nul
     ctx.log(`Sin categorías de ítems: ${message(e)}`);
     return {};
   });
-  return writePublished(ctx.out, buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats));
+  const items = await ctx.buildItems().catch((e: unknown) => {
+    ctx.log(`Sin ítems para aconsejar: ${message(e)}`);
+    return {};
+  });
+  return writePublished(ctx.out, buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items));
 }
 
 const ROLE_FILES = ROLES.map((role) => ({ role, file: `role-${role}.json` }));

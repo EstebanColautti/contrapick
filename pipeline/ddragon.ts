@@ -1,6 +1,6 @@
 import type { ChampId, ChampInfo } from '../src/shared/types';
 
-const BASE = 'https://ddragon.leagueoflegends.com';
+export const BASE = 'https://ddragon.leagueoflegends.com';
 
 interface Ability { name: string; image: { full: string } }
 interface ChampionFile {
@@ -14,7 +14,7 @@ interface ChampionFile {
 
 const ability = ({ name, image }: Ability) => ({ name, img: image.full });
 
-async function getJson<T>(url: string, fetchFn: typeof fetch): Promise<T> {
+export async function getJson<T>(url: string, fetchFn: typeof fetch): Promise<T> {
   const res = await fetchFn(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`Data Dragon: ${res.status}`);
   return (await res.json()) as T;

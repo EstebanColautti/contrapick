@@ -4,6 +4,7 @@ import { mulberry32 } from '../src/engine/rng';
 import { ROLES, type ChampId, type Role } from '../src/shared/types';
 import { addMatch, emptyCounts } from './counts';
 import { fetchChampions } from './ddragon';
+import { fetchBuildItems } from './items';
 import { writePublished } from './main';
 import { buildPublished } from './stats';
 
@@ -14,6 +15,16 @@ const ROLE_TAGS: Record<Role, string[]> = {
   MIDDLE: ['Mage', 'Assassin'],
   BOTTOM: ['Marksman'],
   UTILITY: ['Support'],
+};
+
+// Ítems que arma cada clase, para que la demo muestre el consejo de build.
+const TAG_ITEMS: Record<string, string[]> = {
+  Fighter: ['3071', '3153', '6333', '3156', '6609'],
+  Tank: ['3075', '3068', '4401'],
+  Mage: ['3165', '3135', '6653', '3157', '3102'],
+  Assassin: ['6694', '6695', '3156'],
+  Marksman: ['3033', '3036', '3153', '3139'],
+  Support: ['3109'],
 };
 
 const { version, champions, tags } = await fetchChampions();
@@ -77,6 +88,16 @@ for (let i = 0; i < GAMES; i++) {
 }
 
 const published = buildPublished(counts, champions, version, new Date().toISOString());
+const items = await fetchBuildItems();
+published.meta.items = items;
+for (const r of ROLES) {
+  for (const id of pools[r]) {
+    const own = new Set(tags[id]!.flatMap((t) => TAG_ITEMS[t] ?? []).filter((item) => items[item]));
+    const builds = Object.fromEntries([...own].map((item) => [item, Math.round((0.1 + rng() * 0.4) * 100) / 100]));
+    // Sin partidas medidas: el resto del kit no cambia los atributos.
+    published.meta.kit![`${id}|${r}`] = { games: 0, sustain: 0, shields: 0, build: {}, builds };
+  }
+}
 const out = fileURLToPath(new URL('../public/data', import.meta.url));
 console.log((await writePublished(out, published)).join('\n'));
 for (const r of ROLES) {

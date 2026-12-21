@@ -1,9 +1,8 @@
 import { MIN_GAMES } from '../src/engine/config';
 import {
-  JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type JungleProfile, type Kit, type Meta, type Role, type RoleData,
+  JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type ItemCat, type JungleProfile, type Kit, type Meta, type Role, type RoleData,
 } from '../src/shared/types';
 import type { Counts, WL } from './counts';
-import type { ItemCat } from './items';
 import { PERF_STATS } from './parse';
 
 export const PAIR_MIN_GAMES = 20;
@@ -13,6 +12,7 @@ const PHASE_MIN_GAMES = 60; // por fase
 const PHASE_K = 500; // empirical Bayes con 5126 partidas (2026-12-21): la diferencia real por fase es de ~2,2 puntos
 const DAMAGE_MIN_GAMES = 20;
 const KIT_MIN_GAMES = 20;
+const BUILD_MIN_RATE = 0.1; // con menos, no es algo que el campeón arme
 const HEAVY = 0.8; // percentil desde el que un rival "cura mucho" o "escuda mucho"
 const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
 export const K_RANGE: [number, number] = [100, 20_000];
@@ -74,6 +74,7 @@ export function buildPublished(
   ddragon: string,
   generated: string,
   cats: Record<string, ItemCat[]> = {}, // sin categorías no se publican tasas de ítems
+  items: NonNullable<Meta['items']> = {}, // los que se pueden aconsejar; vacío, no se publican builds
 ): { meta: Meta; roles: Record<Role, RoleData>; report: PublishReport } {
   const known = (id: string) => Object.hasOwn(champions, id);
   const empty = <T>(): Record<Role, Record<string, T>> =>
@@ -180,6 +181,7 @@ export function buildPublished(
   }
 
   const kit = buildKit(c, cats, known, champ);
+  const used = Object.keys(items).length > 0 ? addBuilds(kit, c, items) : undefined;
 
   const ban: Record<ChampId, number> = {};
   for (const [id, n] of Object.entries(c.ban)) {
@@ -187,7 +189,7 @@ export function buildPublished(
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit, K },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit, ...(used && { items: used }), K },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };
@@ -267,6 +269,20 @@ function buildKit(c: Counts, cats: Record<string, ItemCat[]>, known: (id: string
     out[key] = k;
   }
   return out;
+}
+
+/** Agrega a cada `kit` cuánto arma los ítems aconsejables y devuelve los que alguien arma. */
+function addBuilds(kit: Record<string, Kit>, c: Counts, items: NonNullable<Meta['items']>): NonNullable<Meta['items']> {
+  const used = new Set<string>();
+  for (const [key, [g]] of Object.entries(c.item ?? {})) {
+    const i = key.lastIndexOf('|');
+    const item = key.slice(i + 1);
+    const k = kit[key.slice(0, i)];
+    if (!k || !items[item] || g / k.games < BUILD_MIN_RATE) continue;
+    (k.builds ??= {})[item] = round2(Math.min(1, g / k.games));
+    used.add(item);
+  }
+  return Object.fromEntries(Object.entries(items).filter(([id]) => used.has(id)));
 }
 
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
