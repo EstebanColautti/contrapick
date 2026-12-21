@@ -7,14 +7,14 @@ import { attrsOf, filled } from './score';
 // Plan de partida: lectura teórica del draft con los atributos y, en jungla, con lo medido.
 // Solo explica; no cambia la nota.
 
-export const STYLES = ['teamfight', 'poke', 'pick', 'dive', 'protect', 'split'] as const;
+const STYLES = ['teamfight', 'poke', 'pick', 'dive', 'protect', 'split'] as const;
 export type Style = (typeof STYLES)[number];
 export const PHASES = ['early', 'mid', 'late'] as const;
 export type Phase = (typeof PHASES)[number];
 export type Edge = 'ally' | 'enemy' | 'even';
 
 export interface TeamRead { style: Style | null; who: ChampId[] }
-export interface PlanLine { text: string; tone: 'good' | 'bad' }
+interface PlanLine { text: string; tone: 'good' | 'bad' }
 export interface GamePlan {
   ally: TeamRead; // con el candidato
   enemy: TeamRead;

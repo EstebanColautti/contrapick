@@ -6,8 +6,8 @@ import { ChampArt } from './ChampImage';
 const STRENGTHS = ['engage', 'peel', 'cc', 'frontline', 'waveclear', 'poke', 'dive', 'mobility', 'sustain', 'split'] as const;
 
 /** Lo que se sabe del campeón señalado antes de fijarlo, sin adelantar la nota. */
-export function ChampPanel({ meta, draft, champ }: { meta: Meta; draft: Draft; champ: ChampId | null }) {
-  const enemy = draft[draft.playerSide === 'blue' ? 'red' : 'blue'][draft.playerRole];
+export function ChampPanel({ meta, draft, champ, showRival }: { meta: Meta; draft: Draft; champ: ChampId | null; showRival: boolean }) {
+  const enemy = showRival && draft[draft.playerSide === 'blue' ? 'red' : 'blue'][draft.playerRole];
   if (!champ) {
     return (
       <aside className="champ-panel is-empty" aria-label={UI.panel.label}>

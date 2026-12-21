@@ -14,6 +14,7 @@ import { PoolEditor } from './PoolEditor';
 import { Result } from './Result';
 import { Setup, type RoleChoice, type Seconds } from './Setup';
 import { sound } from './sound';
+import { read, write } from './storage';
 import { TopBar, type Mode } from './TopBar';
 
 const LOCKED_PAUSE_MS = 900; // para que se vea el campeón fijado
@@ -30,7 +31,7 @@ interface Round {
 
 type Screen =
   | { kind: 'setup' | 'loading' }
-  | { kind: 'noData'; retry: 'draft' | 'pool' }
+  | { kind: 'noData'; retry: () => void }
   | { kind: 'pool'; meta: Meta }
   | { kind: 'custom'; meta: Meta }
   | { kind: 'ban'; meta: Meta; role: Role; side: Side; data: RoleData }
@@ -54,14 +55,10 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
   const [rng] = useState(() => mulberry32(seed ?? seedFromUrl() ?? Date.now()));
   const [choice, setChoice] = useState<RoleChoice>('RANDOM');
   const [seconds, setSeconds] = useState<Seconds>(30);
-  const [ownBan, setOwnBan] = useState(() => ownBanDefault && localStorage.getItem(OWN_BAN_KEY) !== 'false');
+  const [ownBan, setOwnBan] = useState(() => ownBanDefault && read(OWN_BAN_KEY) !== 'false');
   const changeOwnBan = (on: boolean) => {
     setOwnBan(on);
-    try {
-      localStorage.setItem(OWN_BAN_KEY, String(on));
-    } catch {
-      // sin almacenamiento, la opción dura lo que la sesión
-    }
+    write(OWN_BAN_KEY, String(on));
   };
   const [pool, setPool] = useState(loadPool);
   const [usePool, setUsePool] = useState(() => loadUsePool() && !isEmptyPool(pool));
@@ -99,7 +96,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
   };
 
   // `prepare` devuelve null si se abandonó la carga.
-  const load = async (retry: 'draft' | 'pool', prepare: (left: () => boolean) => Promise<Screen | null>) => {
+  const load = async (retry: () => void, prepare: (left: () => boolean) => Promise<Screen | null>) => {
     const id = ++runId.current;
     const left = () => id !== runId.current;
     setScreen({ kind: 'loading' });
@@ -120,18 +117,18 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openCustom = (link?: string) => load('draft', async () => {
+  const openCustom = (link?: string): Promise<void> => load(() => openCustom(link), async () => {
     const meta = await loadMeta();
     const fromLink = link ? decode(link, meta) : null;
     if (fromLink) setCustom(fromLink);
     return { kind: 'custom', meta };
   });
 
-  const playCustom = (meta: Meta, timed: boolean) => {
+  const playCustom = (meta: Meta, timed: boolean): void => {
     const draft = toDraft(custom);
     if (!draft) return;
     sound.unlock();
-    return load('draft', async (left) => {
+    void load(() => playCustom(meta, timed), async (left) => {
       const data = await loadRole(draft.playerRole);
       if (left()) return null;
       const ranking = scoreDraft(draft, meta, data);
@@ -140,11 +137,11 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     });
   };
 
-  const editPool = () => load('pool', async () => ({ kind: 'pool', meta: await loadMeta() }));
+  const editPool = (): Promise<void> => load(editPool, async () => ({ kind: 'pool', meta: await loadMeta() }));
 
-  const start = () => {
+  const start = (): Promise<void> => {
     sound.unlock();
-    return load('draft', async (left) => {
+    return load(start, async (left) => {
       const meta = await loadMeta();
       if (left()) return null;
       const roles = ROLES.filter((r) => eligibleCount(meta, r) >= 1);
@@ -172,7 +169,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     try {
       setScreen(toPick(s.meta, s.data, generateDraft(s.meta, rng, s.role, s.side, ban ?? undefined)));
     } catch {
-      setScreen({ kind: 'noData', retry: 'draft' });
+      setScreen({ kind: 'noData', retry: start });
     }
   };
 
@@ -223,7 +220,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
         <main className="notice">
           <h1 ref={heading} tabIndex={-1}>{UI.noData}</h1>
           <p>{UI.noDataDetail}</p>
-          <button type="button" className="primary" onClick={screen.retry === 'pool' ? editPool : start}>{UI.retry}</button>
+          <button type="button" className="primary" onClick={screen.retry}>{UI.retry}</button>
           {back}
         </main>
       )}

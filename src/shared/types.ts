@@ -14,7 +14,7 @@ export type JungleStat = (typeof JUNGLE_STATS)[number];
 /** Promedios por partida de un campeón como jungla. */
 export type JungleProfile = Record<JungleStat, number>;
 // Ítems que responden a algo del rival.
-export const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist'] as const;
+const ITEM_CATS = ['antiHeal', 'shieldBreak', 'armorPen', 'magicPen', 'percentHp', 'armor', 'magicResist'] as const;
 export type ItemCat = (typeof ITEM_CATS)[number];
 export interface Meta {
   generated: string; // ISO

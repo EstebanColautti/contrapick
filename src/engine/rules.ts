@@ -23,7 +23,7 @@ type Level = 'frontline' | 'engage' | 'peel' | 'sustain' | 'shields' | 'dive' | 
 
 export const sum = (team: ChampAttrs[], key: Level): number => team.reduce((t, a) => t + a[key], 0);
 
-export const trueShareOf = (a: ChampAttrs): number => a.trueShare ?? TRUE_PRIOR[a.trueDamage];
+const trueShareOf = (a: ChampAttrs): number => a.trueShare ?? TRUE_PRIOR[a.trueDamage];
 
 /** Reparto medio de daño del equipo. El verdadero no se resiste: no cuenta ni como físico ni como mágico. */
 export function mix(team: ChampAttrs[]): { phys: number; magic: number } {
@@ -42,7 +42,7 @@ export function mix(team: ChampAttrs[]): { phys: number; magic: number } {
 export const dmgType = (m: { phys: number; magic: number }): 'AD' | 'AP' => (m.magic > m.phys ? 'AP' : 'AD');
 /** Lo que una sola resistencia bloquea del daño del equipo. */
 export const blockable = (m: { phys: number; magic: number }): number => Math.max(m.phys, m.magic);
-export const isHybrid = (a: ChampAttrs): boolean => Math.min(a.ap, 1 - a.ap) * (1 - trueShareOf(a)) >= 0.25;
+const isHybrid = (a: ChampAttrs): boolean => Math.min(a.ap, 1 - a.ap) * (1 - trueShareOf(a)) >= 0.25;
 
 export function isCarry(a: ChampAttrs): boolean {
   return a.ranged && a.scaling === 'late' && a.style === 'sustained';

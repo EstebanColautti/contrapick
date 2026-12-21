@@ -16,10 +16,10 @@ export interface ParsedMatch {
 }
 
 /** Lo que armó y lo que hizo un jugador; `perf` sigue el orden de PERF_STATS, por minuto. */
-export interface Player { items: number[]; perf: number[] }
+interface Player { items: number[]; perf: number[] }
 
 /** Con qué entró a la partida, en ids de Riot. */
-export interface Setup {
+interface Setup {
   runes: string; // `${runa clave}|${árbol secundario}`
   spells: string; // los dos hechizos de menor a mayor id: la tecla en que van no importa
 }

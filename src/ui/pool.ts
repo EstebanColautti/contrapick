@@ -1,25 +1,10 @@
 import { ROLES, type ChampId, type Role } from '../shared/types';
+import { read, write } from './storage';
 
 export type Pool = Record<Role, ChampId[]>;
 
 const POOL_KEY = 'contrapick.pool';
 const USE_KEY = 'contrapick.usePool';
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Sin almacenamiento, el pool dura lo que dure la página.
-  }
-}
 
 const isIdList = (v: unknown): v is ChampId[] => Array.isArray(v) && v.every((id) => typeof id === 'string');
 
