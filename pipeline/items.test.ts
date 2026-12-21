@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildItems, fetchBuildItems, itemCats } from './items';
+import { buildItems, fetchBuildItems, fetchItemCats, itemCats } from './items';
 
 it('picks the items that answer something of the enemy, only on Summoner\'s Rift', () => {
   const cats = itemCats({
@@ -66,4 +66,19 @@ it('takes the names in Spanish from the same version', async () => {
   }) as typeof fetch;
   expect(await fetchBuildItems(fetchFn)).toEqual({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } });
   expect(urls.slice(1).every((u) => u.includes('/16.24.1/'))).toBe(true);
+});
+
+it('retries a transient failure of the item files', async () => {
+  let failed = false;
+  const fetchFn = (async (url: string) => {
+    if (url.endsWith('versions.json')) return Response.json(['16.24.1']);
+    if (!failed) {
+      failed = true;
+      return new Response('', { status: 503 });
+    }
+    return Response.json({ data: { '3075': ITEMS['3075'] } });
+  }) as typeof fetch;
+  const waits: number[] = [];
+  expect(await fetchItemCats(fetchFn, async (ms) => void waits.push(ms))).toEqual({ '3075': ['antiHeal', 'armor'] });
+  expect(waits).toHaveLength(1);
 });

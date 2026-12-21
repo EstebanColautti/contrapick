@@ -1,5 +1,6 @@
 import type { ItemCat, Meta } from '../src/shared/types';
 import { BASE, getJson } from './ddragon';
+import { realSleep } from './rateLimiter';
 
 interface ItemFile {
   data: Record<string, {
@@ -61,21 +62,21 @@ export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
   return out;
 }
 
-async function itemFiles<L extends string>(langs: L[], fetchFn: typeof fetch): Promise<Record<L, ItemFile>> {
-  const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn);
+async function itemFiles<L extends string>(langs: L[], fetchFn: typeof fetch, sleep: typeof realSleep): Promise<Record<L, ItemFile>> {
+  const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn, sleep);
   if (!version) throw new Error('Data Dragon: sin versiones');
   const files = await Promise.all(langs.map(async (lang) =>
-    [lang, await getJson<ItemFile>(`${BASE}/cdn/${version}/data/${lang}/item.json`, fetchFn)] as const));
+    [lang, await getJson<ItemFile>(`${BASE}/cdn/${version}/data/${lang}/item.json`, fetchFn, sleep)] as const));
   return Object.fromEntries(files) as Record<L, ItemFile>;
 }
 
 // En inglés: los patrones buscan los nombres de los efectos.
-export async function fetchItemCats(fetchFn: typeof fetch = fetch): Promise<Record<string, ItemCat[]>> {
-  return itemCats((await itemFiles(['en_US'], fetchFn)).en_US);
+export async function fetchItemCats(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<Record<string, ItemCat[]>> {
+  return itemCats((await itemFiles(['en_US'], fetchFn, sleep)).en_US);
 }
 
-export async function fetchBuildItems(fetchFn: typeof fetch = fetch): Promise<NonNullable<Meta['items']>> {
-  const { en_US, es_MX } = await itemFiles(['en_US', 'es_MX'], fetchFn);
+export async function fetchBuildItems(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<NonNullable<Meta['items']>> {
+  const { en_US, es_MX } = await itemFiles(['en_US', 'es_MX'], fetchFn, sleep);
   return Object.fromEntries(Object.entries(buildItems(en_US)).flatMap(([id, cats]) => {
     const name = es_MX.data[id]?.name;
     return name ? [[id, { name, cats }]] : [];
