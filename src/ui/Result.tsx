@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { buildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
-import { explain, explainRanking, guideOf, joinNames, pickLimits } from '../engine/explain';
+import { explain, explainRanking, guideOf, joinNames, pickLimits, type Explanation } from '../engine/explain';
 import { gapText } from '../engine/reasons';
 import { filled, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
@@ -109,6 +109,23 @@ function DraftStrip({ draft, meta, champ }: { draft: Draft; meta: Meta; champ: C
   );
 }
 
+/** Un campeón explicado; con título propio cuando va junto a otro. */
+function Side({ label, meta, candidate, explanation, build, grade, limit }: {
+  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; build: string | null; grade: number; limit?: number;
+}) {
+  return (
+    <article className="side">
+      <header>
+        <ChampImage meta={meta} champ={candidate.champ} />
+        <h3><span>{label}</span> {meta.champions[candidate.champ]!.name}</h3>
+        <strong>{oneDecimal(grade)}</strong>
+      </header>
+      <Explain explanation={explanation} meta={meta} champ={candidate.champ} grade={limit ?? grade} />
+      {build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{build}</dd></dl>}
+    </article>
+  );
+}
+
 export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain, onBack }: {
   headingRef: Ref<HTMLHeadingElement>;
   meta: Meta;
@@ -127,15 +144,20 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   }, [expanded]);
 
   const result = gradePick(ranking, champ, pool ?? []);
-  const { grade, pick } = result;
+  const { grade, pick, reference } = result;
+  const other = pick?.champ === reference.champ ? null : reference; // el mejor, si no lo fijaste
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
     const enemies = draft[draft.playerSide === 'blue' ? 'red' : 'blue'];
+    const full = (c: Candidate, g: number) =>
+      explain({ candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole, enemies }, pickLimits(g));
     return {
-      pick: pick && explain({ candidate: pick, guide: guideOf(pick.champ, meta), meta, met, role: draft.playerRole, enemies }, pickLimits(grade)),
+      pick: pick && full(pick, grade),
+      best: other && full(other, 5),
       gap: gapText(result, meta, joinNames),
       build: pick && buildText(pick.champ, draft, meta),
+      bestBuild: other && buildText(other.champ, draft, meta),
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
   }, [draft, meta, ranking, champ, pool]);
@@ -187,15 +209,24 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         </div>
       </section>
 
-      {(pick || pool) && <section className="verdict" aria-labelledby="why">
-        <h2 id="why">{pick ? UI.whyTitle : UI.poolTitle}</h2>
+      <section className="verdict" aria-labelledby="why">
+        <h2 id="why">{pick ? UI.whyTitle : UI.bestTitle}</h2>
         {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
         {explained.gap && <p>{explained.gap}</p>}
-        {pick && <Explain explanation={explained.pick!} meta={meta} champ={pick.champ} grade={grade} />}
-        {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
+        {other ? (
+          <div className="sides">
+            {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} build={explained.build} grade={grade} />}
+            <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} build={explained.bestBuild} grade={other.grade} limit={5} />
+          </div>
+        ) : (
+          <>
+            <Explain explanation={explained.pick!} meta={meta} champ={pick!.champ} grade={grade} />
+            {explained.build && <dl className="reasons"><dt>{UI.buildLabel}</dt><dd>{explained.build}</dd></dl>}
+          </>
+        )}
         {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} />}
         {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
-      </section>}
+      </section>
 
       <section className="ranking">
         <h2 id="ranking">{UI.ranking}</h2>

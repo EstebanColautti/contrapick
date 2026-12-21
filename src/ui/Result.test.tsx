@@ -46,7 +46,7 @@ const explained = (over = {}) => ({ winrate: null, plan: null, pros: [], cons: [
 
 test('the pick shows winrate, reasons for and reasons against', () => {
   show(cand('50'));
-  const verdict = document.querySelector<HTMLElement>('.verdict')!;
+  const verdict = document.querySelector<HTMLElement>('.side')!;
   expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('Muy fuerte: 52,1 % de winrate en el rol')).toBeTruthy();
   expect([...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent)).toEqual([
     UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)', UI.cons, 'Le cuesta contra Campeón 7 (-2,0\u00a0%)',
@@ -71,17 +71,17 @@ test('the ranking explains that strength is apart from the grade', () => {
 
 test('below 2.5 the reasons against go first, only for the pick', () => {
   show(cand('50'), -2.6);
-  expect([...document.querySelectorAll('.verdict dt')].map((e) => e.textContent)).toEqual([UI.cons, UI.pros]);
+  expect([...document.querySelectorAll('.side:first-child dt')].map((e) => e.textContent)).toEqual([UI.cons, UI.pros]);
   expect([...document.querySelectorAll('.ranking li:first-child dt')].map((e) => e.textContent)).toEqual([UI.pros, UI.cons]);
 });
 
 test('low sample has no winrate, and a neutral pick says so without empty groups', () => {
   show(cand('50', [], true));
-  expect(document.querySelector('.verdict')!.textContent).not.toContain('winrate');
+  expect(document.querySelector('.side')!.textContent).not.toContain('winrate');
   cleanup();
   show(cand('50', []));
-  expect(within(document.querySelector<HTMLElement>('.verdict')!).getByText(NEUTRAL_TEXT)).toBeTruthy();
-  expect(document.querySelector('.verdict dl')).toBeNull();
+  expect(within(document.querySelector<HTMLElement>('.side')!).getByText(NEUTRAL_TEXT)).toBeTruthy();
+  expect(document.querySelector('.side:first-child dl')).toBeNull();
 });
 
 test('the passive uses its own folder, and a failed image leaves the letter', () => {
@@ -175,4 +175,13 @@ test('the pick shows the item it builds against this draft', () => {
     delete meta.items;
     delete meta.kit;
   }
+});
+
+test('the best is explained next to the pick, and not twice when it was the pick', () => {
+  show(cand('50'), -2.6);
+  const sides = [...document.querySelectorAll('.side')];
+  expect(sides).toHaveLength(2);
+  expect(sides[0]!.querySelector('h3')!.textContent).toContain(UI.yourPick);
+  expect(sides[1]!.querySelector('h3')!.textContent).toContain(UI.bestPick);
+  expect(sides[1]!.querySelector('.explain')!.textContent).not.toBe('');
 });
