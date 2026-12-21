@@ -542,6 +542,44 @@ h1:focus {
   min-width: 240px;
 }
 
+/* Barras de desplazamiento propias: delgadas, con el corte en bisel de la interfaz y teal al pasar el mouse.
+   Chrome y Edge usan los pseudo-elementos; Firefox, que no los tiene, las propiedades estándar. */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background: var(--line) padding-box;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: var(--teal);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--gold);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
 /* Draft personalizado: los equipos a los lados aprovechan el ancho; la cuadrícula al centro. */
 
 .custom {
@@ -1327,7 +1365,6 @@ h1:focus {
   min-height: 0;
   overflow-y: auto;
   border-top: 1px solid var(--line);
-  scrollbar-color: var(--line) transparent;
 }
 
 .grid {
