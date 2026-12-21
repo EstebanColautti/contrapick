@@ -50,6 +50,29 @@ describe('parseMatch', () => {
     expect(parseMatch(d)).not.toHaveProperty('players');
   });
 
+  it('reads the keystone, the secondary tree and the spells whatever key they are on', () => {
+    const d: Record<string, any> = clone();
+    for (const p of d.info.participants) {
+      const blue = p.teamId === 100;
+      Object.assign(p, {
+        summoner1Id: blue ? 4 : 12, summoner2Id: blue ? 12 : 4,
+        perks: { statPerks: {}, styles: [
+          { description: 'primaryStyle', style: 8000, selections: [{ perk: 8010 }, { perk: 9111 }] },
+          { description: 'subStyle', style: 8400, selections: [{ perk: 8444 }] },
+        ] },
+      });
+    }
+    const setup = { runes: '8010|8400', spells: '4|12' };
+    expect(parseMatch(d)!.setup!.blue.TOP).toEqual(setup);
+    expect(parseMatch(d)!.setup!.red.TOP).toEqual(setup);
+    d.info.participants[0].summoner1Id = 0;
+    expect(parseMatch(d)).not.toBeNull();
+    expect(parseMatch(d)).not.toHaveProperty('setup');
+    d.info.participants[0].summoner1Id = 4;
+    delete d.info.participants[0].perks;
+    expect(parseMatch(d)).not.toHaveProperty('setup');
+  });
+
   it('keeps the match without jungle stats when any is missing', () => {
     const d: Record<string, any> = clone();
     delete d.info.participants.find((p: any) => p.teamPosition === 'JUNGLE').challenges.soloKills;
