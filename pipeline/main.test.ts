@@ -218,6 +218,18 @@ describe('run', () => {
     expect(text + logs.join('\n')).not.toContain(KEY);
   });
 
+  it('runs the backtest after the published files are written', async () => {
+    await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
+    const d = deps(5);
+    const published: boolean[] = [];
+    d.champions = async () => {
+      published.push(await exists(join(out, 'meta.json')));
+      return { version: '16.24.1', champions, tags: {} };
+    };
+    expect(await run(args(), env, d)).toBe(0);
+    expect(published.at(-1)).toBe(true); // la última consulta es la del banco
+  });
+
   it('a Data Dragon failure does not lose the collected state', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
     const d = deps(5);

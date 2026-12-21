@@ -117,7 +117,6 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   const state = pruneState(await loadState(ctx.state), ctx.today);
   const summary: string[] = [];
   const { result, saved } = await collectDay(ctx, client, state, deadline);
-  summary.push(...(await validationLines(ctx, state)));
   summary.push(`fetched: ${result.fetched}, skipped: ${result.skipped}, failed: ${result.failed}, aborted: ${result.aborted ?? 'no'}`);
   if (result.aborted === 'auth') {
     summary.push('Aviso: la clave venció o perdió el permiso durante la corrida; se conserva lo recolectado.');
@@ -129,6 +128,8 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   } catch (e) {
     summary.push(`No se publicó: ${message(e)}`);
   }
+  // Después de publicar: el banco es lo más pesado y un fallo suyo no debe impedirlo.
+  summary.push(...(await validationLines(ctx, state)));
   await writeSummary(ctx, summary);
   return saved ? 0 : 1;
 }
