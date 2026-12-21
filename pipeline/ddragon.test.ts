@@ -61,6 +61,12 @@ describe('getJson retries', () => {
     expect(waits).toHaveLength(2);
   });
 
+  test('a truncated body or a 429 is retried', async () => {
+    const f = sequence(new Response('{"ok":'), new Response('', { status: 429 }), Response.json({ ok: 1 }));
+    expect(await getJson('u', f.fetchFn, sleep)).toEqual({ ok: 1 });
+    expect(f.calls()).toBe(3);
+  });
+
   test('gives up after 3 attempts with the last error', async () => {
     const f = sequence(new TypeError('a'), new Response('', { status: 500 }), new Response('', { status: 502 }));
     await expect(getJson('u', f.fetchFn, sleep)).rejects.toThrow('Data Dragon: 502');
