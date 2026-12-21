@@ -2626,13 +2626,10 @@ h1:focus {
     color: var(--muted);
   }
 
-  /* El arte de carga completo, con su proporción: recortarlo cortaba caras en algunos campeones. */
+  /* Cuadrado sobre la parte alta del arte de carga, donde suele estar la cara. */
   .panel-art {
     flex: none;
-    align-self: center;
-    height: min(34vh, 420px);
-    max-width: 100%;
-    aspect-ratio: 308 / 560;
+    aspect-ratio: 1;
     overflow: hidden;
     background: var(--panel);
   }
@@ -2641,6 +2638,7 @@ h1:focus {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: 50% 8%;
     animation: art-in 0.3s var(--ease);
   }
 
