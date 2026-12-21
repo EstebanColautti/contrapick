@@ -368,7 +368,7 @@ describe('range', () => {
   });
 
   test('supports do not last hit', () => {
-    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: hostiga sin recibir golpes de vuelta']);
+    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: puede hostigar desde más lejos']);
   });
 
   test('does not touch the shared conditions', () => {
