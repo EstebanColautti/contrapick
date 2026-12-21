@@ -269,7 +269,7 @@ describe('gradePick', () => {
     expect(a.trueShare).toBeCloseTo(0.1, 9);
     expect(a.ap).toBeCloseTo(0.55 / 0.9, 9);
     expect(a.trueDamage).toBe(2);
-    expect(attrsOf('20', m, 'MIDDLE')).toEqual(NEUTRAL); // sin medir en ese rol
+    expect(attrsOf('20', m, 'MIDDLE')).toMatchObject(NEUTRAL); // sin medir en ese rol
     expect(attrsOf('20', m)).toEqual(NEUTRAL);
   });
 

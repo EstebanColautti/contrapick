@@ -1,0 +1,35 @@
+{
+  "heal": {
+    "Aatrox": ["PE", "self", 3], "Alistar": ["P", "team", 1], "Ambessa": ["R", "self", 1], "Bard": ["W", "team", 1],
+    "Belveth": ["E", "self", 1], "Briar": ["PW", "self", 3], "Cassiopeia": ["E", "self", 1], "Darius": ["Q", "self", 2],
+    "DrMundo": ["R", "self", 3], "Ekko": ["R", "self", 1], "Fiddlesticks": ["W", "self", 2], "Fiora": ["PR", "self", 2],
+    "Gangplank": ["W", "self", 1], "Gwen": ["P", "self", 2], "Hecarim": ["W", "self", 2], "Illaoi": ["P", "self", 2],
+    "Irelia": ["Q", "self", 2], "Janna": ["R", "team", 1], "Kayle": ["W", "team", 1], "Locke": ["W", "self", 1],
+    "Maokai": ["P", "self", 1], "MasterYi": ["W", "self", 1], "Milio": ["W", "team", 2], "Mordekaiser": ["W", "self", 1],
+    "Morgana": ["P", "self", 1], "Nami": ["W", "team", 2], "Nasus": ["P", "self", 2], "Nidalee": ["E", "team", 2],
+    "Nilah": ["Q", "self", 2], "Olaf": ["P", "self", 2], "Rakan": ["Q", "team", 1], "Renekton": ["Q", "self", 2],
+    "Samira": ["R", "self", 1], "Senna": ["Q", "team", 2], "Seraphine": ["W", "team", 1], "Sona": ["W", "team", 2],
+    "Soraka": ["WR", "team", 3], "Swain": ["R", "self", 3], "Sylas": ["W", "self", 2], "TahmKench": ["Q", "self", 1],
+    "Taric": ["Q", "team", 2], "Trundle": ["R", "self", 1], "Tryndamere": ["Q", "self", 1], "Udyr": ["W", "self", 2],
+    "Viego": ["Q", "self", 2], "Vladimir": ["QR", "self", 3], "Volibear": ["W", "self", 2], "Warwick": ["QR", "self", 3],
+    "XinZhao": ["P", "self", 1], "Yorick": ["Q", "self", 2], "Yuumi": ["R", "team", 2], "Zaahen": ["Q", "self", 2],
+    "Zac": ["P", "self", 2]
+  },
+  "shield": {
+    "Akshan": ["P", "self", 1], "Ambessa": ["W", "self", 2], "Annie": ["E", "team", 1], "Azir": ["E", "self", 1],
+    "Blitzcrank": ["P", "self", 1], "Camille": ["P", "self", 2], "Diana": ["W", "self", 2], "Ekko": ["W", "self", 1],
+    "Galio": ["W", "self", 1], "Garen": ["W", "self", 1], "Hwei": ["W", "team", 1], "Ivern": ["E", "team", 3],
+    "Janna": ["E", "team", 3], "JarvanIV": ["W", "self", 1], "Kaisa": ["R", "self", 1], "Karma": ["E", "team", 3],
+    "Kassadin": ["Q", "self", 1], "KSante": ["E", "self", 1], "LeeSin": ["W", "team", 2], "Lulu": ["E", "team", 3],
+    "Lux": ["W", "team", 2], "Malphite": ["P", "self", 1], "Mel": ["W", "self", 1], "Milio": ["E", "team", 3],
+    "Mordekaiser": ["W", "self", 3], "Morgana": ["E", "team", 1], "Naafiri": ["R", "self", 1], "Nautilus": ["W", "self", 2],
+    "Nunu": ["R", "self", 1], "Olaf": ["W", "self", 1], "Orianna": ["E", "team", 2], "Poppy": ["P", "self", 1],
+    "Rakan": ["E", "team", 2], "Rell": ["W", "self", 1], "Renata": ["E", "team", 2], "Riven": ["E", "self", 2],
+    "Rumble": ["W", "self", 1], "Senna": ["R", "team", 1], "Seraphine": ["W", "team", 2], "Sett": ["W", "self", 3],
+    "Shen": ["R", "team", 3], "Shyvana": ["W", "self", 1], "Sion": ["W", "self", 3], "Skarner": ["W", "self", 2],
+    "Sona": ["W", "team", 2], "TahmKench": ["E", "self", 3], "Taric": ["W", "team", 1], "Thresh": ["W", "team", 1],
+    "Udyr": ["W", "self", 2], "Urgot": ["E", "self", 2], "Vex": ["W", "self", 1], "Vi": ["P", "self", 1],
+    "Viktor": ["Q", "self", 1], "Volibear": ["E", "self", 2], "Yasuo": ["P", "self", 2], "Yone": ["W", "self", 2],
+    "Yuumi": ["E", "team", 3]
+  }
+}

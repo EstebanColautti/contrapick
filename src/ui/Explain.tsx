@@ -1,29 +1,10 @@
-import { Fragment, type ReactNode } from 'react';
-import type { Explanation, Line, Part } from '../engine/explain';
+import { Fragment } from 'react';
+import type { Explanation, Line } from '../engine/explain';
 import { UI } from '../i18n/es';
 import type { ChampId, Meta } from '../shared/types';
-import { AbilityIcon } from './AbilityIcon';
+import { Rich } from './Rich';
 
 const CONS_FIRST_BELOW = 2.5;
-
-// Un ícono puede quedar separado de la coma o el paréntesis que lo toca: cada palabra con íconos va en un bloque sin cortes.
-function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ: ChampId }) {
-  const words: { nodes: ReactNode[]; hasIcon: boolean }[] = [{ nodes: [], hasIcon: false }];
-  for (const part of parts) {
-    if (typeof part !== 'string') {
-      const word = words.at(-1)!;
-      word.nodes.push(<AbilityIcon key={word.nodes.length} meta={meta} champ={champ} ability={part.ability} />);
-      word.hasIcon = true;
-      continue;
-    }
-    part.replaceAll(' %', '\u00a0%').split(/( +)/).forEach((text, i) => {
-      if (i % 2 === 1) words.push({ nodes: [text], hasIcon: false }, { nodes: [], hasIcon: false });
-      else if (text) words.at(-1)!.nodes.push(text);
-    });
-  }
-  return words.map(({ nodes, hasIcon }, i) =>
-    (hasIcon ? <span key={i} className="keep">{nodes}</span> : <Fragment key={i}>{nodes}</Fragment>));
-}
 
 export function Explain({ explanation, meta, champ, grade = 5 }: {
   explanation: Explanation;
@@ -46,7 +27,7 @@ export function Explain({ explanation, meta, champ, grade = 5 }: {
               {lines.map((line, i) => (
                 <dd key={i} className={tone}>
                   <Rich parts={line.parts} meta={meta} champ={champ} />
-                  {line.why && <span className="why">{line.why}</span>}
+                  {line.why && <span className="why"><Rich parts={[line.why]} meta={meta} champ={champ} /></span>}
                 </dd>
               ))}
             </Fragment>

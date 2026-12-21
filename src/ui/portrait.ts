@@ -11,6 +11,8 @@ export function abilityUrl(meta: Meta, key: AbilityKey, img: string): string {
   return imgUrl(meta, `${key === 'P' ? 'passive' : 'spell'}/${img}`);
 }
 
+export const itemUrl = (meta: Meta, item: string): string => imgUrl(meta, `item/${item}.png`);
+
 /** Arte grande sin versión: `centered` es 16:9 con el campeón al centro; `loading`, vertical. */
 export const artOf = (id: string, kind: 'centered' | 'loading' = 'centered'): string =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/${kind}/${id}_0.jpg`;

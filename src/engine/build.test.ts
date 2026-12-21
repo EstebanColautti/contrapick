@@ -1,21 +1,28 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import rawApplies from '../data/applies.json';
 import rawAttributes from '../data/attributes.json';
+import rawThreats from '../data/threats.json';
 import { ROLES, type ChampAttrs, type ChampId, type ItemCat, type Kit, type Meta, type Role } from '../shared/types';
-import { buildTip } from './build';
+import { buildTips, type BuildTip } from './build';
 import { NEUTRAL } from './config';
 
-// Atributos propios de la prueba, para no depender de los valores del archivo.
+// Atributos y formas de aplicar propios de la prueba, para no depender de los valores del archivo.
+const applies = rawApplies as unknown as Record<string, [string, string]>;
 const attributes = rawAttributes as unknown as Record<string, ChampAttrs>;
+const threats = rawThreats as unknown as Record<string, Record<string, [string, string, number]>>;
 const CHAMPS: Record<ChampId, Partial<ChampAttrs>> = {
   marksman: { ap: 0 }, mage: { ap: 1 },
-  healer: { sustain: 3 }, drain: { sustain: 2 }, shielder: { shields: 3 }, tank: { frontline: 3 },
+  tank: { frontline: 3 },
   ad: { ap: 0 }, ap: { ap: 1 }, neutral: {},
 };
+const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Lux', 'Alistar', 'Katarina', 'Yone'];
 beforeAll(() => {
   for (const [c, a] of Object.entries(CHAMPS)) attributes[`test-${c}`] = { ...NEUTRAL, ...a };
+  applies['test-marksman'] = ['QR', 'area'];
 });
 afterAll(() => {
   for (const c of Object.keys(CHAMPS)) delete attributes[`test-${c}`];
+  delete applies['test-marksman'];
 });
 
 const ITEMS: Record<string, ItemCat[]> = {
@@ -23,24 +30,32 @@ const ITEMS: Record<string, ItemCat[]> = {
   void: ['magicPen'], plate: ['armor'], rookern: ['magicResist'],
 };
 const team = (...champs: ChampId[]): [Role, ChampId][] => champs.map((c, i) => [ROLES[i]!, c]);
-function tip(champ: ChampId, enemies: [Role, ChampId][], builds?: Record<string, number>, items: Record<string, ItemCat[]> = ITEMS) {
+function tips(champ: ChampId, enemies: [Role, ChampId][], builds?: Record<string, number>, items: Record<string, ItemCat[]> = ITEMS) {
   const kit: Kit = { games: 0, sustain: 0, shields: 0, build: {}, builds };
   const meta = {
-    champions: Object.fromEntries(Object.keys(CHAMPS).map((c) => [c, { id: `test-${c}`, name: c }])),
+    champions: {
+      ...Object.fromEntries(Object.keys(CHAMPS).map((c) => [c, { id: `test-${c}`, name: c }])),
+      ...Object.fromEntries(REAL.map((c) => [c, { id: c, name: c }])),
+    },
     items: Object.fromEntries(Object.entries(items).map(([id, cats]) => [id, { name: id, cats }])),
     kit: { [`${champ}|BOTTOM`]: kit },
   } as unknown as Meta;
-  return buildTip(champ, 'BOTTOM', enemies, meta);
+  return buildTips(champ, 'BOTTOM', enemies, meta);
 }
+const tip = (...args: Parameters<typeof tips>) => tips(...args)[0] ?? null;
 
-const HEALERS = team('drain', 'neutral', 'neutral', 'neutral', 'healer');
-const HEALERS3 = team('drain', 'neutral', 'healer', 'neutral', 'healer');
+const HEALERS3 = team('Soraka', 'neutral', 'Nami', 'neutral', 'neutral');
+const names = (t: BuildTip | null) => t?.who.map((w) => w.champ);
 
-test('against healing, the anti-heal item the champion builds', () => {
+test('against healing, the anti-heal item the champion builds, who heals and with what', () => {
   expect(tip('marksman', HEALERS3, { wounds: 0.3, dominik: 0.5 })).toEqual({
-    item: 'wounds', cat: 'antiHeal', rate: 0.3, who: ['drain', 'healer', 'healer'],
+    item: 'wounds', cats: ['antiHeal'], rate: 0.3, use: { keys: ['Q', 'R'], how: 'area' },
+    who: [
+      { champ: 'Soraka', sources: [{ effect: 'heal', level: 3, keys: ['W', 'R'], to: 'team' }] },
+      { champ: 'Nami', sources: [{ effect: 'heal', level: 2, keys: ['W'], to: 'team' }] },
+    ],
   });
-  expect(tip('marksman', HEALERS, { wounds: 0.3 })).toBeNull(); // 5 de curación: no llega al umbral
+  expect(tip('marksman', team('Nami', 'neutral', 'neutral', 'neutral', 'neutral'), { wounds: 0.3 })).toBeNull(); // una sola con bastante no basta
 });
 
 test('never an item the champion does not build', () => {
@@ -56,23 +71,83 @@ test('data without items or builds gives no tip', () => {
 test('one damage type asks for that resistance and names who deals it', () => {
   const builds = { plate: 0.4, rookern: 0.5 };
   expect(tip('tank', team('ad', 'ad', 'ap', 'ad', 'ad'), builds)).toEqual({
-    item: 'plate', cat: 'armor', rate: 0.4, who: ['ad', 'ad', 'ad', 'ad'],
+    item: 'plate', cats: ['armor'], rate: 0.4, who: Array(4).fill({ champ: 'ad', sources: [] }),
   });
-  expect(tip('tank', team('ap', 'ap', 'ap', 'ap', 'ad'), builds)).toMatchObject({ item: 'rookern', cat: 'magicResist' });
+  expect(tip('tank', team('ap', 'ap', 'ap', 'ap', 'ad'), builds)).toMatchObject({ item: 'rookern', cats: ['magicResist'] });
   expect(tip('tank', team('ap', 'ap', 'ad', 'ad', 'neutral'), builds)).toBeNull();
 });
 
 test('against tanks, % health or the penetration of its own damage, whichever it builds most', () => {
   const tanks = team('tank', 'tank', 'neutral', 'neutral', 'neutral');
   const builds = { ruined: 0.2, dominik: 0.4, void: 0.6 };
-  expect(tip('marksman', tanks, builds)).toEqual({ item: 'dominik', cat: 'armorPen', rate: 0.4, who: ['tank', 'tank'] });
-  expect(tip('mage', tanks, builds)).toMatchObject({ item: 'void', cat: 'magicPen' });
-  expect(tip('marksman', tanks, { ruined: 0.5, dominik: 0.4 })).toMatchObject({ item: 'ruined', cat: 'percentHp' });
+  expect(tip('marksman', tanks, builds)).toEqual({ item: 'dominik', cats: ['armorPen'], rate: 0.4, who: Array(2).fill({ champ: 'tank', sources: [] }) });
+  expect(tip('mage', tanks, builds)).toMatchObject({ item: 'void', cats: ['magicPen'] });
+  expect(tip('marksman', tanks, { ruined: 0.5, dominik: 0.4 })).toMatchObject({ item: 'ruined', cats: ['percentHp'] });
 });
 
 test('the strongest threat decides, and the next one if there is no item for it', () => {
-  // Escudos 9 de 6; curación 6 de 6.
-  const enemies = team('shielder', 'healer', 'shielder', 'healer', 'shielder');
-  expect(tip('marksman', enemies, { wounds: 0.5, reaver: 0.1 })).toMatchObject({ item: 'reaver', cat: 'shieldBreak' });
-  expect(tip('marksman', enemies, { wounds: 0.5 })).toMatchObject({ item: 'wounds', cat: 'antiHeal' });
+  // Escudos 7 de 4; curación 3 de 3.
+  const enemies = team('Sett', 'Soraka', 'Lux', 'neutral', 'Lux');
+  expect(tip('marksman', enemies, { wounds: 0.5, reaver: 0.1 })).toMatchObject({ item: 'reaver', cats: ['shieldBreak'] });
+  expect(tip('marksman', enemies, { wounds: 0.5 })).toMatchObject({ item: 'wounds', cats: ['antiHeal'] });
+});
+
+test('no anti-heal or shield breaker for a champion that cannot apply it well, even if it builds it', () => {
+  expect(tips('ad', HEALERS3, { wounds: 0.5 })).toEqual([]);
+  expect(tips('ad', team('Sett', 'Lux', 'neutral', 'neutral', 'neutral'), { reaver: 0.5 })).toEqual([]);
+});
+
+test('Thornmail only for a tank, and only against those who heal by attacking', () => {
+  const items: Record<string, ItemCat[]> = { 3075: ['antiHeal', 'armor'] };
+  const attackers = team('Warwick', 'Olaf', 'Soraka', 'neutral', 'neutral');
+  const [thorn] = tips('tank', attackers, { 3075: 0.4 }, items);
+  expect(thorn).toMatchObject({ item: '3075', cats: ['antiHeal'] });
+  expect(thorn!.use).toBeUndefined();
+  expect(names(thorn!)).toEqual(['Warwick', 'Olaf']);
+  expect(tips('tank', team('Soraka', 'Vladimir', 'neutral', 'neutral', 'neutral'), { 3075: 0.4 }, items)).toEqual([]);
+  expect(tips('neutral', attackers, { 3075: 0.4 }, items)).toEqual([]);
+});
+
+test('one tip per threat, without repeating an item', () => {
+  const enemies = team('Sett', 'Soraka', 'Lux', 'neutral', 'Lux');
+  expect(tips('marksman', enemies, { wounds: 0.5, reaver: 0.1 }).map((t) => t.item)).toEqual(['reaver', 'wounds']);
+  expect(tips('marksman', enemies, { both: 0.5 }, { both: ['shieldBreak', 'antiHeal'] })).toMatchObject([{ item: 'both', cats: ['shieldBreak', 'antiHeal'] }]);
+});
+
+test('every champion in applies.json exists', () => {
+  for (const id of Object.keys(applies)) expect(attributes[id], id).toBeDefined();
+});
+
+test('a shield breaker names only those who really shield', () => {
+  const broken = (...c: ChampId[]) => tips('marksman', team(...c, 'neutral', 'neutral', 'neutral'), { reaver: 0.5 });
+  expect(broken('Alistar', 'Sett').map(names)).toEqual([['Sett']]);
+  expect(broken('Alistar', 'Lux')).toEqual([]); // un escudo normal solo no lo justifica
+});
+
+test('a champion that breaks it with its own kit needs no item', () => {
+  expect(tips('Katarina', HEALERS3)).toMatchObject([{ cats: ['antiHeal'], use: { keys: ['R'] } }]);
+  expect(tips('Katarina', HEALERS3)[0]!.item).toBeUndefined();
+});
+
+test('the items an enemy usually builds count as its shields', () => {
+  const items: Record<string, ItemCat[]> = { ...ITEMS, 6673: ['shield'] };
+  const meta = {
+    champions: { a: { id: 'test-marksman', name: 'a' }, y: { id: 'Yone', name: 'Yone' }, n: { id: 'test-neutral', name: 'n' } },
+    items: Object.fromEntries(Object.entries(items).map(([id, cats]) => [id, { name: id, cats }])),
+    kit: { 'a|BOTTOM': { games: 0, build: {}, builds: { reaver: 0.3 } }, 'y|MIDDLE': { games: 0, build: {}, builds: { 6673: 0.8 } } },
+  } as unknown as Meta;
+  const foes = (role: Role): [Role, ChampId][] => [[role, 'y'], ['TOP', 'n']];
+  expect(buildTips('a', 'BOTTOM', foes('MIDDLE'), meta)[0]!.who[0]!.sources.at(-1)).toEqual({ effect: 'shield', level: 2, item: '6673' });
+  expect(buildTips('a', 'BOTTOM', foes('UTILITY'), meta)).toEqual([]); // en ese rol no lo arma: solo la W
+});
+
+test('every champion and key in threats.json exists', () => {
+  for (const group of Object.values(threats)) {
+    for (const [id, [keys, to, level]] of Object.entries(group)) {
+      expect(attributes[id], id).toBeDefined();
+      expect(keys, id).toMatch(/^[PQWER]+$/);
+      expect(['self', 'team'], id).toContain(to);
+      expect([1, 2, 3], id).toContain(level);
+    }
+  }
 });

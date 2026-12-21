@@ -82,3 +82,15 @@ it('retries a transient failure of the item files', async () => {
   expect(await fetchItemCats(fetchFn, async (ms) => void waits.push(ms))).toEqual({ '3075': ['antiHeal', 'armor'] });
   expect(waits).toHaveLength(1);
 });
+
+it('marks the items that heal or shield whoever carries them', () => {
+  const item = (description: string, over = {}) => ({ ...SR, description, tags: [], ...over });
+  expect(buildItems({ data: {
+    '3072': item('80 Attack Damage 15% Life Steal Convert excess healing to a Shield .'),
+    '6673': item('Taking damage grants a Shield for 3 seconds.'),
+    '3040': item('Lifeline', { gold: { purchasable: false }, from: undefined }),
+    '3102': item('Annul Grants a Spell Shield that blocks the next enemy Ability.'),
+    '3504': item('10% Heal and Shield Power'),
+    '3172': item('45% Attack Speed 5% Life Steal'),
+  } })).toEqual({ '3072': ['lifesteal', 'shield'], '6673': ['shield'], '3040': ['shield'] });
+});

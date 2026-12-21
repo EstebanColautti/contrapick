@@ -1,0 +1,61 @@
+import { Fragment, type ReactNode } from 'react';
+import type { Part } from '../engine/explain';
+import type { ChampId, Meta } from '../shared/types';
+import { AbilityIcon } from './AbilityIcon';
+import { ChampImage } from './ChampImage';
+import { StatIcon, type Stat } from './StatIcon';
+
+// Palabras que llevan delante el símbolo de su estadística.
+const TERMS: [Stat, string][] = [
+  ['mr', 'resistencia mágica'], ['armor', 'armadura'], ['apen', 'penetración de armadura|letalidad'], ['mpen', 'penetración mágica'],
+  ['as', 'velocidad de ataque'], ['heal', 'curación|curaciones'], ['shield', 'escudos?'], ['ad', 'AD'], ['ap', 'AP'],
+];
+const TERM_LIST = [...TERMS].sort((a, b) => b[1].length - a[1].length).map(([, t]) => t).join('|');
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const byName = new WeakMap<Meta, { find: RegExp; ids: Map<string, ChampId> }>();
+/** Busca nombres de campeones y estadísticas ("Heridas Graves" no es Graves); el patrón se arma una vez por carga de datos. */
+function finder(meta: Meta) {
+  let f = byName.get(meta);
+  if (!f) {
+    const ids = new Map(Object.entries(meta.champions).map(([id, c]) => [c.name, id]));
+    const names = [...ids.keys()].sort((a, b) => b.length - a.length).map(escape).join('|');
+    f = { ids, find: new RegExp(`(?<![\\p{L}]|Heridas )(${names}|${TERM_LIST})(?![\\p{L}])`, 'gu') };
+    byName.set(meta, f);
+  }
+  return f;
+}
+const statOf = (word: string): Stat => TERMS.find(([, t]) => new RegExp(`^(${t})$`, 'u').test(word))![0];
+
+/** Texto con iconos de habilidades, campeones y estadísticas; cada campeón o estadística, una vez por texto. */
+export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ: ChampId }) {
+  // Un ícono puede quedar separado de la coma o el paréntesis que lo toca: cada palabra con íconos va en un bloque sin cortes.
+  const words: { nodes: ReactNode[]; hasIcon: boolean }[] = [{ nodes: [], hasIcon: false }];
+  const icon = (node: ReactNode) => {
+    words.at(-1)!.nodes.push(node);
+    words.at(-1)!.hasIcon = true;
+  };
+  const write = (text: string) => text.split(/( +)/).forEach((t, i) => {
+    if (i % 2 === 1) words.push({ nodes: [t], hasIcon: false }, { nodes: [], hasIcon: false });
+    else if (t) words.at(-1)!.nodes.push(t);
+  });
+  const { find, ids } = finder(meta);
+  const seen = new Set<string>();
+  for (const part of parts) {
+    if (typeof part !== 'string') {
+      icon(<AbilityIcon key={words.at(-1)!.nodes.length} meta={meta} champ={champ} ability={part.ability} />);
+      continue;
+    }
+    part.replaceAll(' %', '\u00a0%').split(find).forEach((text, i) => {
+      const who = ids.get(text);
+      const id = i % 2 === 1 ? who ?? statOf(text) : null;
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        const key = words.at(-1)!.nodes.length;
+        icon(who ? <span key={key} className="name-icon"><ChampImage meta={meta} champ={who} /></span> : <StatIcon key={key} stat={statOf(text)} />);
+      }
+      write(text);
+    });
+  }
+  return words.map(({ nodes, hasIcon }, i) =>
+    (hasIcon ? <span key={i} className="keep">{nodes}</span> : <Fragment key={i}>{nodes}</Fragment>));
+}

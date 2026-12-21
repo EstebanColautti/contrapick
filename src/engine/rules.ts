@@ -1,5 +1,6 @@
 import type { ChampAttrs, ChampId } from '../shared/types';
 import { DAMAGE_SKEW, NEUTRAL, RULE_WEIGHTS, THREATS, TRUE_PRIOR } from './config';
+import { need } from './threats';
 
 export type RuleId =
   | 'dmgBalance' | 'frontline' | 'engage' | 'peel'
@@ -16,6 +17,7 @@ export interface RuleHit {
 }
 
 const MIN_POINTS = 0.05;
+const MAX_URGENCY = 1.5;
 
 const weighted = (rule: RuleId, points: number): number => points * (RULE_WEIGHTS[rule] ?? 1);
 
@@ -89,15 +91,21 @@ export function compositionRules(
 
 function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
   const hits: RuleHit[] = [];
-  const add = (hit: RuleHit) => hits.push(hit);
+  const add = (hit: RuleHit) => { if (hit.points !== 0) hits.push(hit); };
   const counter = (rule: RuleId, points: number): RuleHit => ({ rule, points: weighted(rule, points), effect: 'counters' });
 
   const enemyMix = mix(enemies);
   if (blockable(enemyMix) >= THREATS.damage) {
     add({ ...counter('enemyDmg', 0.2 * (cand.frontline - 1)), dmg: dmgType(enemyMix) });
   }
-  if (sum(enemies, 'sustain') >= THREATS.heal) add(counter('enemyHeal', 0.2 * cand.antiHeal));
-  if (sum(enemies, 'shields') >= THREATS.shields) add(counter('enemyShields', 0.2 * cand.shieldBreak));
+  // Lo que de verdad curan o escudan, contra lo que este campeón arma y aplica bien.
+  const urgency = (key: 'healing' | 'attackHealing' | 'shielding') => {
+    const n = need(enemies.map((a) => a[key] ?? 0));
+    return n >= 1 ? Math.min(MAX_URGENCY, n) : 0;
+  };
+  const thorns = cand.frontline >= 2 ? (cand.thorns ?? 0) * urgency('attackHealing') : 0;
+  add(counter('enemyHeal', Math.max((cand.cutsHeal ?? 0) * urgency('healing'), thorns)));
+  add(counter('enemyShields', (cand.cutsShields ?? 0) * urgency('shielding')));
   if (sum(enemies, 'frontline') >= THREATS.tanks) {
     const fromTrue = trueShareOf(cand) / 0.045;
     const fromItems = 3 * (cand.percentHp ?? 0);

@@ -1,0 +1,40 @@
+import type { ItemCat } from '../shared/types';
+
+export type Stat = 'ad' | 'ap' | 'armor' | 'mr' | 'apen' | 'mpen' | 'heal' | 'shield' | 'health' | 'as';
+
+export const CAT_STAT: Record<ItemCat, Stat> = {
+  antiHeal: 'heal', shieldBreak: 'shield', armorPen: 'apen', magicPen: 'mpen', percentHp: 'health', armor: 'armor', magicResist: 'mr',
+  lifesteal: 'heal', shield: 'shield',
+};
+
+// Solo en dev local con VITE_REAL_ICONS=true: los iconos originales del cliente, leídos en vivo de CommunityDragon.
+// En el build es false y no queda rastro: ese arte no se puede publicar.
+const REAL: Record<Stat, string> | null = import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta.env.VITE_REAL_ICONS === 'true'
+  ? { ad: 'scalead', ap: 'scaleap', armor: 'scalearmor', mr: 'scalemr', apen: 'scaleapen', mpen: 'scalempen', heal: 'scalehpregen', shield: 'scalehealshield', health: 'scalehealth', as: 'scaleas' }
+  : null;
+
+const SHIELD = 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z';
+const HEART = 'M12 21L3.5 12.2A5 5 0 0 1 12 6.5a5 5 0 0 1 8.5 5.7z';
+const SWORD = 'M21 3l-1.5 5.5-9 9-4-4 9-9zM4 14l6 6-2 1-2-2-3 3-1-1 3-3-2-2z';
+const OWN: Record<Stat, [color: string, path: string]> = {
+  ad: ['#E8923C', SWORD],
+  ap: ['#9A86FF', 'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z'],
+  armor: ['#E9B64F', SHIELD],
+  mr: ['#56CFF0', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+  // Un escudo partido por un tajo: sirve para penetración y letalidad.
+  apen: ['#F0705A', 'M12 2l3 1.1L5.2 16.4A12 12 0 0 1 4 11V5zM17.6 4.1L20 5v6c0 5-3.5 9-8 11a16 16 0 0 1-4.6-3.3z'],
+  mpen: ['#C26BF0', 'M14.6 2.4L4.3 18.4A10 10 0 0 1 14.6 2.4zM18.4 4.3A10 10 0 0 1 8 21.2z'],
+  heal: ['#4CC97C', `${HEART}M10.8 9v2.8H8v2.4h2.8V17h2.4v-2.8H16v-2.4h-2.8V9z`],
+  shield: ['#C9D8DE', `${SHIELD}M12 5L7 7v4c0 3.5 2 6 5 7.7 3-1.7 5-4.2 5-7.7V7z`],
+  health: ['#3DB36B', HEART],
+  as: ['#F2DA6B', 'M21 3l-1.5 5.5-9 9-4-4 9-9zM2 4h9L9 6H2zM2 9h5L5 11H2z'],
+};
+
+/** Decorativo: siempre va junto a la palabra que representa. */
+export function StatIcon({ stat }: { stat: Stat }) {
+  if (REAL) {
+    return <img className="stat-icon" alt="" src={`https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/fonts/texticons/lol/statsicon/${REAL[stat]}.png`} />;
+  }
+  const [color, path] = OWN[stat];
+  return <svg className="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill={color} fillRule="evenodd" d={path} /></svg>;
+}
