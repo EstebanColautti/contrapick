@@ -26,6 +26,8 @@ export interface Meta {
   // `${champ}|${role}`: puntos de winrate en partidas cortas, medias y largas respecto de su winrate total.
   // Falta en datos viejos y para campeones con poca muestra en alguna fase.
   phases?: Record<string, [number, number, number]>;
+  // `${champ}|${role}`: fracción de daño físico, mágico y verdadero a campeones, y partidas medidas.
+  damage?: Record<string, [number, number, number, number]>;
 }
 export interface RoleData {
   role: Role;
@@ -50,6 +52,8 @@ export interface ChampAttrs {
   channel: 0 | 1 | 2 | 3; // habilidad clave que se canaliza o se carga quieta
   split: 0 | 1 | 2 | 3; // presión lateral en solitario
   review?: true; // campeón nuevo o dudoso, por revisar
+  // Fracción del daño a campeones que es verdadero. No está en attributes.json: la pone attrsOf.
+  trueShare?: number;
 }
 export type Team = Record<Role, ChampId | null>;
 export interface Draft {

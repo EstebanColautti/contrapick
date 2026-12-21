@@ -34,7 +34,7 @@ export function features(m: ParsedMatch, roles: Record<Role, RoleData>, meta: Me
         f.syn += (data.syn[a]?.[other]?.[own[other]] ?? 0) / 2;
       }
     }
-    const attrs = (t: ParsedMatch['blue']) => ROLES.map((r) => attrsOf(t[r], meta));
+    const attrs = (t: ParsedMatch['blue']) => ROLES.map((r) => attrsOf(t[r], meta, r));
     return Object.assign(f, teamRules(attrs(own), attrs(enemy)));
   };
   const blue = team(m.blue, m.red);

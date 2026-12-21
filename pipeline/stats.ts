@@ -3,12 +3,14 @@ import {
   JUNGLE_STATS, ROLES, type ChampId, type ChampInfo, type JungleProfile, type Meta, type Role, type RoleData,
 } from '../src/shared/types';
 import type { Counts, WL } from './counts';
+import { PERF_STATS } from './parse';
 
 export const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
 const JUNGLE_MIN_GAMES = 100;
 const PHASE_MIN_GAMES = 60; // por fase
-const PHASE_K = 150; // con 150 partidas en una fase, la mitad de su diferencia
+const PHASE_K = 150;
+const DAMAGE_MIN_GAMES = 20; // el motor suaviza el resto hacia los atributos // con 150 partidas en una fase, la mitad de su diferencia
 export const K_RANGE: [number, number] = [100, 20_000];
 
 // Un campeón casi nunca jugado en un rol gana menos que la media. El efecto se apaga
@@ -160,13 +162,25 @@ export function buildPublished(
     phases[key] = list.map(([g, w]) => round2((w / g - wr) * shrink(g, PHASE_K) * 100)) as [number, number, number];
   }
 
+  // perf: [partidas, victorias, ...PERF_STATS].
+  const DEALT = (['physicalDamageDealtToChampions', 'magicDamageDealtToChampions', 'trueDamageDealtToChampions'] as const)
+    .map((k) => 2 + PERF_STATS.indexOf(k));
+  const damage: Record<string, [number, number, number, number]> = {};
+  for (const [key, v] of Object.entries(c.perf ?? {})) {
+    const [g = 0] = v;
+    const dealt = DEALT.map((i) => v[i] ?? 0);
+    const total = dealt[0]! + dealt[1]! + dealt[2]!;
+    if (!known(key.split('|')[0]!) || g < DAMAGE_MIN_GAMES || total <= 0) continue;
+    damage[key] = [...dealt.map((x) => Math.round((x / total) * 1000) / 1000), g] as [number, number, number, number];
+  }
+
   const ban: Record<ChampId, number> = {};
   for (const [id, n] of Object.entries(c.ban)) {
     if (known(id)) ban[id] = c.games > 0 ? n / c.games : 0;
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };

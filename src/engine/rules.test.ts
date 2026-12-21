@@ -29,6 +29,26 @@ test('isCarry needs ranged, late and sustained', () => {
   expect(isCarry(attrs({ ...CARRY, style: 'burst' }))).toBe(false);
 });
 
+describe('true and hybrid damage', () => {
+  test('true damage cannot be resisted, so it eases a one-sided team', () => {
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0 })!.points).toBeCloseTo(-6, 9);
+    // Un quinto del daño del candidato es verdadero: el equipo queda en 0,96 físico en vez de 1.
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0, trueShare: 0.2 })!.points).toBeCloseTo(-3.6, 9);
+  });
+
+  test('a hybrid candidate is marked so the text can say why it helps', () => {
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 0.6 })).toMatchObject({ effect: 'fixes', hybrid: true });
+    expect(hit('dmgBalance', four({ ap: 0 }), { ap: 1 })).toMatchObject({ effect: 'fixes', hybrid: false });
+  });
+
+  test('true damage share against a tank line is continuous', () => {
+    const tanks = five({ frontline: 2 });
+    expect(hit('enemyTanks', four(), { trueShare: 0.09 }, tanks)!.points).toBeCloseTo(0.4, 9);
+    expect(hit('enemyTanks', four(), { trueShare: 0.5 }, tanks)!.points).toBeCloseTo(0.6, 9);
+    expect(hit('enemyTanks', four(), {}, tanks)).toBeUndefined();
+  });
+});
+
 describe('dmgBalance', () => {
   test('all-AD team penalizes AD candidate and rewards AP', () => {
     const fix = hit('dmgBalance', four({ ap: 0 }), { ap: 1 });

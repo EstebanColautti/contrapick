@@ -2,7 +2,7 @@ import rawAttributes from '../data/attributes.json';
 import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
-import { GRADE_SLOPE, MIN_GAMES, NEUTRAL, WEIGHTS } from './config';
+import { DAMAGE_K, GRADE_SLOPE, MIN_GAMES, NEUTRAL, TRUE_PRIOR, WEIGHTS } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 
@@ -37,8 +37,22 @@ export interface PickResult {
 
 const attributes = rawAttributes as Record<string, ChampAttrs>;
 
-export function attrsOf(champ: ChampId, meta: Meta): ChampAttrs {
-  return attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
+const trueLevel = (t: number): ChampAttrs['trueDamage'] => (t >= 0.11 ? 3 : t >= 0.06 ? 2 : t >= 0.02 ? 1 : 0);
+
+/**
+ * Atributos del campeón. Con el rol, el reparto de daño (`ap`, `trueShare`, `trueDamage`) mezcla lo medido en
+ * partidas con lo escrito a mano, según cuántas partidas hay: así cuentan las builds híbridas que de verdad se arman.
+ */
+export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
+  const a = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
+  const m = role && meta.damage?.[`${champ}|${role}`];
+  if (!m) return a;
+  const t0 = TRUE_PRIOR[a.trueDamage];
+  const w = m[3] / (m[3] + DAMAGE_K);
+  const phys = w * m[0] + (1 - w) * (1 - a.ap) * (1 - t0);
+  const magic = w * m[1] + (1 - w) * a.ap * (1 - t0);
+  const trueShare = w * m[2] + (1 - w) * t0;
+  return { ...a, ap: phys + magic > 0 ? magic / (phys + magic) : a.ap, trueShare, trueDamage: trueLevel(trueShare) };
 }
 
 export const filled = (team: Team): [Role, ChampId][] =>
@@ -64,8 +78,8 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const { playerRole, playerSide } = draft;
   const allies = filled(draft[playerSide]);
   const enemies = filled(draft[playerSide === 'blue' ? 'red' : 'blue']);
-  const allyAttrs = allies.map(([, c]): [ChampId, ChampAttrs] => [c, attrsOf(c, meta)]);
-  const enemyAttrs = enemies.map(([, c]) => attrsOf(c, meta));
+  const allyAttrs = allies.map(([r, c]): [ChampId, ChampAttrs] => [c, attrsOf(c, meta, r)]);
+  const enemyAttrs = enemies.map(([r, c]) => attrsOf(c, meta, r));
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
 
   const score = (champ: ChampId): Omit<Candidate, 'grade'> => {
@@ -82,7 +96,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     }
     // Sin partidas en el rol: el winrate típico de los picks fuera de rol.
     addStat('base', data.base[champ] ?? meta.off_role);
-    for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta)], enemyAttrs)) {
+    for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta, playerRole)], enemyAttrs)) {
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
     const lowSample = games(champ) < MIN_GAMES;
