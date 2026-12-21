@@ -302,7 +302,8 @@ describe('buildPublished', () => {
     it('trusts a consistent lead more than a noisy one', () => {
       const quiet = build(withLead([40, 320, 2560 + 40])).roles.MIDDLE.lead!['1']!['2']!;
       const loud = build(withLead([40, 320, 2560 + 40 * 400])).roles.MIDDLE.lead!['1']!['2']!;
-      expect(loud).toBeLessThanOrEqual(quiet);
+      expect(loud).toBeLessThan(quiet);
+      expect(loud).toBeGreaterThan(6); // no usa el K mínimo de las victorias, que dejaría 2,3
     });
   });
 

@@ -345,7 +345,7 @@ describe('lead', () => {
     expect(e.pros).toEqual(['Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx']);
   });
 
-  test('does not leak into the ranking as a repeated generic line', () => {
+  test('repeats into the ranking as a line in every row', () => {
     const out = explainRanking([cand([lead(9)]), cand([lead(9)])], meta, met(), () => undefined, 'TOP');
     expect(out.map((e) => texts(e.pros).length)).toEqual([1, 1]);
   });
