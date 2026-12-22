@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collect, MAX_CONSECUTIVE_FAILURES, type CollectOptions } from './collect';
+import { collect, MAX_CONSECUTIVE_FAILURES, MAX_NEW_PER_PLAYER, type CollectOptions } from './collect';
 import fixture from './fixtures/match.json';
 import type { ParsedMatch } from './parse';
 import { host, type Cluster } from './regions';
@@ -83,6 +83,13 @@ describe('collect', () => {
     expect(s.details()).toHaveLength(1);
   });
 
+  it('takes only the newest unseen games of each player', async () => {
+    const s = setup({ ids: () => many(30) }, { seen: new Set(['m0', 'm2']) });
+    await s.run();
+    expect(MAX_NEW_PER_PLAYER).toBe(10);
+    expect(s.matches.map(([id]) => id)).toEqual(many(12).filter((id) => id !== 'm0' && id !== 'm2'));
+  });
+
   it('adds id to seen only after its detail is fetched', async () => {
     const seen = new Set<string>();
     const during: boolean[] = [];
@@ -112,7 +119,8 @@ describe('collect', () => {
   it('stops a cluster after 20 consecutive failures', async () => {
     const s = setup(
       {
-        ids: (h) => many(50, h === host('sea') ? 'bad' : 'good'),
+        seeds: () => many(5, 'p').map((puuid) => ({ puuid })),
+        ids: (h, p) => many(10, `${h === host('sea') ? 'bad' : 'good'}-${p}-`),
         match: (id) => (id.startsWith('bad') ? new Error('503') : structuredClone(fixture)),
       },
       { clusters: ['sea', 'asia'] },
@@ -123,9 +131,11 @@ describe('collect', () => {
   });
 
   it('a success resets the failure streak', async () => {
+    let n = 0;
     const s = setup({
-      ids: () => many(60),
-      match: (id) => (Number(id.slice(1)) % 20 === 19 ? structuredClone(fixture) : new Error('503')),
+      seeds: () => many(6, 'p').map((puuid) => ({ puuid })),
+      ids: (_h, p) => many(10, p),
+      match: () => (++n % 20 === 0 ? structuredClone(fixture) : new Error('503')),
     });
     expect(await s.run()).toMatchObject({ fetched: 3, failed: 57 });
   });
@@ -177,7 +187,7 @@ describe('collect', () => {
     const all: Cluster[] = ['americas', 'europe', 'asia', 'sea'];
     let n = 0;
     const s = setup(
-      { ids: (h) => many(500, h), match: () => (++n > 40 ? new RiotAuthError('403') : structuredClone(fixture)) },
+      { seeds: () => many(50, 'p').map((puuid) => ({ puuid })), ids: (h, p) => many(10, h + p), match: () => (++n > 40 ? new RiotAuthError('403') : structuredClone(fixture)) },
       { clusters: all },
     );
     const r = await s.run();

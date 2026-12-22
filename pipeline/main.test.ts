@@ -200,7 +200,7 @@ describe('run', () => {
     await run(args(), env, d);
     expect((await loadState(state)).days['2026-12-19|16.24']?.seen).toEqual(['NEW_2', 'NEW_3']);
     const end = START / 1000;
-    expect(d.calls.find((c) => c.includes('by-puuid'))).toContain(`startTime=${end - 86_400}&endTime=${end}&`);
+    expect(d.calls.find((c) => c.includes('by-puuid'))).toContain(`startTime=${end - 7 * 86_400}&endTime=${end}&`);
   });
 
   it('exits 1 when the state cannot be saved', async () => {
