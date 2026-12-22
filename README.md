@@ -18,14 +18,14 @@ The grade rates a draft decision inside the exercise. There are no player profil
 
 ## How it works
 
-- `pipeline/` runs once a day in GitHub Actions. It uses two Riot API endpoints: league-v4, to find Emerald+ ranked solo/duo players, and match-v5, to read their finished queue 420 games. Each game is reduced to aggregated, anonymous counts, plus anonymous drafts (ten champions, the winner and lane leads at 10 minutes) for model training.
-- `src/engine/` grades every candidate from those counts. All of it is pure TypeScript, with no server or AI at runtime.
+- `pipeline/` collects games in GitHub Actions, daily once the real site is on. It uses two Riot API endpoints: league-v4, to find Emerald+ ranked solo/duo players, and match-v5, to read their finished queue 420 games. Each game is reduced to aggregated, anonymous counts, plus anonymous drafts (ten champions, the winner and lane leads at 10 minutes) for model training.
+- `src/engine/` grades every candidate from those counts and hand-written champion traits. All of it is pure TypeScript, with no server or AI at runtime.
 - `src/ui/` is a static React site that reads the published JSON.
 
 ### Data and privacy
 
 - No summoner names, Riot IDs, PUUIDs or raw matches are stored or shown.
-- Match ids are deleted after 14 days. Counts and anonymous drafts are deleted after 60 days.
+- Each collection deletes match ids older than 14 days, and counts and anonymous drafts older than 60 days.
 - The grade uses the last 14 days.
 - The Riot API key is an encrypted GitHub Actions secret. It never ships with the site, and the site never calls the Riot API.
 - Champion art and ability icons come from Data Dragon.
