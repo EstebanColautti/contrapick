@@ -1,3 +1,5 @@
+import { weightedPick } from '../engine/draft';
+import { playsRole } from '../engine/roles';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 
 /** Un draft armado a mano: lado y rol del jugador, 10 bans y los 9 picks restantes (null: sin elegir). */
@@ -68,7 +70,7 @@ export function decode(text: string, meta: Meta): Custom | null {
   for (const [i, s] of slots.entries()) {
     const id = ids[i]!;
     if (id === '0') continue;
-    if (!meta.champions[id] || seen.has(id)) return null;
+    if (!Object.hasOwn(meta.champions, id) || seen.has(id)) return null;
     seen.add(id);
     c = set(c, s, id);
   }
@@ -84,9 +86,12 @@ export function fill(c: Custom, generated: Draft, meta: Meta, rng: () => number)
     if (get(out, s) !== null) continue;
     let champ = from(s);
     if (!champ || taken.has(champ)) {
-      const open = Object.keys(meta.champions).filter((x) => !taken.has(x)
-        && (s.kind === 'ban' || (meta.games_in_role[s.role]?.[x] ?? 0) > 0));
-      champ = open[Math.floor(rng() * open.length)] ?? null;
+      if (s.kind === 'ban') {
+        const open = Object.keys(meta.champions).filter((x) => !taken.has(x));
+        champ = open[Math.floor(rng() * open.length)] ?? null;
+      } else {
+        champ = weightedPick(Object.entries(meta.pick[s.role]).filter(([x]) => !taken.has(x) && playsRole(meta, x, s.role)), rng);
+      }
     }
     if (!champ) continue;
     taken.add(champ);
