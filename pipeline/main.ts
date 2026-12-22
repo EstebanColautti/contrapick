@@ -12,9 +12,9 @@ import { utcDate } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
-import { bucketOf, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
+import { bucketOf, encodeDraft, hasExpired, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
-import { backtest, backtestLines } from './backtest';
+import { backtest, backtestLines, learnedLines } from './backtest';
 
 const DAY_MS = 86_400_000;
 const CHECKPOINT_MS = 30 * 60_000;
@@ -104,6 +104,18 @@ async function publishOnly(ctx: Context): Promise<number> {
   return lines ? 0 : 1;
 }
 
+/** Borra lo vencido después de aprender de ello. Sin la lista de campeones no se puede aprender: se borra en la próxima corrida. */
+async function loadAndLearn(ctx: Context): Promise<State> {
+  const state = await loadState(ctx.state);
+  if (!hasExpired(state, ctx.today)) return pruneState(state, ctx.today);
+  try {
+    return pruneState(state, ctx.today, (await ctx.champions()).champions);
+  } catch (e) {
+    ctx.log(`Lo vencido se conserva hasta la próxima corrida, sin campeones no se puede aprender de ello: ${message(e)}`);
+    return state;
+  }
+}
+
 async function collectAndPublish(ctx: Context): Promise<number> {
   const apiKey = ctx.env.RIOT_API_KEY?.trim();
   if (!apiKey) throw new Error('falta RIOT_API_KEY');
@@ -118,7 +130,7 @@ async function collectAndPublish(ctx: Context): Promise<number> {
 
   // Antes de recolectar, para no descubrir una ruta mala horas después.
   await mkdir(dirname(ctx.state), { recursive: true });
-  const state = pruneState(await loadState(ctx.state), ctx.today);
+  const state = await loadAndLearn(ctx);
   const summary: string[] = [];
   const { result, saved } = await collectGames(ctx, client, state, deadline);
   summary.push(`fetched: ${result.fetched}, skipped: ${result.skipped}, failed: ${result.failed}, aborted: ${result.aborted ?? 'no'}`);
@@ -288,7 +300,7 @@ async function validationLines(ctx: Context, state: State): Promise<string[]> {
   try {
     // Sin los ítems mediría reglas distintas de las publicadas: mejor no medir.
     const [{ champions }, cats, items] = await Promise.all([ctx.champions(), ctx.items(), ctx.buildItems()]);
-    return backtestLines(backtest(state, champions, cats, items));
+    return [...backtestLines(backtest(state, champions, cats, items)), ...learnedLines(state, champions)];
   } catch (e) {
     return [`Sin validación por tiempo: ${message(e)}`];
   }

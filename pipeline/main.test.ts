@@ -264,6 +264,22 @@ describe('run', () => {
     expect(published.at(-1)).toBe(true); // la última consulta es la del banco
   });
 
+  it('learns from expired days before deleting them, and keeps them while it cannot learn', async () => {
+    const counts = { ...emptyCounts(), games: 1, patch: '16.20' };
+    const old = { counts, seen: [], drafts: ['1,2,3,4,5,6,7,8,9,10,1'] };
+    const key = '2026-09-01|16.20';
+    await saveState(state, { version: 1, days: { [key]: old } });
+    const d = deps(1);
+    expect(await run(args(), env, { ...d, champions: async () => { throw new Error('sin red'); } })).toBe(0);
+    let s = await loadState(state);
+    expect(s.days[key]).toEqual(old);
+    expect(s.learned).toBeUndefined();
+    await run(args(), env, deps(1));
+    s = await loadState(state);
+    expect(s.days[key]).toBeUndefined();
+    expect(s.learned![0]!.drafts).toBe(1);
+  });
+
   it('a Data Dragon failure does not lose the collected state', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
     const d = deps(5);

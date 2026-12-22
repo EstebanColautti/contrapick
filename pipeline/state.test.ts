@@ -45,6 +45,15 @@ describe('state', () => {
     expect(pruneState(p, '2026-12-18')).toEqual(p);
   });
 
+  it('keeps what was learned when saving, loading and pruning', async () => {
+    const learned = [{ names: 'x', drafts: 3, xx: [1], xy: [2], tables: { 'item|a': [1, 0] } }];
+    const s: State = { version: 1, days: { '2026-12-18': day(1, ['a']) }, learned };
+    const path = join(dir, 'learned.gz');
+    await saveState(path, s);
+    expect(await loadState(path)).toEqual(s);
+    expect(pruneState(s, '2026-12-18').learned).toEqual(learned);
+  });
+
   it('prune drops days after today', () => {
     const s: State = { version: 1, days: { '2026-12-18': day(1, ['a']), '2026-12-19': day(1, ['b']) } };
     expect(Object.keys(pruneState(s, '2026-12-18').days)).toEqual(['2026-12-18']);

@@ -25,7 +25,7 @@ The grade rates a draft decision inside the exercise. There are no player profil
 ### Data and privacy
 
 - No summoner names, Riot IDs, PUUIDs or raw matches are stored or shown.
-- Each collection deletes match ids older than 14 days, and counts and anonymous drafts older than 60 days.
+- Each collection deletes match ids older than 14 days, and counts and anonymous drafts older than 60 days. Before deleting them it adds them to fixed-size sums by champion traits (`pipeline/learn.ts`), which hold no games. They do not affect the grade.
 - The grade uses the last 14 days.
 - The Riot API key is an encrypted GitHub Actions secret. It never ships with the site, and the site never calls the Riot API.
 - Champion art and ability icons come from Data Dragon.
