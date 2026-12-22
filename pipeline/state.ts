@@ -27,6 +27,8 @@ export const dateOf = (key: string): string => key.slice(0, 10);
 export const WINDOW_DAYS = 14; // lo que entra en la nota publicada: el meta actual
 // Conteos y drafts anónimos se guardan 60 días para entrenar y validar (aprobado por el usuario el 2026-12-21).
 // Los ids de partida solo sirven para no contar dos veces una partida: 14 días.
+// `answer` y `build` siguen enteros unos días más: `backtest.ts` usa los 14 días anteriores al de prueba, que suele ser ayer.
+const WHOLE_DAYS = WINDOW_DAYS + 3;
 const KEEP_DAYS = 60;
 const DAY_MS = 86_400_000;
 
@@ -79,17 +81,18 @@ function learnExpired(s: State, today: string, champions: Meta['champions']): Le
 export function pruneState(s: State, today: string, champions?: Meta['champions']): State {
   const learned = champions && hasExpired(s, today) ? learnExpired(s, today, champions) : s.learned;
   const window = daysBefore(today, WINDOW_DAYS);
+  const whole = daysBefore(today, WHOLE_DAYS);
   const keep = daysBefore(today, KEEP_DAYS);
   const days: Record<string, DayState> = {};
   for (const [key, v] of Object.entries(s.days)) {
     const d = dateOf(key);
     if (d > today || d < keep) continue;
-    days[key] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {}, build: {} } };
+    days[key] = d >= window ? v : { ...v, seen: [], ...(d < whole && { counts: { ...v.counts, answer: {}, build: {} } }) };
   }
-  // `answer` y `build` son casi todo el archivo. Fuera de la ventana se juntan por parche, donde las claves se
+  // `answer` y `build` son casi todo el archivo. Después se juntan por parche, donde las claves se
   // repiten, en el grupo más viejo: así nada pasa de los 60 días.
   const first: Record<string, string> = {};
-  for (const key of Object.keys(days).filter((k) => dateOf(k) < window).sort()) {
+  for (const key of Object.keys(days).filter((k) => dateOf(k) < whole).sort()) {
     const v = s.days[key]!;
     const to = (first[v.counts.patch] ??= key);
     for (const k of ['answer', 'build'] as const) {

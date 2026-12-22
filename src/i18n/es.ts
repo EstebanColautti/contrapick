@@ -160,6 +160,7 @@ export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo clar
 type GapText = (x: string, d: string) => string;
 export const GAP_TEXTS = {
   base: 'sí juega este rol',
+  baseLess: 'le cuesta menos jugar fuera de su rol',
   summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
     const tenths = (n: number) => n.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const why = reasons ? `: ${reasons}` : '';
@@ -390,6 +391,7 @@ export const UI = {
     search: 'Comparar con otro campeón',
     results: 'Campeones para comparar',
     none: 'Nadie libre con ese nombre: puede estar baneado o ya elegido.',
+    shown: 'Ese campeón ya se muestra aquí.',
     offRole: 'fuera de rol',
     label: (offRole: boolean) => (offRole ? 'Comparado, fuera de rol' : 'Comparado'),
     even: (a: string, b: string) => `${a} y ${b} encajan casi igual en este draft.`,

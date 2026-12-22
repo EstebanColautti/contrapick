@@ -170,14 +170,14 @@ export const OFF_ROLE_MIN = 0.3; // lo que tiene que restar jugar fuera del rol 
 export function gapText({ pick, reference, grade }: PickResult, meta: Meta, joined: (parts: string[]) => string): string | null {
   if (!pick || pick.champ === reference.champ) return null;
   const tenth = (n: number) => Math.round(n * 10) / 10;
-  const gap = tenth(reference.value) - tenth(pick.value);
+  const gap = tenth(tenth(reference.value) - tenth(pick.value));
   if (gap < 0.1) return null;
   const name = (champ: ChampId | undefined) => (champ === undefined ? '' : meta.champions[champ]!.name);
   const twin = (c: Candidate, f: Factor) =>
     c.factors.find((x) => x.kind === f.kind && x.role === f.role && x.hit?.rule === f.hit?.rule);
   const text = (best: Factor | undefined, own: Factor | undefined): string => {
     const f = (best ?? own)!;
-    if (f.kind === 'base') return GAP_TEXTS.base;
+    if (f.kind === 'base') return best && best.points < 0 ? GAP_TEXTS.baseLess : GAP_TEXTS.base;
     if (f.kind !== 'rule') return GAP_TEXTS[f.kind as 'lane' | 'vs' | 'syn'](name(f.champ));
     // Si el mejor no aporta en ese punto, la distancia es lo que resta el pick.
     const lost = (best?.points ?? 0) < GAP_MIN / 2 ? own?.hit : undefined;

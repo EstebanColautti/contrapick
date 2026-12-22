@@ -114,6 +114,10 @@ test('the gap says first that the pick is out of its role, and names what the pi
   const own = { kind: 'rule', points: -0.4, hit: { rule: 'peel', points: -0.4, ref: '2' } } as Factor;
   const text = gapText(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1), meta, joinNames);
   expect(text).toContain('sí juega este rol, no carga tanto el daño en AD y necesita menos protección.');
+  // Dos campeones fuera de rol: ninguno lo juega.
+  const both = gapText(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0), meta, joinNames);
+  expect(both).toContain(': le cuesta menos jugar fuera de su rol.');
+  expect(gapText(result(cand('2', 2.2), cand('1', 2.3), 4), meta, joinNames)).toContain('0,1 puntos');
 });
 
 test('every rule explains itself', () => {

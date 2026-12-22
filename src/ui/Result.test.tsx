@@ -5,6 +5,7 @@ import type { Candidate, Factor, Ranking } from '../engine/score';
 import { NEUTRAL_TEXT, PLAN_TEXTS, UI } from '../i18n/es';
 import { ROLES, type AbilityKey, type ChampInfo, type Draft, type Meta, type Role } from '../shared/types';
 import { Explain } from './Explain';
+import { matchRank } from './champions';
 import { Result } from './Result';
 import { Rich } from './Rich';
 
@@ -77,7 +78,11 @@ test('any free champion can be compared with the pick, off role too, and the bes
     const input = screen.getByRole('searchbox', { name: UI.compare.search });
     expect(titles()).toEqual(['Tu pick Equis', 'El mejor Amumu']);
     fireEvent.change(input, { target: { value: 'equis' } });
-    expect(screen.getByText(UI.compare.none)).toBeTruthy(); // tu propio pick no se compara
+    expect(screen.getByText(UI.compare.shown)).toBeTruthy(); // tu propio pick no se compara
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(screen.getByText(UI.compare.none)).toBeTruthy();
+    fireEvent.blur(input);
+    expect(screen.queryByText(UI.compare.none)).toBeNull();
     fireEvent.change(input, { target: { value: 'rar' } });
     expect(within(screen.getByRole('list', { name: UI.compare.results })).getByRole('button').textContent).toBe(`Rarito${UI.compare.offRole}`);
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -86,9 +91,20 @@ test('any free champion can be compared with the pick, off role too, and the bes
     expect(screen.getByText(/^Equis encajaba 5,0 puntos de winrate mejor/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: UI.compare.reset }));
     expect(titles()).toEqual(['Tu pick Equis', 'El mejor Amumu']);
+    expect(document.activeElement).toBe(document.getElementById('why')); // el botón ya no existe
+    fireEvent.change(input, { target: { value: 'amumu' } });
+    fireEvent.keyDown(input, { key: 'Enter' }); // el mejor ya está a la vista: solo lleva el foco
+    expect(titles()).toEqual(['Tu pick Equis', 'El mejor Amumu']);
+    expect(document.activeElement).toBe(document.querySelectorAll('.side')[1]);
   } finally {
     delete champions[10];
   }
+});
+
+test('the exact name goes first in the comparison search', () => {
+  const names = { ...meta, champions: { 1: { id: 'Viktor', name: 'Viktor' }, 2: { id: 'Vi', name: 'Vi' }, 3: { id: 'Kaisa', name: "Kai'Sa" }, 4: { id: 'Elvi', name: 'Elvi' } } } as typeof meta;
+  expect(['4', '1', '2'].sort((a, b) => matchRank(names, b, 'vi') - matchRank(names, a, 'vi'))).toEqual(['2', '1', '4']);
+  expect(matchRank(names, '3', 'kaisa')).toBe(2);
 });
 
 test('says when nobody fits perfectly, and nothing when someone does', () => {
