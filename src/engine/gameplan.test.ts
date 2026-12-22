@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import rawAttributes from '../data/attributes.json';
 import { ROLES, type ChampAttrs, type ChampId, type Draft, type JungleProfile, type Meta, type Team } from '../shared/types';
 import { NEUTRAL } from './config';
+import { PLAN_TEXTS } from '../i18n/es';
 import { curveOf, gamePlan, phases, readTeam } from './gameplan';
 
 // Atributos propios de la prueba, para no depender de los valores del archivo.
@@ -88,9 +89,9 @@ describe('lines', () => {
   test('invades and defending them use the measured jungle numbers', () => {
     setAttrs({});
     meta.jungle = { me: jungle(15, 1.5), e2: jungle(10, 1), x: jungle(10, 1), y: jungle(10, 1) };
-    expect(texts()).toContain('good Roba campamentos: me se lleva 15 del rival por partida, contra 10 de e2');
+    expect(texts()).toContain('good Roba monstruos: me se lleva 15 de la jungla rival por partida, contra 10 de e2');
     meta.jungle = { me: jungle(9, 0.8), e2: jungle(15, 1.5), x: jungle(10, 1), y: jungle(10, 1) };
-    expect(texts()).toContain('bad e2 invade seguido (15 campamentos rivales por partida) y me pierde el duelo: pide ayuda a tu mid antes de responder');
+    expect(texts()).toContain('bad e2 invade seguido (15 monstruos de la jungla rival por partida) y me pierde el duelo: pide ayuda a tu mid antes de responder');
   });
 
   test('a split pusher can pressure a side lane', () => {
@@ -123,5 +124,47 @@ describe('lines', () => {
     expect(first(0.13)).toContain('Juega agresivo contra e1'); // igual que las razones, que ya la llaman buena
     expect(first(-1)).toContain('Ten paciencia contra e1');
     expect(first(0)).toContain('contra e1 es pareja');
+  });
+
+  test('the lane advice also follows the measured minion lead, and says when the two disagree', () => {
+    setAttrs({});
+    for (const role of ['TOP', 'UTILITY'] as const) {
+      const d: Draft = { ...draft, playerRole: role, blue: { ...draft.blue, JUNGLE: 'a1', TOP: 'a2', [role]: null } };
+      const first = (lane: number, lead: number) => gamePlan(d, meta, 'me', lane, lead).phases.early.steps[0]!;
+      const texts = PLAN_TEXTS[role === 'TOP' ? 'lane' : 'duo'];
+      const rival = d.red[role]!;
+      expect(first(1, 9)).toEqual({ tone: 'good', text: texts.ahead(rival) });
+      expect(first(0, 9)).toEqual({ tone: 'good', text: texts.farmAhead(rival) });
+      expect(first(0, -9)).toEqual({ tone: 'bad', text: texts.farmBehind(rival) });
+      expect(first(1, -9)).toEqual({ tone: 'bad', text: texts.farmBehindFine(rival) });
+      expect(first(-1, 9)).toEqual({ tone: 'good', text: texts.farmAheadHard(rival) });
+      expect(first(1, -3.9).text).toBe(texts.ahead(rival));
+    }
+  });
+
+  test('a matchup that may be chance does not give orders', () => {
+    setAttrs({});
+    const d: Draft = { ...draft, playerRole: 'TOP', blue: { ...draft.blue, TOP: null, JUNGLE: 'a1' } };
+    const few = { ...meta, K: { base: 1, lane: 100, vs: 1, syn: 1 }, games_in_role: { TOP: {} } } as unknown as Meta; // error: 5 puntos
+    const first = (lane: number) => gamePlan(d, few, 'me', lane).phases.early.steps[0]!.text;
+    expect(first(2)).toContain('es pareja');
+    expect(first(3)).toContain('Juega agresivo');
+  });
+
+  test('early allies and the pick are named in a single list', () => {
+    setAttrs({ ...some(ALLIES, { scaling: 'early' }), ...some(ENEMIES, { scaling: 'late' }) });
+    expect(texts()).toContain('good Busca peleas ya: con a1, a2 y me, este es el mejor momento de tu equipo');
+  });
+
+  test('an early pick makes way only for allies who carry, and never as the marksman', () => {
+    setAttrs({ ...some(ENEMIES, { scaling: 'early' }), me: { scaling: 'early' }, ...some(['a1', 'a2', 'a3'], { scaling: 'late' }), a4: { scaling: 'late', style: 'utility' } });
+    expect(texts().join()).toContain('Da paso a a1, a2 y a3:');
+    setAttrs({ ...some(ENEMIES, { scaling: 'early' }), me: { scaling: 'early' }, ...some(['a1', 'a2', 'a3', 'a4'], { scaling: 'late', style: 'utility' }) });
+    expect(texts().join()).not.toContain('Da paso');
+    setAttrs({ ...some(ENEMIES, { scaling: 'early' }), me: { scaling: 'early' }, ...some(['a1', 'a2', 'a4'], { scaling: 'late' }) });
+    const adc: Draft = { ...draft, playerRole: 'BOTTOM', blue: { ...draft.blue, JUNGLE: 'a3', BOTTOM: null } };
+    const late = gamePlan(adc, meta, 'me').phases.late.steps.map((l) => l.text).join();
+    expect(late).toContain('El tiempo juega a favor');
+    expect(late).not.toContain('Da paso');
   });
 });

@@ -1,8 +1,8 @@
 import { PLAN_TEXTS } from '../i18n/es';
 import type { ChampAttrs, ChampId, Draft, Meta, Role } from '../shared/types';
-import { joinNames } from './explain';
+import { joinNames, LEAD_MIN } from './explain';
 import { isCarry } from './rules';
-import { attrsOf, filled } from './score';
+import { attrsOf, filled, isClear } from './score';
 
 // Plan de partida: lectura teórica del draft con los atributos y, en jungla, con lo medido.
 // Solo explica; no cambia la nota.
@@ -96,8 +96,8 @@ export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, { edge: Edg
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
 
-/** `lane`: ventaja medida contra el rival directo, en puntos de winrate. */
-export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0): GamePlan {
+/** Ventaja medida contra el rival directo: `lane` en puntos de winrate y `lead` en súbditos a los 10 minutos. */
+export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lead = 0): GamePlan {
   const role = draft.playerRole;
   const mine = draft.playerSide;
   const theirs = mine === 'blue' ? 'red' : 'blue';
@@ -134,7 +134,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0): Ga
   const allyEarly = pick(others, earlyish);
   if (ph.early.edge === 'enemy' && lateish(mine_) && enemyEarly.length > 0) add('early', 'bad', T.surviveEarly(names(enemyEarly), c));
   else if (ph.early.edge === 'enemy' && earlyish(mine_) && enemyEarly.length > 0) add('early', 'good', T.matchEarly(names(enemyEarly), c));
-  else if (ph.early.edge === 'ally' && earlyish(mine_) && allyEarly.length > 0) add('early', 'good', T.pushEarly(names(allyEarly), c));
+  else if (ph.early.edge === 'ally' && earlyish(mine_) && allyEarly.length > 0) add('early', 'good', T.pushEarly(names([...allyEarly.slice(0, 2), champ])));
 
   const rival = draft[theirs][role];
   const prio = (a: ChampAttrs) => a.waveclear >= 2 && a.scaling !== 'late';
@@ -163,13 +163,20 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0): Ga
     if (strong.length >= 2) add('early', 'good', T.junglePrio(names(strong)));
     else if (strong.length === 0) add('early', 'bad', T.jungleNoPrio);
   } else if (rival) {
-    const duo = role === 'UTILITY';
+    const advice = role === 'UTILITY' ? T.duo : T.lane;
+    const matchup = Math.abs(lane) < LANE_CLEAR ? 0 : Math.sign(lane);
+    const farm = Math.abs(lead) < LEAD_MIN ? 0 : Math.sign(lead);
     const jungler = draft[theirs].JUNGLE;
     const ganker = jungler && attrs(jungler, 'JUNGLE');
     const ownJungler = draft[mine].JUNGLE;
-    if (lane >= LANE_CLEAR) add('early', 'good', (duo ? T.duoAhead : T.laneAhead)(name(rival)));
-    else if (lane <= -LANE_CLEAR) add('early', 'bad', (duo ? T.duoBehind : T.laneBehind)(name(rival)));
-    else add('early', 'good', (duo ? T.duoEven : T.laneEven)(name(rival)));
+    const lineOf = (): [PlanLine['tone'], (r: string) => string] => {
+      if (farm !== 0 && matchup === -farm) return farm > 0 ? ['good', advice.farmAheadHard] : ['bad', advice.farmBehindFine];
+      if (matchup !== 0 && isClear(lane, 'lane', [role, champ], [role, rival], meta)) return matchup > 0 ? ['good', advice.ahead] : ['bad', advice.behind];
+      if (farm !== 0) return farm > 0 ? ['good', advice.farmAhead] : ['bad', advice.farmBehind];
+      return ['good', advice.even];
+    };
+    const [tone, text] = lineOf();
+    add('early', tone, text(name(rival)));
     if (ganker && me.mobility <= 1 && (ganker.dive >= 2 || ganker.engage >= 2)) add('early', 'bad', T.gankRisk(name(jungler)));
     else if (role === 'MIDDLE' && prio(me) && ownJungler) add('early', 'good', T.midPrio(c, name(ownJungler)));
   }
@@ -212,7 +219,11 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0): Ga
   if (me.channel >= 2 && interrupters.length >= 2) add('late', 'bad', T.interrupted(names(interrupters), c));
   if (me.interrupt >= 2 && channelers.length > 0) add('late', 'good', T.interrupts(c, names(channelers)));
   if (ph.late.edge === 'enemy' && lateish(mine_) && enemyLate.length > 0) add('late', 'good', T.matchLate(names(enemyLate), c));
-  else if (ph.late.edge === 'ally' && allyLate.length > 0) add('late', 'good', (earlyish(mine_) ? T.bridgeLate : T.waitLate)(names(allyLate), c));
+  else if (ph.late.edge === 'ally' && allyLate.length > 0) {
+    // Dar paso a otro no le toca al tirador, ni sirve si quien escala es un soporte.
+    const carries = role === 'BOTTOM' || !earlyish(mine_) ? [] : others.filter(([x, a]) => allyLate.includes(x) && a.style !== 'utility').map(([x]) => x);
+    add('late', 'good', carries.length > 0 ? T.bridgeLate(names(carries), c) : T.waitLate(names(allyLate), c));
+  }
 
   const plan = (p: Phase): PhasePlan => ({ ...ph[p], steps: steps[p].slice(0, PHASE_STEPS) });
   return { ally: allyRead, enemy: enemyRead, phases: { early: plan('early'), mid: plan('mid'), late: plan('late') }, measured };
