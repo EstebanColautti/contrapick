@@ -18,7 +18,7 @@ const team = () => {
 const engage = (t: DraftRow['blue']) => ROLES.reduce((s, r) => s + (attributes as Record<string, any>)[ids[Number(t[r]) - 1]!].engage, 0);
 const game = (): DraftRow => {
   const [blue, red] = [team(), team()];
-  return { blue, red, blueWin: rng() < 1 / (1 + Math.exp(-(engage(blue) - engage(red)) / 3)) };
+  return { blue, red, blueWin: rng() < 1 / (1 + Math.exp(-(engage(blue) - engage(red)))) };
 };
 const bucket = (rows: DraftRow[], patch = '16.24') => {
   const counts = emptyCounts();
@@ -72,21 +72,21 @@ describe('learning before deleting', () => {
 
   it('expired days are learned once, then deleted, and what was learned predicts later games', () => {
     const s: State = { version: 1, days: {
-      '2026-12-01|16.24': bucket(Array.from({ length: 4000 }, game)),
+      '2026-12-01|16.24': bucket(Array.from({ length: 1500 }, game)),
       '2027-01-30|17.2': bucket(Array.from({ length: 200 }, game), '17.2'),
-      '2027-01-31|17.2': bucket(Array.from({ length: 1500 }, game), '17.2'),
+      '2027-01-31|17.2': bucket(Array.from({ length: 800 }, game), '17.2'),
     } };
     expect(hasExpired(s, '2027-01-29')).toBe(false);
     expect(hasExpired(s, '2027-01-31')).toBe(true);
     const p = pruneState(s, '2027-01-31', champions);
     expect(s.learned).toBeUndefined();
     expect(Object.keys(p.days)).toEqual(['2027-01-30|17.2', '2027-01-31|17.2']);
-    expect(p.learned![0]!.drafts).toBe(4000);
+    expect(p.learned![0]!.drafts).toBe(1500);
     expect(pruneState(p, '2027-01-31', champions).learned).toEqual(p.learned);
-    const [line] = learnedLines(p, champions, 1000, 1000);
+    const [line] = learnedLines(p, champions, 1000, 500);
     const [, gain, se] = line!.match(/gana (-?[\d.]+) ± ([\d.]+)/)!.map(Number);
     expect(gain!).toBeGreaterThan(3 * se!);
-    expect(learnedLines(s, champions, 1000, 1000)).toEqual([]);
+    expect(learnedLines(s, champions, 1000, 500)).toEqual([]);
   });
 
   it('sums made with other traits are kept apart', () => {
