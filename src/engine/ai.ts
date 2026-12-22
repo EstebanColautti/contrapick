@@ -9,12 +9,13 @@ import type { AiModel, ChampAttrs, ChampId, Meta, Role } from '../shared/types';
  */
 export type Trait = 'ap' | 'engage' | 'peel' | 'cc' | 'frontline' | 'waveclear' | 'trueDamage' | 'poke' | 'dive' | 'mobility'
   | 'ranged' | 'early' | 'late' | 'burst' | 'utility';
-/** La pareja que más pesa a favor del resultado: un rasgo del candidato con (o contra) un rasgo de otro campeón. */
+/** Una pareja que empuja hacia el resultado: un rasgo del candidato con (o contra) un rasgo de otro campeón. */
 export interface AiHit {
   trait: Trait; high: boolean; // si al candidato le sobra o le falta
   champ: ChampId; ally: boolean;
   otherTrait: Trait; otherHigh: boolean;
 }
+const LACK = 0.6; // cuánto cuenta un rasgo que falta al elegir qué nombrar
 const attributes = rawAttributes as Record<string, ChampAttrs>;
 
 function value(a: ChampAttrs | undefined, t: Trait): number {
@@ -39,7 +40,7 @@ const traitsOf = (role: Role, champ: ChampId, meta: Meta, model: AiModel): numbe
 /** Prepara el draft una vez y devuelve lo que suma o resta cada candidato, en puntos de winrate; null sin modelo. */
 export function aiFor(
   role: Role, allies: [Role, ChampId][], enemies: [Role, ChampId][], meta: Meta,
-): ((champ: ChampId) => { points: number; hit?: AiHit }) | null {
+): ((champ: ChampId) => { points: number; hits: AiHit[] }) | null {
   const model = meta.ai;
   if (!model) return null;
   const named = model.mean.length;
@@ -56,19 +57,20 @@ export function aiFor(
     let points = 0;
     for (const { weights } of others) own.forEach((v, i) => { points += v * weights[i]!; });
     const sign = Math.sign(points);
-    let top = 0;
-    let hit: AiHit | undefined;
-    for (const { champ: other, ally, table, traits } of others) {
-      // Solo se nombra lo que tiene nombre.
-      own.slice(0, named).forEach((v, i) => {
+    // La mejor pareja con cada campeón, de más a menos peso. Solo se nombra lo que tiene nombre, y se prefiere lo que
+    // el candidato tiene a lo que le falta: enseña más.
+    const hits = others.flatMap(({ champ: other, ally, table, traits }) => {
+      const pairs = own.slice(0, named).map((v, i) => {
         const parts = traits.slice(0, named).map((x, j) => v * table[i]![j]! * x * sign);
-        const p = parts.reduce((a, b) => a + b, 0);
-        if (p <= top) return;
-        top = p;
         const j = parts.indexOf(Math.max(...parts));
-        hit = { trait: model.traits[i] as Trait, high: v > 0, champ: other, ally, otherTrait: model.traits[j] as Trait, otherHigh: traits[j]! > 0 };
+        const hit: AiHit = {
+          trait: model.traits[i] as Trait, high: v > 0, champ: other, ally, otherTrait: model.traits[j] as Trait, otherHigh: traits[j]! > 0,
+        };
+        return { hit, weight: parts.reduce((x, y) => x + y, 0) * (v > 0 ? 1 : LACK) };
       });
-    }
-    return { points, hit };
+      const best = pairs.reduce((x, y) => (y.weight > x.weight ? y : x));
+      return best.weight > 0 ? [best] : [];
+    }).sort((x, y) => y.weight - x.weight).map(({ hit }) => hit);
+    return { points, hits };
   };
 }

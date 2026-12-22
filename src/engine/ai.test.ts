@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import type { AiModel, Meta, Role } from '../shared/types';
 import { aiFor } from './ai';
+import type { MetConditions } from './conditions';
+import { explain, pickLimits } from './explain';
+import type { Factor } from './score';
 
 // Annie: ap 1, engage 2. Malphite: ap 1, engage 3. Zed: ap 0, engage 0.
 const ai: AiModel = {
@@ -23,12 +26,26 @@ test('adds the trait pairs with allies, rivals and the lane rival, each with its
 });
 
 test('names the pair that pushes hardest the same way as the total', () => {
-  expect(only('TOP', '1', [['JUNGLE', '2']], []).hit).toEqual(
-    { trait: 'ap', high: true, champ: '2', ally: true, otherTrait: 'engage', otherHigh: true });
-  expect(only('TOP', '3', [], [['JUNGLE', '2']])).toMatchObject({ points: -1, hit: { trait: 'ap', high: false, ally: false } });
+  expect(only('TOP', '1', [['JUNGLE', '2']], []).hits).toEqual(
+    [{ trait: 'ap', high: true, champ: '2', ally: true, otherTrait: 'engage', otherHigh: true }]);
+  expect(only('TOP', '3', [], [['JUNGLE', '2']])).toMatchObject({ points: -1, hits: [{ trait: 'ap', high: false, ally: false }] });
 });
 
 test('no opinion without a draft, and nothing at all without a model', () => {
-  expect(only('TOP', '1', [], [])).toEqual({ points: 0, hit: undefined });
+  expect(only('TOP', '1', [], [])).toEqual({ points: 0, hits: [] });
   expect(aiFor('TOP', [['JUNGLE', '2']], [], { champions } as unknown as Meta)).toBeNull();
+});
+
+test('the explanation does not name in the AI line someone another reason already names', () => {
+  const pair = (champ: string) => ({ trait: 'ap', high: true, champ, ally: false, otherTrait: 'poke', otherHigh: true }) as const;
+  const factors = [
+    { kind: 'lane', points: -1, raw: -1, champ: '3', role: 'TOP' },
+    { kind: 'ai', points: 1, ai: [pair('3'), pair('2')] },
+  ] as Factor[];
+  const text = (list: Factor[]) => {
+    const candidate = { champ: '1', value: 0, se: 0, grade: 3, factors: list, lowSample: false };
+    return explain({ candidate, meta, met: {} as MetConditions }, pickLimits(3)).pros.flatMap((l) => l.parts).join('');
+  };
+  expect(text(factors)).toContain('contra Malphite');
+  expect(text([factors[0]!, { ...factors[1]!, ai: [pair('3')] }])).toBe('El conjunto de los diez campeones le favorece');
 });

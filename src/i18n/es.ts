@@ -182,8 +182,9 @@ export const AI_TEXT = (h: AiHit, who: string, good: boolean): string => {
   const other = AI_TRAITS[h.otherTrait][h.otherHigh ? 'have' : 'lack'][1];
   return `${own} rinde ${good ? 'más' : 'menos'} ${h.ally ? 'junto a' : 'contra'} ${who}, que ${other}`;
 };
+export const AI_WHOLE = (good: boolean): string => `El conjunto de los diez campeones ${good ? 'le favorece' : 'lo complica'}`;
 export const AI_WHY = (games: number): string =>
-  `La IA comparó ${games.toLocaleString('es')} partidas. Los puntos suman todo lo que aprendió de los diez campeones; esta es de las parejas que más pesan.`;
+  `La IA comparó ${games.toLocaleString('es')} partidas. Los puntos suman todo lo que aprendió de los diez campeones juntos.`;
 
 export const GAP_TEXTS = {
   ai: 'encaja mejor según lo que la IA aprendió de las partidas',
