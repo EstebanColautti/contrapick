@@ -50,8 +50,8 @@ export function ItemTips({ tips, meta, champ }: { tips: BuildTip[]; meta: Meta; 
                   <ul className="item-sources">
                     {who.map((w) => (
                       <li key={w.champ}>
-                        <ChampImage meta={meta} champ={w.champ} />
-                        <span>{meta.champions[w.champ]!.name} <SourceText meta={meta} champ={w.champ} sources={w.sources} /></span>
+                        <ChampImage meta={meta} champ={w.champ} label={meta.champions[w.champ]!.name} />
+                        <span><SourceText meta={meta} champ={w.champ} sources={w.sources} /></span>
                       </li>
                     ))}
                   </ul>

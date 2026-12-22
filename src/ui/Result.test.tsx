@@ -45,11 +45,18 @@ function show(pick: Candidate, pickValue = 0, bestGrade = 5) {
 }
 const explained = (over = {}) => ({ winrate: null, plan: null, pros: [], cons: [], note: null, ...over });
 
+/** El texto como se lee, con el nombre que lleva cada icono de campeón. */
+function textOf(e: Element): string {
+  const copy = e.cloneNode(true) as Element;
+  copy.querySelectorAll('.name-icon img').forEach((i) => i.replaceWith(i.getAttribute('alt')!));
+  return copy.textContent!;
+}
+
 test('the pick shows winrate, reasons for and reasons against', () => {
   show(cand('50'));
   const verdict = document.querySelector<HTMLElement>('.side')!;
   expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('Muy fuerte: 52,1 % de winrate en el rol')).toBeTruthy();
-  const lines = [...verdict.querySelectorAll('.reasons > *')].map((e) => e.textContent!);
+  const lines = [...verdict.querySelectorAll('.reasons > *')].map(textOf);
   expect(lines.slice(0, 2)).toEqual([UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)']);
   const cons = lines.indexOf(UI.cons);
   expect(lines[cons + 1]).toBe('Le cuesta contra Campeón 7 (-2,0\u00a0%)');
@@ -139,7 +146,7 @@ test('the lane plan follows the measured lead shown in the reasons', () => {
   render(<Result
     headingRef={createRef()} meta={meta} draft={top} ranking={ranking} champ="50" pool={null} onAgain={() => {}} onBack={() => {}}
   />);
-  const plan = screen.getByRole('region', { name: UI.planTitle }).textContent;
+  const plan = textOf(screen.getByRole('region', { name: UI.planTitle }));
   expect(plan).toContain(PLAN_TEXTS.lane.farmBehind('Campeón 5'));
   expect(plan).not.toContain(PLAN_TEXTS.lane.even('Campeón 5'));
 });
@@ -208,13 +215,13 @@ test('the best is explained next to the pick, and not twice when it was the pick
   expect(sides[1]!.querySelector('.explain')!.textContent).not.toBe('');
 });
 
-test('names of champions and stats get their icon, once, and "Heridas Graves" is not Graves', () => {
+test('champions show their icon instead of the name, stats get theirs once, and "Heridas Graves" is not Graves', () => {
   champions[104] = { id: 'Graves', name: 'Graves' };
   try {
     const fresh = { ...meta, champions: { ...champions } };
     const { container } = render(<p><Rich parts={['Heridas Graves contra Campeón 5: Campeón 5 compra armadura']} meta={fresh} champ="50" /></p>);
-    expect(container.textContent).toBe('Heridas Graves contra Campeón 5: Campeón 5 compra armadura');
-    expect(container.querySelectorAll('.name-icon')).toHaveLength(1);
+    expect(container.textContent).toBe('Heridas Graves contra :  compra armadura');
+    expect([...container.querySelectorAll('.name-icon img')].map((i) => [i.getAttribute('alt'), i.getAttribute('title')])).toEqual([['Campeón 5', 'Campeón 5'], ['Campeón 5', 'Campeón 5']]);
     expect(container.querySelectorAll('.stat-icon')).toHaveLength(1);
   } finally {
     delete champions[104];
