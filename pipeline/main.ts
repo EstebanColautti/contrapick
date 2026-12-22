@@ -17,6 +17,9 @@ import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
 import { backtest, backtestLines, learnedLines } from './backtest';
 
 const DAY_MS = 86_400_000;
+// Con un solo día, casi todos los pedidos se iban en listas de ids sin nada nuevo. No pasar de WINDOW_DAYS:
+// los ids ya contados se olvidan ahí y una partida contaría doble.
+const COLLECT_DAYS = 7;
 const CHECKPOINT_MS = 30 * 60_000;
 const FINAL_SAVE_ATTEMPTS = 3;
 const FINAL_SAVE_WAIT_MS = 2_000;
@@ -211,7 +214,7 @@ async function collectGames(
     result = await collect({
       client,
       clusters: Object.keys(PLATFORMS) as Cluster[],
-      since: Math.floor((ctx.start - DAY_MS) / 1000),
+      since: Math.floor((ctx.start - COLLECT_DAYS * DAY_MS) / 1000),
       until: Math.floor(ctx.start / 1000),
       deadline,
       seed: ctx.start,

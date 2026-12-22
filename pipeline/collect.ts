@@ -5,6 +5,7 @@ import { DeadlineError, RiotAuthError, type RiotClient } from './riot';
 
 export const MAX_CONSECUTIVE_FAILURES = 20;
 const MAX_SEED_FAILURES = 2; // por plataforma
+export const MAX_NEW_PER_PLAYER = 10; // por corrida: que nadie muy activo pese de más en los datos
 
 const QUEUE = 'RANKED_SOLO_5x5';
 export const CHALLENGER_PATH = `/lol/league/v4/challengerleagues/by-queue/${QUEUE}`;
@@ -80,16 +81,16 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
   };
 
   const runCluster = async (cluster: Cluster, yields: Record<string, Yield>): Promise<void> => {
-    let streak = 0;
+    const streak = { ids: 0, detail: 0 }; // aparte: las listas que responden no deben ocultar que fallan los detalles
     // undefined = el pedido falló y se salta
-    const attempt = async <T>(path: string): Promise<T | null | undefined> => {
+    const attempt = async <T>(kind: keyof typeof streak, path: string): Promise<T | null | undefined> => {
       try {
         const data = await request<T>(cluster, path);
-        streak = 0;
+        streak[kind] = 0;
         return data;
       } catch (e) {
         if (e instanceof Stop) throw e;
-        if (++streak >= MAX_CONSECUTIVE_FAILURES) throw new Error(`${streak} fallas seguidas, la última: ${message(e)}`);
+        if (++streak[kind] >= MAX_CONSECUTIVE_FAILURES) throw new Error(`${streak[kind]} fallas seguidas, la última: ${message(e)}`);
         return undefined;
       }
     };
@@ -97,15 +98,18 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
     for (const [puuid, tier] of await seedPlayers(cluster)) {
       const y = (yields[tier] ??= { ids: 0, details: 0, seen: 0, games: 0 });
       const ids = await attempt<string[]>(
+        'ids',
         `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&startTime=${o.since}&endTime=${o.until}&count=100`,
       );
       y.ids++;
-      for (const id of ids ?? []) {
+      let asked = 0;
+      for (const id of ids ?? []) { // de la más nueva a la más vieja
         if (o.seen.has(id)) {
           y.seen++;
           continue;
         }
-        const dto = await attempt<unknown>(`/lol/match/v5/matches/${id}`);
+        if (asked++ >= MAX_NEW_PER_PLAYER) break;
+        const dto = await attempt<unknown>('detail', `/lol/match/v5/matches/${id}`);
         y.details++;
         if (dto === undefined) continue;
         if (dto === null) {
