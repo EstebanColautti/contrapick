@@ -5,7 +5,7 @@ import { compositionRules, isCarry, type RuleId } from './rules';
 
 // Se prueba la forma de cada regla; los pesos se ajustan por parche en config.ts.
 vi.mock('./config', async (original) => ({
-  ...await original<typeof import('./config')>(), RULE_WEIGHTS: {}, DAMAGE_SKEW: { from: 0.6, phys: 50, magic: 25 },
+  ...await original<typeof import('./config')>(), RULE_WEIGHTS: {}, DAMAGE_SKEW: { phys: { from: 0.6, cost: 50 }, magic: { from: 0.6, cost: 25 } },
 }));
 
 const attrs = (a: Partial<ChampAttrs> = {}): ChampAttrs => ({ ...NEUTRAL, ...a });

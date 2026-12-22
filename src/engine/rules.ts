@@ -55,8 +55,8 @@ export function isCarry(a: ChampAttrs): boolean {
 
 const dmgPenalty = (team: ChampAttrs[]): number => {
   const { phys, magic } = mix(team);
-  const { from } = DAMAGE_SKEW;
-  return -DAMAGE_SKEW.phys * Math.max(0, phys - from) - DAMAGE_SKEW.magic * Math.max(0, magic - from) + 0; // +0 evita -0
+  const over = (x: number, { from, cost }: { from: number; cost: number }) => cost * Math.max(0, x - from);
+  return -over(phys, DAMAGE_SKEW.phys) - over(magic, DAMAGE_SKEW.magic) + 0; // +0 evita -0
 };
 const frontlinePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 4 - sum(team, 'frontline'));
 const engagePenalty = (team: ChampAttrs[]): number => -0.5 * Math.max(0, 3 - sum(team, 'engage'));
