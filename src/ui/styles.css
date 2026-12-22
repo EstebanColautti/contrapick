@@ -1214,6 +1214,7 @@ button.slot-body:focus-visible::before {
   align-items: center;
   gap: clamp(24px, 5vw, 80px);
   padding: 0 16px;
+  overflow-x: clip; /* al repartirse salen por los lados */
   background: radial-gradient(ellipse 60% 50% at 50% 50%, rgb(8 20 27 / 0.85), transparent 80%);
   pointer-events: none;
 }
@@ -1843,6 +1844,11 @@ button.slot-body:focus-visible::before {
 @media (max-width: 599px) {
   .slot-player .slot-portrait {
     height: 44px; /* con el borde, tan alto como los demás */
+  }
+
+  /* Lado a lado, los bans de los dos equipos no caben. */
+  .ban-stage {
+    flex-direction: column;
   }
 
   .select .filters {
