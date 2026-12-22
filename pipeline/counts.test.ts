@@ -46,6 +46,28 @@ describe('counts', () => {
     expect(mergeCounts([c, old as typeof c]).answer['266|TOP|3075|81']).toEqual([2, 2]);
   });
 
+  it('counts builds of finished items, economy, objectives and full pages, also merging states without them', () => {
+    const all = <T,>(v: T) => ({ TOP: v, JUNGLE: v, MIDDLE: v, BOTTOM: v, UTILITY: v });
+    const m = match();
+    m.players = { blue: all({ items: [3075, 1001, 3047, 3065], perf: [1] }), red: all({ items: [3075, 3047], perf: [1] }) };
+    m.econ = { blue: all([10, 2]), red: all([5, 1]) };
+    m.objectives = { blue: { dragon: { kills: 3, first: true } }, red: { dragon: { kills: 1, first: false } } };
+    const setup = { runes: '8010|8400', spells: '4|12', page: '1-2-3-4-5-6', shards: '7-8-9' };
+    m.setup = { blue: all(setup), red: all(setup) };
+    const c = emptyCounts();
+    for (let i = 0; i < 2; i++) addMatch(c, m, {}, new Set(['3075', '3047', '3065']));
+    expect(c.build['266|TOP|3047-3065-3075']).toEqual([2, 2]);
+    expect(Object.keys(c.build)).toHaveLength(5); // los rojos no llegan a tres terminados
+    expect(c.econ['266|TOP']).toEqual([2, 2, 2 * m.minutes, 20, 4]);
+    expect(c.objective).toEqual({ 'dragon|3': [2, 2], 'dragon|1': [2, 0], 'dragon|first': [2, 2] });
+    expect(c.team['122|TOP|dragon']).toEqual([2, 2, 0]);
+    expect(c.page['122|TOP|1-2-3-4-5-6']).toEqual([2, 0]);
+    expect(c.shard['122|TOP|7-8-9']).toEqual([2, 0]);
+    const old: Partial<typeof c> = emptyCounts();
+    for (const k of ['page', 'shard', 'build', 'econ', 'objective', 'team'] as const) delete old[k];
+    expect(mergeCounts([c, old as typeof c])).toEqual(c);
+  });
+
   it('counts runes and summoner spells of both sides, also merging states without them', () => {
     const team = (runes: string) => {
       const p = { runes, spells: '4|12' };

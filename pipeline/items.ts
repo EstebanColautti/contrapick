@@ -5,7 +5,7 @@ import { realSleep } from './rateLimiter';
 interface ItemFile {
   data: Record<string, {
     name?: string; description?: string; tags?: string[]; maps?: Record<string, boolean>;
-    from?: string[]; into?: string[]; gold?: { purchasable: boolean };
+    from?: string[]; into?: string[]; gold?: { purchasable: boolean; total?: number };
   }>;
 }
 
@@ -79,6 +79,15 @@ export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
   return out;
 }
 
+const MIN_FINISHED_GOLD = 900; // deja fuera los ítems iniciales, de jungla y de soporte, que tampoco tienen mejora
+
+/** Ítems terminados, botas incluidas: los que describen una build. */
+export function finishedItems({ data }: ItemFile): Set<string> {
+  return new Set(Object.entries(data).filter(([id, i]) =>
+    Number(id) < 100_000 && i.maps?.['11'] !== false && (i.gold?.total ?? 0) >= MIN_FINISHED_GOLD
+    && (!i.into?.length || (i.tags?.includes('Boots') && i.from?.length))).map(([id]) => id));
+}
+
 async function itemFiles<L extends string>(langs: L[], fetchFn: typeof fetch, sleep: typeof realSleep): Promise<Record<L, ItemFile>> {
   const [version] = await getJson<string[]>(`${BASE}/api/versions.json`, fetchFn, sleep);
   if (!version) throw new Error('Data Dragon: sin versiones');
@@ -90,6 +99,10 @@ async function itemFiles<L extends string>(langs: L[], fetchFn: typeof fetch, sl
 // En inglés: los patrones buscan los nombres de los efectos.
 export async function fetchItemCats(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<Record<string, ItemCat[]>> {
   return itemCats((await itemFiles(['en_US'], fetchFn, sleep)).en_US);
+}
+
+export async function fetchFinishedItems(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<Set<string>> {
+  return finishedItems((await itemFiles(['en_US'], fetchFn, sleep)).en_US);
 }
 
 export async function fetchBuildItems(fetchFn: typeof fetch = fetch, sleep = realSleep): Promise<NonNullable<Meta['items']>> {

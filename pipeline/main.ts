@@ -7,7 +7,7 @@ import { ROLES } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
-import { fetchBuildItems, fetchItemCats } from './items';
+import { fetchBuildItems, fetchFinishedItems, fetchItemCats } from './items';
 import { utcDate } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
@@ -32,6 +32,7 @@ export interface Deps {
   champions?: typeof fetchChampions;
   items?: typeof fetchItemCats;
   buildItems?: typeof fetchBuildItems;
+  finished?: typeof fetchFinishedItems;
 }
 
 interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean }
@@ -47,6 +48,7 @@ interface Context extends Args {
   champions: typeof fetchChampions;
   items: typeof fetchItemCats;
   buildItems: typeof fetchBuildItems;
+  finished: typeof fetchFinishedItems;
 }
 
 export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<number> {
@@ -65,6 +67,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       champions: deps.champions ?? fetchChampions,
       items: deps.items ?? fetchItemCats,
       buildItems: deps.buildItems ?? fetchBuildItems,
+      finished: deps.finished ?? fetchFinishedItems,
     };
     return ctx.publishOnly ? await publishOnly(ctx) : await collectAndPublish(ctx);
   } catch (e) {
@@ -149,6 +152,10 @@ async function collectGames(
     ctx.log(`Sin categorías de ítems: ${message(e)}`);
     return {};
   });
+  const finished = await ctx.finished().catch((e: unknown) => {
+    ctx.log(`Sin lista de ítems terminados, no se cuentan builds: ${message(e)}`);
+    return new Set<string>();
+  });
   const fresh: Record<string, Required<DayState>> = {}; // lo nuevo de esta corrida, por grupo
   let games = 0;
   let withItems = 0;
@@ -201,7 +208,7 @@ async function collectGames(
       log: ctx.log,
       onMatch: (id, m) => {
         const b = (fresh[bucketOf(m)] ??= { counts: emptyCounts(), seen: [], drafts: [] });
-        addMatch(b.counts, m, cats);
+        addMatch(b.counts, m, cats, finished);
         b.seen.push(id);
         b.drafts.push(encodeDraft(m));
         filed.add(id);

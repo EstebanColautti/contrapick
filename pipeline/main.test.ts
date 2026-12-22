@@ -58,6 +58,7 @@ describe('run', () => {
       sleep: async (ms) => void waits.push(ms),
       champions: async () => ({ version: '16.24.1', champions, tags: {} }),
       items: async () => ({ '3075': ['antiHeal'] }),
+      finished: async () => new Set(['3075']),
       buildItems: async () => ({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } }),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {

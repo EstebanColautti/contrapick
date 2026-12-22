@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { createGunzip, createGzip } from 'node:zlib';
 import { ROLES } from '../src/shared/types';
-import { comparePatch, mergeCounts, type Counts } from './counts';
+import { bump, comparePatch, mergeCounts, type Counts } from './counts';
 import { utcDate, type ParsedMatch } from './parse';
 
 export interface DayState {
@@ -59,8 +59,22 @@ export function pruneState(s: State, today: string): State {
   for (const [key, v] of Object.entries(s.days)) {
     const d = dateOf(key);
     if (d > today || d < keep) continue;
-    // `answer` es más de la mitad del archivo y solo se usa en la ventana de la nota; el resto sirve para la IA.
-    days[key] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {} } };
+    days[key] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {}, build: {} } };
+  }
+  // `answer` y `build` son casi todo el archivo. Fuera de la ventana se juntan por parche, donde las claves se
+  // repiten, en el grupo más viejo: así nada pasa de los 60 días.
+  const first: Record<string, string> = {};
+  for (const key of Object.keys(days).filter((k) => dateOf(k) < window).sort()) {
+    const v = s.days[key]!;
+    const to = (first[v.counts.patch] ??= key);
+    for (const k of ['answer', 'build'] as const) {
+      if (to === key) days[to]!.counts[k] = { ...v.counts[k] };
+      else for (const [id, [g, w]] of Object.entries(v.counts[k] ?? {})) {
+        const map = days[to]!.counts[k];
+        if (map[id]) map[id] = [...map[id]]; // no tocar el estado de entrada
+        bump(map, id, g, w);
+      }
+    }
   }
   return { version: 1, days };
 }

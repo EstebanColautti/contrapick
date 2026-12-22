@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildItems, fetchBuildItems, fetchItemCats, itemCats } from './items';
+import { buildItems, fetchBuildItems, fetchItemCats, finishedItems, itemCats } from './items';
 
 it('picks the items that answer something of the enemy, only on Summoner\'s Rift', () => {
   const cats = itemCats({
@@ -22,6 +22,15 @@ it('picks the items that answer something of the enemy, only on Summoner\'s Rift
     '3153': ['percentHp'],
     '6653': ['percentHp'],
   });
+});
+
+it('finished items include upgraded boots and leave out components, starters and other maps', () => {
+  const item = (total: number, extra = {}) => ({ gold: { purchasable: true, total }, maps: { 11: true }, ...extra });
+  expect([...finishedItems({ data: {
+    '3075': item(2450), '3047': item(1200, { tags: ['Boots'], from: ['1001'], into: ['3174'] }),
+    '1001': item(300, { tags: ['Boots'], into: ['3047'] }), '1037': item(900, { into: ['3031'] }),
+    '1055': item(450), '223075': item(2450), '4403': item(5000, { maps: { 11: false } }),
+  } })]).toEqual(['3047', '3075']);
 });
 
 const SR = { maps: { 11: true }, gold: { purchasable: true }, from: ['1'] };
