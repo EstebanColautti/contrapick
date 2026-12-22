@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../src/engine/rng';
-import { ROLES, type ChampId, type ChampInfo, type Role } from '../src/shared/types';
+import { ROLES, type ChampId, type ChampInfo, type Meta, type Role } from '../src/shared/types';
 import { backtest, currentWeights, FOLDS, MAX_CALIB, MIN_BACKTEST, proposeWeights, splitByTime, type BacktestResult } from './backtest';
 import { addMatch, emptyCounts, type Counts } from './counts';
-import type { ParsedMatch } from './parse';
+import { PERF_STATS, type ParsedMatch } from './parse';
 import { decodeDraft, encodeDraft, type DayState, type State } from './state';
 import { FEATURES, LOGIT_PER_POINT, logistic, type Feature } from './validate';
 
@@ -13,7 +13,7 @@ const champions: Record<ChampId, ChampInfo> = Object.fromEntries(
 const team = (first: number) => Object.fromEntries(ROLES.map((r, i) => [r, String(first + i)])) as Record<Role, ChampId>;
 
 describe('decodeDraft', () => {
-  const m: ParsedMatch = { patch: '16.24', blue: team(1), red: team(6), blueWin: false, minutes: 30, bans: [] };
+  const m: ParsedMatch = { date: '2026-12-18', patch: '16.24', blue: team(1), red: team(6), blueWin: false, minutes: 30, bans: [] };
 
   it('round-trips encodeDraft without lead', () => {
     expect(decodeDraft(encodeDraft(m))).toEqual({ blue: m.blue, red: m.red, blueWin: false });
@@ -44,7 +44,7 @@ function simulate(n: number, seed: number): ParsedMatch[] {
       red[r] = String(r === 'TOP' ? b + 1 : i * 10 + b);
     }
     const p = blue.TOP === '1' && red.TOP === '2' ? 0.7 : blue.TOP === '2' && red.TOP === '1' ? 0.3 : 0.5;
-    return { patch: '16.24', blue, red, blueWin: rng() < p, minutes: 30, bans: [] };
+    return { date: '2026-12-18', patch: '16.24', blue, red, blueWin: rng() < p, minutes: 30, bans: [] };
   });
 }
 
@@ -65,7 +65,7 @@ function state(perDay: (i: number) => number): State {
 describe('splitByTime', () => {
   it('tests on the last days and calibrates on all earlier ones', () => {
     const s = state(() => 50);
-    const b = splitByTime(s, 3);
+    const b = splitByTime(s, 3, 1);
     const drafts = (days: number[]) => days.flatMap((d) => s.days[date(d)]!.drafts!.map(decodeDraft));
     expect(b.test).toEqual(drafts([7, 8, 9]));
     expect(b.calib).toEqual(drafts([1, 2, 3, 4, 5, 6]));
@@ -73,21 +73,31 @@ describe('splitByTime', () => {
     expect(b.calibCounts).toHaveLength(FOLDS);
   });
 
+  it('joins the patches of a date and skips a last day with few drafts', () => {
+    const { days } = state((i) => (i === 9 ? 20 : 50));
+    const s: State = { version: 1, days: { ...days, [`${date(8)}|17.1`]: dayOf(simulate(30, 20)) } };
+    const b = splitByTime(s, 1, 50);
+    expect(b.test).toHaveLength(80);
+    expect(b.calib).toHaveLength(350);
+    expect(b.testCounts.games).toBe(350);
+    expect(splitByTime(s, 1).test).toEqual([]); // ninguno llega a MIN_TEST_DAY
+  });
+
   it('caps calibration to the newest drafts', () => {
     const s = state(() => 50);
     const all = [1, 2, 3, 4, 5, 6].flatMap((d) => s.days[date(d)]!.drafts!.map(decodeDraft));
     expect(MAX_CALIB).toBe(150_000);
-    expect(splitByTime(s, 3, undefined, 120).calib).toEqual(all.slice(-120));
+    expect(splitByTime(s, 3, 1, undefined, 120).calib).toEqual(all.slice(-120));
   });
 
   it('passes the first test day to countsOf', () => {
     const until: string[] = [];
-    splitByTime(state(() => 5), 3, (_, u) => (until.push(u), emptyCounts()));
+    splitByTime(state(() => 5), 3, 1, (_, u) => (until.push(u), emptyCounts()));
     expect(until).toEqual([date(7)]);
   });
 
   it('no calibration draft is counted in the counts it is measured with', () => {
-    const b = splitByTime(state(() => 50), 3);
+    const b = splitByTime(state(() => 50), 3, 1);
     const top = (c: Counts, a: ChampId) => c.champ[`${a}|TOP`]?.[0] ?? 0;
     for (let f = 0; f < FOLDS; f++) {
       const fold = b.calib.filter((_, i) => i % FOLDS === f);
@@ -112,7 +122,7 @@ describe('splitByTime with lead', () => {
       const matches = simulate(50, i).map((m) => ({ ...m, lead: { TOP: 3, JUNGLE: -2, MIDDLE: 0, BOTTOM: 5, UTILITY: 5 } }));
       days[date(i)] = dayOf(matches);
     }
-    const b = splitByTime({ version: 1, days }, 3);
+    const b = splitByTime({ version: 1, days }, 3, 1);
     expect(Object.keys(b.testCounts.lead!).length).toBeGreaterThan(0);
     for (let f = 0; f < FOLDS; f++) {
       const fold = b.calib.filter((_, i) => i % FOLDS === f);
@@ -127,7 +137,7 @@ describe('splitByTime with lead', () => {
   });
 
   it('old state without lead keeps working', () => {
-    const b = splitByTime(state(() => 50), 3);
+    const b = splitByTime(state(() => 50), 3, 1);
     expect(b.calibCounts.every((c) => c.lead === undefined || Object.keys(c.lead).length === 0)).toBe(true);
   });
 });
@@ -136,7 +146,7 @@ describe('backtest', () => {
   const big = state(() => 450);
 
   it('learns a real matchup from older days', () => {
-    const r = backtest(big, champions, { days: 3 })!;
+    const r = backtest(big, champions, {}, {}, { minDay: 1, days: 3 })!;
     expect(r.n).toBe(1350);
     expect(r.logLoss).toBeLessThan(Math.log(2));
     expect(r.gain).toBeGreaterThan(0);
@@ -145,16 +155,16 @@ describe('backtest', () => {
 
   it('too few test drafts give null', () => {
     expect(MIN_BACKTEST).toBe(1000);
-    expect(backtest(state((i) => (i >= 7 ? 333 : 450)), champions, { days: 3 })).toBeNull();
+    expect(backtest(state((i) => (i >= 7 ? 333 : 450)), champions, {}, {}, { minDay: 1, days: 3 })).toBeNull();
   });
 
   it('too few calibration drafts give null', () => {
-    expect(backtest(state((i) => (i >= 7 ? 450 : 166)), champions, { days: 3 })).toBeNull();
+    expect(backtest(state((i) => (i >= 7 ? 450 : 166)), champions, {}, {}, { minDay: 1, days: 3 })).toBeNull();
   });
 
   it('skips a day without drafts', () => {
     const s: State = { version: 1, days: { ...big.days, [date(10)]: { ...dayOf(simulate(450, 10)), drafts: undefined } } };
-    expect(backtest(s, champions, { days: 3 })!.n).toBe(1350);
+    expect(backtest(s, champions, {}, {}, { minDay: 1, days: 3 })!.n).toBe(1350);
   });
 
   it('drops a draft with an unknown champion', () => {
@@ -162,7 +172,24 @@ describe('backtest', () => {
     const drafts = [...last.drafts!];
     drafts[0] = drafts[0]!.replace(/^\d+/, '999');
     const s: State = { version: 1, days: { ...big.days, [date(9)]: { ...last, drafts } } };
-    expect(backtest(s, champions, { days: 3 })!.n).toBe(1349);
+    expect(backtest(s, champions, {}, {}, { minDay: 1, days: 3 })!.n).toBe(1349);
+  });
+});
+
+describe('backtest with items', () => {
+  it('sees a champion that only cuts healing through an item', () => {
+    const matches = (n: number, seed: number) => simulate(n, seed).map((m): ParsedMatch => {
+      const players = (t: ParsedMatch['blue']) =>
+        Object.fromEntries(ROLES.map((r) => [r, { items: t[r] === '1' ? [3165] : [], perf: PERF_STATS.map(() => 1) }])) as NonNullable<ParsedMatch['players']>['blue'];
+      return { ...m, players: { blue: players(m.blue), red: players(m.red) } };
+    });
+    const days = Object.fromEntries([1, 2, 3, 4].map((i) => [date(i), dayOf(matches(1000, i))]));
+    // Brand aplica bien el Morellonomicón; Warwick y Soraka viven de curarse.
+    const named = { ...champions, 1: { id: 'Brand', name: 'Brand' }, 2: { id: 'Warwick', name: 'Warwick' }, 3: { id: 'Soraka', name: 'Soraka' } };
+    const heal = (items: NonNullable<Meta['items']>) =>
+      backtest({ version: 1, days }, named, {}, items, { minDay: 1 })!.fitted.find((f) => f.feature === 'enemyHeal')!;
+    expect(heal({ 3165: { name: 'Morellonomicón', cats: ['antiHeal'] } }).se).toBeLessThan(100);
+    expect(heal({}).se).toBeGreaterThan(100); // columna sin variación
   });
 });
 
@@ -173,14 +200,14 @@ describe('backtest with winners at random', () => {
     for (let i = 1; i <= 30; i++) {
       days[date(i)] = dayOf(simulate(500, 100 + i).map((m) => ({ ...m, blueWin: rng() < 0.5 })));
     }
-    const r = backtest({ version: 1, days }, champions, { days: 2 })!;
+    const r = backtest({ version: 1, days }, champions, {}, {}, { minDay: 1, days: 2 })!;
     expect(Math.abs(r.scale.coef)).toBeLessThan(3 * r.scale.se);
   });
 
   it('calibrates only on days inside the counts window', () => {
     const days: Record<string, DayState> = {};
     for (let i = 1; i <= 30; i++) days[date(i)] = dayOf(simulate(5, i));
-    const b = splitByTime({ version: 1, days }, 2);
+    const b = splitByTime({ version: 1, days }, 2, 1);
     expect(b.calib).toHaveLength(14 * 5); // días 15 a 28: los 14 anteriores al primer día de prueba
   });
 });
@@ -233,7 +260,7 @@ describe('proposeWeights', () => {
 
 describe('backtest propose', () => {
   it('gives finite weights and a paired gain', () => {
-    const r = backtest(state(() => 450), champions, { days: 3, propose: true })!;
+    const r = backtest(state(() => 450), champions, {}, {}, { minDay: 1, days: 3, propose: true })!;
     expect(Number.isFinite(r.scale.coef)).toBe(true);
     const p = r.proposal!;
     expect(Object.keys(p.weights).sort()).toEqual([...FEATURES].sort());
@@ -244,6 +271,6 @@ describe('backtest propose', () => {
   });
 
   it('no proposal without the option', () => {
-    expect(backtest(state(() => 450), champions, { days: 3 })!.proposal).toBeUndefined();
+    expect(backtest(state(() => 450), champions, {}, {}, { minDay: 1, days: 3 })!.proposal).toBeUndefined();
   });
 });

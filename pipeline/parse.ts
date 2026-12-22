@@ -1,6 +1,7 @@
 import { ROLES, type ChampId, type JungleProfile, type Role } from '../src/shared/types';
 
 export interface ParsedMatch {
+  date: string; // YYYY-MM-DD (UTC) en que se creó la partida
   patch: string;
   blue: Record<Role, ChampId>;
   red: Record<Role, ChampId>;
@@ -33,6 +34,8 @@ export const PERF_STATS = [
 
 const MIN_SECONDS = 900;
 const RANKED_SOLO = 420;
+
+export const utcDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const isRole = (v: unknown): v is Role => ROLES.includes(v as Role);
@@ -86,8 +89,8 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
   const info = isObj(dto) ? dto.info : undefined;
   if (!isObj(info) || info.queueId !== RANKED_SOLO) return null;
 
-  const { gameDuration, gameEndTimestamp, gameVersion, participants, teams } = info;
-  if (typeof gameDuration !== 'number' || typeof gameVersion !== 'string') return null;
+  const { gameCreation, gameDuration, gameEndTimestamp, gameVersion, participants, teams } = info;
+  if (typeof gameCreation !== 'number' || typeof gameDuration !== 'number' || typeof gameVersion !== 'string') return null;
   const seconds = gameEndTimestamp === undefined ? gameDuration / 1000 : gameDuration;
   if (seconds < MIN_SECONDS) return null;
 
@@ -131,6 +134,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
 
   const lead = leadOf(early);
   return {
+    date: utcDate(gameCreation),
     patch,
     blue: blue as Record<Role, ChampId>,
     red: red as Record<Role, ChampId>,
