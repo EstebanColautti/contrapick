@@ -2436,7 +2436,8 @@ button.slot-body:focus-visible::before {
   color: var(--muted);
 }
 
-.side:focus {
+.side:focus,
+.verdict-head h2:focus {
   outline: none;
 }
 

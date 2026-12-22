@@ -163,7 +163,13 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   }, [draft, meta, ranking, champ, pool]);
 
   // Campeón elegido en el buscador: ocupa el lugar del mejor, frente a tu pick (o frente al mejor, si no hubo pick).
-  const [comparedId, setCompared] = useState<ChampId | null>(null);
+  const [chosen, setChosen] = useState<{ champ: ChampId } | null>(null); // objeto nuevo en cada elección: repetirla también lleva el foco
+  const comparedId = chosen && chosen.champ !== other?.champ ? chosen.champ : null; // el mejor ya tiene su lugar
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const stopComparing = () => {
+    setChosen(null);
+    titleRef.current?.focus({ preventScroll: true }); // el botón desaparece: que el foco no se pierda
+  };
   const comparedRef = useRef<HTMLElement>(null);
   const base = pick ?? reference;
   const compared = useMemo(() => {
@@ -179,12 +185,12 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     };
   }, [draft, meta, ranking, champ, pool, comparedId]);
   useEffect(() => {
-    if (comparedId === null) return;
+    if (!chosen) return;
     const side = comparedRef.current;
     side?.focus({ preventScroll: true });
     // En el celular queda debajo de tu pick; al lado, mover la página taparía la frase que los compara.
     if (side && side.getBoundingClientRect().top > window.innerHeight * 0.75) side.scrollIntoView({ block: 'start' });
-  }, [comparedId]);
+  }, [chosen]);
 
   const shownGrade = useCountUp(grade);
   const [meterOn, setMeterOn] = useState(false);
@@ -236,14 +242,14 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
 
         <section className="verdict" aria-labelledby="why">
           <div className="verdict-head">
-            <h2 id="why">{pick ? UI.whyTitle : UI.bestTitle}</h2>
-            <CompareSearch meta={meta} ranking={ranking} exclude={base.champ} onSelect={(c) => setCompared(c === other?.champ ? null : c)} />
+            <h2 id="why" ref={titleRef} tabIndex={-1}>{pick ? UI.whyTitle : UI.bestTitle}</h2>
+            <CompareSearch meta={meta} ranking={ranking} exclude={base.champ} onSelect={(c) => setChosen({ champ: c })} />
           </div>
           {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
           {compared ? (
             <p>
               {compared.gap}{' '}
-              <button type="button" className="quiet" onClick={() => setCompared(null)}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
+              <button type="button" className="quiet" onClick={stopComparing}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
             </p>
           ) : explained.gap && <p>{explained.gap}</p>}
           <p className="points-note">{UI.pointsNote}</p>
@@ -251,7 +257,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
             <div className="sides">
               {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}
               {other && !(pick && compared) && (
-                <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
+                <Side ref={compared ? undefined : comparedRef} label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
               )}
               {compared && (
                 <Side

@@ -287,16 +287,19 @@ export function explain(
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
   // De lo que más mueve la nota a lo que menos; los consejos, al final.
-  for (const lines of [pros, cons]) lines.sort((a, b) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0));
+  const byPoints = (a: Line, b: Line) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0);
+  pros.sort(byPoints);
+  cons.sort(byPoints);
   // Cómo se juega en general solo aparece si no hay nada propio de este draft.
   const plan = guide && !own ? resolve(guide.plan, []) : null;
   const baseF = factors.find((f) => f.kind === 'base');
   const base = baseF?.raw ?? 0; // sin factor con muestra suficiente: 50 % justo
-  // Solo cuenta en la nota fuera del rol: ahí es el motivo principal y va primero.
+  // Solo cuenta en la nota fuera del rol. Ocupa el lugar de la última razón, salvo que esa también pese.
   if (baseF && baseF.points <= -OFF_ROLE_MIN) {
     own = true;
-    cons.unshift({ parts: [lowSample ? OFF_ROLE_GUESS : OFF_ROLE_TEXT], ...pointsOf(baseF), ...(limits.why && { why: OFF_ROLE_WHY }) });
-    cons.splice(limits.cons);
+    if (cons.length >= limits.cons && Math.abs(cons.at(-1)!.points ?? 0) < DECISIVE) cons.pop();
+    cons.push({ parts: [lowSample ? OFF_ROLE_GUESS : OFF_ROLE_TEXT], ...pointsOf(baseF), ...(limits.why && { why: OFF_ROLE_WHY }) });
+    cons.sort(byPoints);
   }
   const empty = !plan && !own;
   return {

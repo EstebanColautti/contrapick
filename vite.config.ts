@@ -8,7 +8,13 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: 'node', environment: 'node', include: ['**/*.test.ts'], exclude: ['node_modules/**', 'src/ui/**'] },
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: ['**/*.test.ts'],
+          exclude: ['node_modules/**', 'src/ui/**'],
+          testTimeout: 20_000, // las de cálculo tardan 1-2 s, y varias veces más con la máquina ocupada
+        },
       },
       {
         extends: true,

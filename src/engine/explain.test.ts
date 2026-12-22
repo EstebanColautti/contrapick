@@ -229,6 +229,9 @@ describe('winrate and note', () => {
     expect(off.cons.map((l) => flat(l.parts))).toEqual([
       'Casi no se juega en este rol, y ahí rinde peor', 'Mal matchup contra Zed',
     ]);
+    // De la que más pesa a la que menos, y jugar fuera de rol no saca a otra que pesa.
+    const small = explain({ candidate: cand([stat('base', -0.6), ...['1', '2', '3'].map((c, i) => stat('vs', -1 - i, c))]), meta, met: met() }, pickLimits(5));
+    expect(small.cons.map((l) => l.points)).toEqual([-3, -2, -1, -0.6]);
   });
 
   test('the frontline reason names who needs it, or who the team has to face', () => {

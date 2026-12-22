@@ -9,6 +9,12 @@ export function matches(meta: Meta, champ: ChampId, query: string): boolean {
   return normalize(meta.champions[champ]!.name).includes(normalize(query));
 }
 
+/** Qué tan buena es la coincidencia: 2 el nombre completo, 1 el comienzo, 0 en medio. "Vi" no debe dar Viktor. */
+export function matchRank(meta: Meta, champ: ChampId, query: string): number {
+  const [name, q] = [normalize(meta.champions[champ]!.name), normalize(query)];
+  return name === q ? 2 : name.startsWith(q) ? 1 : 0;
+}
+
 export function sortedByName(meta: Meta): ChampId[] {
   return Object.keys(meta.champions).sort((a, b) =>
     meta.champions[a]!.name.localeCompare(meta.champions[b]!.name, 'es'));
