@@ -2892,6 +2892,32 @@ button.slot-body:focus-visible::before {
   transform: rotate(45deg);
 }
 
+/* El número ocupa el lugar del rombo: los textos quedan alineados lleven o no puntos. */
+.reasons dd[class] {
+  padding-left: 48px;
+}
+
+.reasons dd[class]::before {
+  left: 14px;
+}
+
+.reasons dd.scored::before {
+  content: none;
+}
+
+.reasons .points {
+  position: absolute;
+  left: 0;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.points-note {
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
 .tone-good {
   --tone: var(--gold);
 }

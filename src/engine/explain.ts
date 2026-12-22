@@ -12,6 +12,7 @@ export interface Guide { plan: string; good: Tip[]; bad: Tip[] }
 export type Part = string | { ability: AbilityKey };
 export interface Line {
   parts: Part[];
+  points?: number; // lo que suma o resta a la nota, en puntos de winrate; sin ellos, es un consejo
   why?: string; // la frase que explica por qué pesa, solo en el pick
   key?: string; // solo en las razones genéricas (reglas), para no repetirlas en el ranking
 }
@@ -28,6 +29,7 @@ export interface Limits {
 }
 
 export const EXPLAIN_MIN = 0.3; // |points| mínimo para mencionar un factor
+const DECISIVE = 0.5; // |points| desde el que un factor le gana el lugar a un consejo en el pick
 export const LEAD_MIN = 4; // súbditos de ventaja que vale la pena nombrar
 /** Con nota baja se explica sobre todo lo que restó, también lo mediano. */
 export const pickLimits = (grade: number): Limits =>
@@ -65,8 +67,8 @@ export function resolve(text: string, who: string[]): Part[] {
     .filter((part) => part !== '');
 }
 
-const percent = (raw: number): string =>
-  (raw < 0 ? '-' : '+') + Math.abs(raw).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Los puntos que se muestran; nada si se redondean a 0,0. */
+const pointsOf = ({ points }: Factor): Pick<Line, 'points'> => (Math.abs(points) >= 0.05 ? { points } : {});
 
 /** Condición cuyos campeones nombra el texto de cada regla. */
 function ruleWho({ rule, dmg, points }: RuleHit): Condition | undefined {
@@ -103,7 +105,7 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean):
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
-  return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), percent(f.raw ?? 0), slight)] };
+  return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), slight)] };
 }
 
 /** En jungla el rival "de línea" es el otro jungla: se adapta el texto o se descarta si habla de la oleada. */
@@ -134,8 +136,8 @@ function sameAs({ rule, dmg }: RuleHit): Condition[] {
   }
 }
 
-// Alterna factores medidos y consejos, primero lo medido; las razones genéricas ya usadas solo entran si no hay otra cosa.
-function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>): Line[] {
+// Primero los `decisive` factores que más pesan; después alterna factores medidos y consejos; las razones genéricas ya usadas solo entran si no hay otra cosa.
+function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>, decisive: number): Line[] {
   const isUsed = (l: Line) => l.key !== undefined && used.has(l.key);
   const fresh = factors.filter((l) => !isUsed(l));
   const chosen = new Set<Line>();
@@ -143,6 +145,7 @@ function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>)
     const next = lines.find((l) => !chosen.has(l));
     if (next && chosen.size < limit) chosen.add(next);
   };
+  for (let i = 0; i < decisive; i++) takeFrom(fresh);
   for (let i = 0; i < limit; i++) {
     takeFrom(fresh);
     takeFrom(tips);
@@ -199,7 +202,8 @@ export function explain(
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const why = limits.why && role ? (f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
-      const { line, when } = reason(f);
+      const { line: told, when } = reason(f);
+      const line = { ...told, ...pointsOf(f) };
       // Un consejo del campeón contra ese rival ya trae su propio porqué.
       const full = why && !(f.kind !== 'rule' && f.kind !== 'syn' && when) ? { ...line, why } : line;
       if (when) tipWhen.set(full, when);
@@ -214,8 +218,8 @@ export function explain(
         // El medido va primero; el resto del grupo se mantiene para que el texto (escrito en plural) concuerde.
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ)];
         const line = tipLine(about, who);
-        const which = who.length > 1 ? ` ${f.kind === 'syn' ? 'con' : 'contra'} ${nameOf(meta, f.champ)}` : '';
-        return { line: { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] }, when: about.when };
+        const which = who.length > 1 ? [` (sobre todo ${f.kind === 'syn' ? 'con' : 'contra'} ${nameOf(meta, f.champ)})`] : [];
+        return { line: { parts: [...line.parts, ...which] }, when: about.when };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
       if (same) {
@@ -253,7 +257,8 @@ export function explain(
     if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && !leadOpposes) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
-    const chosen = choose(rest, reasons, limit, used);
+    const decisive = limits.why ? reasons.filter((l) => Math.abs(l.points ?? 0) >= DECISIVE).length : 0;
+    const chosen = choose(rest, reasons, limit, used, decisive);
     own ||= chosen.length > 0;
     return chosen;
   };
@@ -263,7 +268,7 @@ export function explain(
     // Primero las reglas que mueven poco la nota. La primera línea se mide por suma: solo falta si nadie aguanta.
     const small = tellable.filter((f) => f.hit && !isBig(f) && f.points > 0 === good && !(f.hit.rule === 'frontline' && !met.allyNoTank)
       && ![...lines, ...other].some((l) => tipWhen.has(l) && sameAs(f.hit!).includes(tipWhen.get(l)!)));
-    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), why: ruleWhy(f) })));
+    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), ...pointsOf(f), why: ruleWhy(f) })));
     const missing = goal - lines.length;
     if (missing <= 0) return;
     const extra = traitReasons({
@@ -274,13 +279,15 @@ export function explain(
     if (lines.length >= goal) return;
     const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.raw ?? 0) >= 0.1 && f.points > 0 === good
       && !textOf([...lines, ...other]).includes(nameOf(meta, f.champ)));
-    if (minor) lines.push(factorLine(minor, meta, met, true));
+    if (minor) lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor) });
   };
 
   const pros = side(guide?.good ?? [], true, limits.pros);
   const cons = side(guide?.bad ?? [], false, limits.cons, pros);
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
+  // De lo que más mueve la nota a lo que menos; los consejos, al final.
+  for (const lines of [pros, cons]) lines.sort((a, b) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0));
   // Cómo se juega en general solo aparece si no hay nada propio de este draft.
   const plan = guide && !own ? resolve(guide.plan, []) : null;
   const baseF = factors.find((f) => f.kind === 'base');
@@ -288,8 +295,7 @@ export function explain(
   // Solo cuenta en la nota fuera del rol: ahí es el motivo principal y va primero.
   if (baseF && baseF.points <= -OFF_ROLE_MIN) {
     own = true;
-    const text = lowSample ? OFF_ROLE_GUESS(percent(baseF.points).slice(1)) : OFF_ROLE_TEXT(percent(base));
-    cons.unshift({ parts: [text], ...(limits.why && { why: OFF_ROLE_WHY }) });
+    cons.unshift({ parts: [lowSample ? OFF_ROLE_GUESS : OFF_ROLE_TEXT], ...pointsOf(baseF), ...(limits.why && { why: OFF_ROLE_WHY }) });
     cons.splice(limits.cons);
   }
   const empty = !plan && !own;
