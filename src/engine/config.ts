@@ -1,4 +1,4 @@
-import type { ChampAttrs } from '../shared/types';
+import type { ChampAttrs, Role } from '../shared/types';
 import type { RuleId } from './rules';
 
 // lead: puntos de winrate por súbdito de ventaja a los 10 minutos. En 0 solo alimenta las explicaciones;
@@ -16,9 +16,12 @@ export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {
   frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.7, enemyShields: 0.5, enemyTanks: 0.5,
 };
 // Puntos de winrate que cuesta cada unidad de daño de un solo tipo por encima de `from`. Medido con 69 394 drafts
-// (45 ± 6 y 23 ± 6): lo físico concentrado cuesta más que lo mágico. Ajustada solo con 34 011 (40 y 11), predice
-// mejor los 35 383 siguientes que castigar desde el 75 % (ganancia 0,00059 ± 0,00013).
-export const DAMAGE_SKEW = { from: 0.6, phys: 45, magic: 23 } as const;
+// (43 ± 5 y 37 ± 8) y con el soporte a la mitad.
+export const DAMAGE_SKEW = { from: 0.6, phys: 43, magic: 37 } as const;
+// Cuánto cuenta cada rol en el reparto de daño; sin entrada vale 1. Un soporte hace cerca de la mitad del daño a
+// campeones que los demás. Contra contarlos a todos igual, gana 0,00028 ± 0,00008 en 35 383 drafts y 0,00031 ± 0,00017
+// en otros 10 061 que no se usaron para ajustar nada.
+export const DAMAGE_WEIGHT: Partial<Record<Role, number>> = { UTILITY: 0.5 };
 // Notas por punto de winrate de diferencia. Con 1,25, el campeón mediano del rol queda cerca de 2,4 y unos 5 por draft
 // pasan de 3,5.
 export const GRADE_SLOPE = 1.25;

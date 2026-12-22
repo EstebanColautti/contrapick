@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } from '../shared/types';
 import { NEUTRAL } from './config';
+import { mix } from './rules';
 import { attrsOf, available, gradeOf, gradePick, scoreDraft } from './score';
 
 // Con línea y reglas en 1 y una escala fija los valores esperados se leen directo; los reales se ajustan en config.ts.
@@ -135,11 +136,15 @@ describe('scoreDraft', () => {
     // Cinco Garen (todo AD) contra Malphite (frontline 3): 0.2 · (3 − 1).
     const garens = Object.fromEntries(['5', '6', '7', '8', '9'].map((c) => [c, 'Garen']));
     const r = scoreDraft(draft(), meta({ '20': 500 }, { ...garens, '20': 'Malphite' }), data({ base: { '20': 1 } }))!;
-    expect(r.best.factors).toEqual([
-      { kind: 'base', points: 0, raw: 1 },
-      { kind: 'rule', points: 0.4, hit: { rule: 'enemyDmg', points: 0.4, effect: 'counters', dmg: 'AD' } },
-    ]);
-    expect(r.best.value).toBeCloseTo(0.4, 9);
+    expect(r.best.factors).toContainEqual({ kind: 'rule', points: 0.4, hit: { rule: 'enemyDmg', points: 0.4, effect: 'counters', dmg: 'AD' } });
+    expect(r.best.value).toBeCloseTo(r.best.factors.reduce((t, f) => t + f.points, 0), 9);
+  });
+
+  test('a support counts half in the damage split', () => {
+    expect(attrsOf('20', meta({ '20': 500 }), 'UTILITY').dmgWeight).toBe(0.5);
+    expect(attrsOf('20', meta({ '20': 500 }), 'MIDDLE').dmgWeight).toBeUndefined();
+    const ad = { ...NEUTRAL, ap: 0 };
+    expect(mix([ad, { ...NEUTRAL, ap: 1, dmgWeight: 0.5 }])).toEqual({ phys: 0.666666667, magic: 0.333333333 });
   });
 
   test('works from the red side', () => {

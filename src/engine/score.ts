@@ -3,7 +3,7 @@ import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import {
-  ANSWER_CUTS, CEILING_SLOPE, DAMAGE_K, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, PERFECT_FIT, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
+  ANSWER_CUTS, CEILING_SLOPE, DAMAGE_K, DAMAGE_WEIGHT, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, PERFECT_FIT, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
@@ -54,7 +54,7 @@ const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) =
 export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
   const hand = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
   if (!role) return hand;
-  let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand };
+  let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand, dmgWeight: DAMAGE_WEIGHT[role] };
   const m = meta.damage?.[`${champ}|${role}`];
   if (m) {
     const t0 = TRUE_PRIOR[a.trueDamage];
