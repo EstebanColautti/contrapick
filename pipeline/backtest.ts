@@ -4,13 +4,17 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { RULE_WEIGHTS, WEIGHTS } from '../src/engine/config';
 import type { RuleId } from '../src/engine/rules';
-import { ROLES, type ChampId, type ChampInfo, type Meta } from '../src/shared/types';
+import { ROLES, type ChampId, type ChampInfo, type ItemCat, type Meta } from '../src/shared/types';
 import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
-import { decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
+import { fetchBuildItems, fetchItemCats } from './items';
+import { utcDate } from './parse';
+import { dateOf, decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
 import { buildPublished } from './stats';
 import { dot, FEATURES, features, LOGIT_PER_POINT, logistic, type Feature } from './validate';
 
 export const MIN_BACKTEST = 1000;
+// Una corrida deja a medias su última fecha: con menos drafts, un día no sirve de prueba.
+export const MIN_TEST_DAY = 5000;
 export const FOLDS = 5;
 export const MAX_CALIB = 150_000; // con 60 días serían ~1.8 M drafts: solo los más nuevos
 const DAY_MS = 86_400_000;
@@ -19,7 +23,7 @@ const DAY_MS = 86_400_000;
 export interface Blocks { calib: DraftRow[]; calibCounts: Counts[]; test: DraftRow[]; testCounts: Counts }
 type CountsOf = (s: State, until: string) => Counts;
 
-const dayBefore = (d: string): string => new Date(Date.parse(d) - DAY_MS).toISOString().slice(0, 10);
+const dayBefore = (d: string): string => utcDate(Date.parse(d) - DAY_MS);
 // `until` queda afuera: solo lo que se sabía antes de ese bloque.
 const lastWindow: CountsOf = (s, until) => windowCounts(s, dayBefore(until), WINDOW_DAYS);
 
@@ -48,19 +52,23 @@ function without(c: Counts, rows: DraftRow[]): Counts {
 }
 
 /**
- * Prueba: los drafts de los últimos `days` días con drafts. Calibración: los drafts de los WINDOW_DAYS
+ * Prueba: los drafts de los últimos `days` días con al menos `minDay`. Calibración: los drafts de los WINDOW_DAYS
  * anteriores (los únicos que están en testCounts), con validación cruzada por pliegues para que ningún
  * draft vea conteos que lo incluyan.
  */
-export function splitByTime(s: State, days: number, countsOf: CountsOf = lastWindow, maxCalib = MAX_CALIB): Blocks {
-  const withDrafts = Object.keys(s.days).filter((d) => s.days[d]!.drafts?.length).sort();
-  const testDays = withDrafts.slice(-days);
+export function splitByTime(s: State, days: number, minDay = MIN_TEST_DAY, countsOf: CountsOf = lastWindow, maxCalib = MAX_CALIB): Blocks {
+  const drafts: Record<string, string[]> = {}; // por fecha, con todos sus parches
+  for (const key of Object.keys(s.days).sort()) {
+    drafts[dateOf(key)] = [...(drafts[dateOf(key)] ?? []), ...(s.days[key]!.drafts ?? [])];
+  }
+  const dates = Object.keys(drafts);
+  const testDays = dates.filter((d) => drafts[d]!.length >= minDay).slice(-days);
   if (testDays.length === 0) return { calib: [], calibCounts: [], test: [], testCounts: emptyCounts() };
   const rows = (ds: string[]) =>
-    ds.flatMap((d) => s.days[d]!.drafts!.map(decodeDraft)).filter((r): r is DraftRow => r !== null);
+    ds.flatMap((d) => drafts[d]!.map(decodeDraft)).filter((r): r is DraftRow => r !== null);
   const first = testDays[0]!;
-  const since = new Date(Date.parse(first) - WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
-  const calib = rows(withDrafts.slice(0, -days).filter((d) => d >= since)).slice(-maxCalib);
+  const since = utcDate(Date.parse(first) - WINDOW_DAYS * DAY_MS);
+  const calib = rows(dates.filter((d) => d >= since && d < first)).slice(-maxCalib);
   const testCounts = countsOf(s, first);
   const calibCounts = Array.from({ length: FOLDS }, (_, f) => without(testCounts, calib.filter((_, i) => i % FOLDS === f)));
   return { calib, calibCounts, test: rows(testDays), testCounts };
@@ -104,16 +112,19 @@ export function proposeWeights(r: Pick<BacktestResult, 'fitted' | 'scale'>, curr
 export function backtest(
   s: State,
   champions: Record<ChampId, ChampInfo>,
-  opts: { days?: number; weights?: Partial<Record<Feature, number>>; countsOf?: CountsOf; propose?: boolean } = {},
+  // Obligatorios: sin ellos las reglas de curación, escudos y tanques no son las que usa el sitio.
+  cats: Record<string, ItemCat[]>,
+  items: NonNullable<Meta['items']>,
+  opts: { days?: number; minDay?: number; weights?: Partial<Record<Feature, number>>; countsOf?: CountsOf; propose?: boolean } = {},
 ): BacktestResult | null {
-  const { days = 1, weights = {}, countsOf, propose = false } = opts;
-  const blocks = splitByTime(s, days, countsOf);
+  const { days = 1, minDay, weights = {}, countsOf, propose = false } = opts;
+  const blocks = splitByTime(s, days, minDay, countsOf);
   const known = (d: DraftRow) => [d.blue, d.red].every((t) => ROLES.every((r) => Object.hasOwn(champions, t[r])));
   const calibIdx = [...blocks.calib.keys()].filter((i) => known(blocks.calib[i]!));
   const test = blocks.test.filter(known);
   if (test.length < MIN_BACKTEST || calibIdx.length < MIN_BACKTEST) return null;
 
-  const published = (c: Counts) => buildPublished(c, champions, '', '');
+  const published = (c: Counts) => buildPublished(c, champions, '', '', cats, items);
   const folds = blocks.calibCounts.map(published);
   const xc = calibIdx.map((i) => {
     const { roles, meta } = folds[i % FOLDS]!;
@@ -186,7 +197,7 @@ function interceptFit(offset: number[], y: boolean[]): number {
 }
 
 export function backtestLines(r: BacktestResult | null): string[] {
-  if (!r) return [`Sin validación por tiempo: menos de ${MIN_BACKTEST} drafts de prueba o de calibración.`];
+  if (!r) return [`Sin validación por tiempo: ningún día con ${MIN_TEST_DAY} drafts o menos de ${MIN_BACKTEST} de calibración.`];
   const f = (x: number) => x.toFixed(5);
   return [
     `Validación por tiempo con ${r.n} drafts de prueba (pendiente 1: exacto; 0: no predice)`,
@@ -229,7 +240,8 @@ async function cli(argv: string[]): Promise<void> {
   const days = Number(values.days);
   if (!Number.isInteger(days) || days < 1) throw new Error('--days debe ser un entero mayor que 0');
   const { champions } = JSON.parse(await readFile(values.meta, 'utf8')) as Meta;
-  console.log(backtestLines(backtest(await loadState(values.state), champions, { days, propose: values.propose })).join('\n'));
+  const [cats, items] = await Promise.all([fetchItemCats(), fetchBuildItems()]);
+  console.log(backtestLines(backtest(await loadState(values.state), champions, cats, items, { days, propose: values.propose })).join('\n'));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
