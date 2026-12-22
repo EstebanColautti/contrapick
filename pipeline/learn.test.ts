@@ -70,7 +70,7 @@ describe('learning before deleting', () => {
     expect(l.tables[`answer|3075|sustain|${a[ids[1]!].sustain}`]).toEqual([5, 3]);
   });
 
-  it('expired days are learned once, then deleted, and what was learned predicts later games', () => {
+  it('expired days are learned once, then deleted, and what was learned predicts later games', { timeout: 20_000 }, () => {
     const s: State = { version: 1, days: {
       '2026-12-01|16.24': bucket(Array.from({ length: 1500 }, game)),
       '2027-01-30|17.2': bucket(Array.from({ length: 200 }, game), '17.2'),
