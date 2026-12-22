@@ -761,7 +761,7 @@ h1:focus {
 .custom .team {
   display: grid;
   grid-area: auto;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 206px; /* 5 bans de 38 px y sus huecos: con `auto`, Safari mide otro ancho */
   align-items: center;
   gap: 8px 12px;
 }
@@ -1898,24 +1898,16 @@ button.slot-body:focus-visible::before {
 }
 
 @media (min-width: 600px) and (max-width: 899px) {
-  .slot-body {
-    flex-direction: row;
-    align-items: center;
-  }
-
   .slot-portrait {
-    flex: none;
-    width: 72px;
     height: 72px;
   }
 
   .slot-player .slot-portrait {
-    width: 84px;
     height: 84px;
   }
 
   .slot-text {
-    padding: 4px 8px;
+    padding: 4px 8px 6px;
   }
 
   .slot-name {
@@ -3502,5 +3494,34 @@ button.slot-body:focus-visible::before {
 
   .strip-team li {
     width: 28px;
+  }
+}
+
+@media (max-width: 350px) {
+  .topbar {
+    gap: 4px;
+  }
+
+  .topbar nav button {
+    padding: 0 5px;
+    font-size: var(--t-sm);
+  }
+
+  .custom-tools {
+    gap: 10px;
+    font-size: var(--t-sm);
+    white-space: nowrap;
+  }
+
+  .custom-tools button {
+    font-size: inherit;
+  }
+
+  .custom-tools .secondary {
+    padding: 0 12px;
+  }
+
+  .strip-team li {
+    width: 25px;
   }
 }
