@@ -27,13 +27,22 @@ describe('state', () => {
     expect(s.days['2026-12-04']!.seen).toEqual(['a']);
   });
 
-  it('prune drops `answer` after 14 days and keeps the other counts', () => {
-    const v = day(5, []);
-    v.counts.answer = { '1|TOP|3075|2': [3, 1] };
-    v.counts.item = { '1|TOP|3075': [3, 1] };
-    const p = pruneState({ version: 1, days: { '2026-12-04': v, '2026-12-05': v } }, '2026-12-18');
-    expect(p.days['2026-12-04']!.counts).toEqual({ ...v.counts, answer: {} });
-    expect(p.days['2026-12-05']!.counts).toEqual(v.counts);
+  it('prune joins `answer` and `build` by patch after 14 days, without touching the input or counting twice', () => {
+    const v = (patch: string) => {
+      const d = day(5, []);
+      Object.assign(d.counts, { patch, answer: { '1|TOP|3075|2': [3, 1] }, build: { '1|TOP|3047-3075-3065': [2, 1] }, item: { '1|TOP|3075': [3, 1] } });
+      return d;
+    };
+    const s: State = { version: 1, days: { '2026-12-04|16.24': v('16.24'), '2026-12-02|16.23': v('16.23'), '2026-12-03|16.24': v('16.24'), '2026-12-05|16.24': v('16.24') } };
+    const before = structuredClone(s);
+    const p = pruneState(s, '2026-12-18');
+    expect(s).toEqual(before);
+    expect(p.days['2026-12-02|16.23']!.counts).toEqual(v('16.23').counts);
+    expect(p.days['2026-12-03|16.24']!.counts).toMatchObject({ answer: { '1|TOP|3075|2': [6, 2] }, build: { '1|TOP|3047-3075-3065': [4, 2] }, item: { '1|TOP|3075': [3, 1] } });
+    expect(p.days['2026-12-04|16.24']!.counts).toMatchObject({ answer: {}, build: {}, item: { '1|TOP|3075': [3, 1] } });
+    expect(p.days['2026-12-04|16.24']!.counts.answer).toEqual({});
+    expect(p.days['2026-12-05|16.24']!.counts).toEqual(v('16.24').counts);
+    expect(pruneState(p, '2026-12-18')).toEqual(p);
   });
 
   it('prune drops days after today', () => {

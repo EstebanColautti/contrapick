@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/match.json';
-import { parseMatch, PERF_STATS } from './parse';
+import { ECON_STATS, parseMatch, PERF_STATS } from './parse';
 
 const clone = () => structuredClone(fixture);
 
@@ -57,6 +57,30 @@ describe('parseMatch', () => {
     expect(m.players!.red.MIDDLE).toEqual({ items: [3075, 1001], perf: PERF_STATS.map((k) => (k === 'effectiveHealAndShielding' ? 2 : 1)) });
     delete d.info.participants[3].totalHeal;
     expect(parseMatch(d)).not.toHaveProperty('players');
+  });
+
+  it('reads the full rune page, the economy and the team objectives, each one optional', () => {
+    const d: Record<string, any> = clone();
+    for (const p of d.info.participants) {
+      Object.assign(p, Object.fromEntries(ECON_STATS.map((k, i) => [k, i])), {
+        summoner1Id: 4, summoner2Id: 12,
+        perks: { statPerks: { defense: 5001, flex: 5008, offense: 5005 }, styles: [
+          { description: 'primaryStyle', style: 8000, selections: [8010, 9111, 9104, 8299].map((perk) => ({ perk })) },
+          { description: 'subStyle', style: 8400, selections: [{ perk: 8451 }, { perk: 8444 }] },
+        ] },
+      });
+    }
+    for (const t of d.info.teams) t.objectives = { dragon: { first: t.teamId === 100, kills: 3 } };
+    const m = parseMatch(d)!;
+    expect(m.setup!.red.TOP).toMatchObject({ page: '8010-9111-9104-8299-8444-8451', shards: '5005-5008-5001' });
+    expect(m.econ!.blue.TOP).toEqual(ECON_STATS.map((_, i) => i));
+    expect(m.objectives).toEqual({ blue: { dragon: { first: true, kills: 3 } }, red: { dragon: { first: false, kills: 3 } } });
+    delete d.info.participants[0].goldEarned;
+    delete d.info.teams[0].objectives;
+    const less = parseMatch(d)!;
+    expect(less).not.toHaveProperty('econ');
+    expect(less).not.toHaveProperty('objectives');
+    expect(less.setup).toEqual(m.setup);
   });
 
   it('reads the keystone, the secondary tree and the spells whatever key they are on', () => {

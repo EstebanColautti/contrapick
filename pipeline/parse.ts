@@ -14,6 +14,8 @@ export interface ParsedMatch {
   jungle?: { blue: JungleProfile; red: JungleProfile }; // falta si Riot no da los datos
   players?: { blue: Record<Role, Player>; red: Record<Role, Player> }; // falta si Riot no da los datos
   setup?: { blue: Record<Role, Setup>; red: Record<Role, Setup> }; // falta si Riot no da los datos
+  econ?: { blue: Record<Role, number[]>; red: Record<Role, number[]> }; // totales en el orden de ECON_STATS; falta si Riot no da los datos
+  objectives?: { blue: Objectives; red: Objectives }; // falta si Riot no da los datos
 }
 
 /** Lo que armó y lo que hizo un jugador; `perf` sigue el orden de PERF_STATS, por minuto. */
@@ -22,14 +24,26 @@ interface Player { items: number[]; perf: number[] }
 /** Con qué entró a la partida, en ids de Riot. */
 interface Setup {
   runes: string; // `${runa clave}|${árbol secundario}`
+  page?: string; // las seis runas: las 4 del árbol principal y las 2 del secundario, estas de menor a mayor id
+  shards?: string; // fragmentos: ofensivo, flexible y defensivo
   spells: string; // los dos hechizos de menor a mayor id: la tecla en que van no importa
 }
+
+/** Por objetivo de Riot (dragon, baron, tower, champion...): cuántos hizo el equipo y si hizo el primero. */
+export type Objectives = Record<string, { kills: number; first: boolean }>;
 
 // Escudos propios no vienen aparte: entran en damageSelfMitigated.
 export const PERF_STATS = [
   'totalHeal', 'totalHealsOnTeammates', 'totalDamageShieldedOnTeammates', 'effectiveHealAndShielding',
   'damageSelfMitigated', 'totalDamageTaken', 'physicalDamageDealtToChampions', 'magicDamageDealtToChampions',
   'trueDamageDealtToChampions', 'timeCCingOthers',
+] as const;
+
+// Los totales guardados son sumas por posición: si cambia esta lista, los estados viejos dejan de encajar.
+export const ECON_STATS = [
+  'goldEarned', 'totalMinionsKilled', 'neutralMinionsKilled', 'visionScore', 'wardsPlaced', 'wardsKilled',
+  'detectorWardsPlaced', 'kills', 'deaths', 'assists', 'champLevel', 'damageDealtToTurrets',
+  'damageDealtToObjectives', 'totalTimeSpentDead',
 ] as const;
 
 const MIN_SECONDS = 900;
@@ -74,7 +88,39 @@ function parseSetup(p: Record<string, unknown>): Setup | null {
   const spells = [p.summoner1Id, p.summoner2Id];
   // Riot pone 0 cuando el jugador no eligió.
   if (![keystone, second, ...spells].every((v) => Number.isInteger(v) && (v as number) > 0)) return null;
-  return { runes: `${keystone}|${second}`, spells: (spells as number[]).sort((a, b) => a - b).join('|') };
+  return { runes: `${keystone}|${second}`, ...parsePage(p), spells: (spells as number[]).sort((a, b) => a - b).join('|') };
+}
+
+function parsePage(p: Record<string, unknown>): Pick<Setup, 'page' | 'shards'> {
+  const perks = isObj(p.perks) ? p.perks : {};
+  const styles = Array.isArray(perks.styles) ? perks.styles.filter(isObj) : [];
+  const runesOf = (description: string): unknown[] => {
+    const s = styles.find((x) => x.description === description)?.selections;
+    return Array.isArray(s) ? s.map((x) => (isObj(x) ? x.perk : undefined)) : [];
+  };
+  const valid = (ids: unknown[], n: number): ids is number[] => ids.length === n && ids.every((v) => Number.isInteger(v) && (v as number) > 0);
+  const main = runesOf('primaryStyle');
+  const second = runesOf('subStyle');
+  const stat = isObj(perks.statPerks) ? perks.statPerks : {};
+  const shards = [stat.offense, stat.flex, stat.defense];
+  return {
+    ...(valid(main, 4) && valid(second, 2) && { page: [...main, ...second.sort((a, b) => a - b)].join('-') }),
+    ...(valid(shards, 3) && { shards: shards.join('-') }),
+  };
+}
+
+function parseEcon(p: Record<string, unknown>): number[] | null {
+  const v = ECON_STATS.map((k) => p[k]);
+  return v.every((x): x is number => typeof x === 'number' && Number.isFinite(x)) ? v : null;
+}
+
+function parseObjectives(t: Record<string, unknown>): Objectives | null {
+  if (!isObj(t.objectives)) return null;
+  const out: Objectives = {};
+  for (const [name, o] of Object.entries(t.objectives)) {
+    if (isObj(o) && Number.isInteger(o.kills) && typeof o.first === 'boolean') out[name] = { kills: o.kills as number, first: o.first };
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 function leadOf(early: Record<'blue' | 'red', Partial<Record<Role, number>>>): Record<Role, number> | null {
@@ -105,6 +151,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
   const jungle: { blue?: JungleProfile | null; red?: JungleProfile | null } = {};
   const players: { blue: Partial<Record<Role, Player | null>>; red: Partial<Record<Role, Player | null>> } = { blue: {}, red: {} };
   const setup: { blue: Partial<Record<Role, Setup | null>>; red: Partial<Record<Role, Setup | null>> } = { blue: {}, red: {} };
+  const econ: { blue: Partial<Record<Role, number[] | null>>; red: Partial<Record<Role, number[] | null>> } = { blue: {}, red: {} };
   let blueWin: boolean | undefined;
   for (const p of participants) {
     if (!isObj(p) || !isRole(p.teamPosition) || typeof p.win !== 'boolean') return null;
@@ -116,6 +163,7 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     if (p.teamPosition === 'JUNGLE') jungle[p.teamId === 100 ? 'blue' : 'red'] = parseJungle(p);
     players[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parsePlayer(p, seconds / 60);
     setup[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parseSetup(p);
+    econ[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = parseEcon(p);
     const c = isObj(p.challenges) ? p.challenges : {};
     const cs = p.teamPosition === 'JUNGLE' ? c.jungleCsBefore10Minutes : c.laneMinionsFirst10Minutes;
     if (typeof cs === 'number' && Number.isFinite(cs)) early[p.teamId === 100 ? 'blue' : 'red'][p.teamPosition] = cs;
@@ -123,9 +171,11 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
   }
   if (!ROLES.every((r) => blue[r] && red[r]) || blueWin === undefined) return null;
 
+  const objectives: { blue?: Objectives | null; red?: Objectives | null } = {};
   const bans = new Set<ChampId>();
   for (const t of teams) {
     if (!isObj(t) || !Array.isArray(t.bans)) return null;
+    if (t.teamId === 100 || t.teamId === 200) objectives[t.teamId === 100 ? 'blue' : 'red'] = parseObjectives(t);
     for (const b of t.bans) {
       if (!isObj(b) || !Number.isInteger(b.championId)) return null;
       if ((b.championId as number) > 0) bans.add(String(b.championId));
@@ -149,5 +199,9 @@ export function parseMatch(dto: unknown): ParsedMatch | null {
     ...(ROLES.every((r) => setup.blue[r] && setup.red[r]) && {
       setup: setup as { blue: Record<Role, Setup>; red: Record<Role, Setup> },
     }),
+    ...(ROLES.every((r) => econ.blue[r] && econ.red[r]) && {
+      econ: econ as { blue: Record<Role, number[]>; red: Record<Role, number[]> },
+    }),
+    ...(objectives.blue && objectives.red && { objectives: { blue: objectives.blue, red: objectives.red } }),
   };
 }
