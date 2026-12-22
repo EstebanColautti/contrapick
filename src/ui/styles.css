@@ -2534,10 +2534,9 @@ button.slot-body:focus-visible::before {
 
 .name-icon img {
   display: inline-block;
-  width: 1.3em;
-  height: 1.3em;
-  margin-right: 0.28em;
-  vertical-align: -0.28em;
+  width: 1.6em;
+  height: 1.6em;
+  vertical-align: -0.45em;
 }
 
 .item-tips .why {
