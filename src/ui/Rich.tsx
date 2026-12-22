@@ -26,7 +26,7 @@ function finder(meta: Meta) {
 }
 const statOf = (word: string): Stat => TERMS.find(([, t]) => new RegExp(`^(${t})$`, 'u').test(word))![0];
 
-/** Texto con iconos de habilidades, campeones y estadísticas; cada campeón o estadística, una vez por texto. */
+/** Texto con iconos: el del campeón reemplaza a su nombre; el de una estadística va delante, una vez por texto. */
 export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ: ChampId }) {
   // Un ícono puede quedar separado de la coma o el paréntesis que lo toca: cada palabra con íconos va en un bloque sin cortes.
   const words: { nodes: ReactNode[]; hasIcon: boolean }[] = [{ nodes: [], hasIcon: false }];
@@ -39,19 +39,23 @@ export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ:
     else if (t) words.at(-1)!.nodes.push(t);
   });
   const { find, ids } = finder(meta);
-  const seen = new Set<string>();
+  const seen = new Set<Stat>();
   for (const part of parts) {
     if (typeof part !== 'string') {
       icon(<AbilityIcon key={words.at(-1)!.nodes.length} meta={meta} champ={champ} ability={part.ability} />);
       continue;
     }
     part.replaceAll(' %', '\u00a0%').split(find).forEach((text, i) => {
-      const who = ids.get(text);
-      const id = i % 2 === 1 ? who ?? statOf(text) : null;
-      if (id && !seen.has(id)) {
-        seen.add(id);
-        const key = words.at(-1)!.nodes.length;
-        icon(who ? <span key={key} className="name-icon"><ChampImage meta={meta} champ={who} /></span> : <StatIcon key={key} stat={statOf(text)} />);
+      const key = words.at(-1)!.nodes.length;
+      const who = i % 2 === 1 ? ids.get(text) : undefined;
+      if (who) {
+        icon(<span key={key} className="name-icon"><ChampImage meta={meta} champ={who} label={text} /></span>);
+        return;
+      }
+      const stat = i % 2 === 1 ? statOf(text) : undefined;
+      if (stat && !seen.has(stat)) {
+        seen.add(stat);
+        icon(<StatIcon key={key} stat={stat} />);
       }
       write(text);
     });
