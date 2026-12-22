@@ -41,16 +41,18 @@ const ITEMS = {
   '1120': { ...SR, description: '', tags: ['Armor'], from: undefined },
   '3042': { ...SR, description: '', tags: ['Armor'], gold: { purchasable: false } },
   '223075': { ...SR, description: '', tags: ['Armor'] },
-  '3076': { ...SR, description: '', tags: ['Armor'], maps: { 11: false } },
+  '3076': { ...SR, description: '40% Wounds', tags: ['Armor'], into: ['3075'] },
+  '1031': { ...SR, description: '', tags: ['Armor'], maps: { 11: false } },
 };
 
-it('recommends only finished items that really answer the threat', () => {
+it('recommends finished items that really answer the threat, and the cheap anti-heal', () => {
   expect(buildItems({ data: ITEMS })).toEqual({
     '3036': ['armorPen'],
     '3071': ['armorPen'],
     '3302': ['armorPen', 'magicPen'],
     '8010': ['magicPen'],
     '3075': ['antiHeal', 'armor'],
+    '3076': ['antiHeal'],
   });
 });
 

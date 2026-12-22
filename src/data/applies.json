@@ -1,12 +1,19 @@
 {
-  "Akshan": ["Q", "area"], "Ambessa": ["QE", "area"], "Aphelios": ["R", "area"], "Ashe": ["W", "area"],
-  "Brand": ["WR", "area"], "Caitlyn": ["Q", "far"], "Gangplank": ["E", "area"], "Garen": ["E", "area"],
-  "Graves": ["QR", "area"], "Heimerdinger": ["Q", "repeat"], "JarvanIV": ["Q", "area"], "Jayce": ["Q", "far"],
-  "Jhin": ["WR", "far"], "Karthus": ["ER", "area"], "Kayn": ["QW", "area"], "Khazix": ["W", "far"],
-  "Kindred": ["Q", "area"], "Kled": ["E", "area"], "Malzahar": ["E", "repeat"], "MissFortune": ["R", "area"],
-  "MonkeyKing": ["R", "area"], "Naafiri": ["Q", "far"], "Nilah": ["Q", "area"], "Nocturne": ["Q", "far"],
+  "Ahri": ["Q", "area"], "Akshan": ["Q", "area"], "Ambessa": ["QE", "area"], "Anivia": ["R", "area"],
+  "Annie": ["WR", "area"], "Aphelios": ["R", "area"], "Ashe": ["W", "area"], "AurelionSol": ["QE", "area"],
+  "Brand": ["WR", "area"], "Caitlyn": ["Q", "far"], "Cassiopeia": ["Q", "area"], "Fiddlesticks": ["WR", "area"],
+  "Gangplank": ["E", "area"], "Garen": ["E", "area"], "Gragas": ["Q", "area"], "Graves": ["QR", "area"],
+  "Gwen": ["Q", "area"], "Heimerdinger": ["Q", "repeat"], "Hwei": ["QE", "far"], "JarvanIV": ["Q", "area"],
+  "Jayce": ["Q", "far"], "Jhin": ["WR", "far"], "Karma": ["Q", "area"], "Karthus": ["ER", "area"],
+  "Kayn": ["QW", "area"], "Kennen": ["WR", "area"], "Khazix": ["W", "far"], "Kindred": ["Q", "area"],
+  "Kled": ["E", "area"], "Lillia": ["Q", "area"], "Lissandra": ["Q", "area"], "Lux": ["E", "area"],
+  "Malzahar": ["E", "repeat"], "MissFortune": ["R", "area"], "MonkeyKing": ["R", "area"], "Morgana": ["W", "area"],
+  "Naafiri": ["Q", "far"], "Neeko": ["Q", "area"], "Nilah": ["Q", "area"], "Nocturne": ["Q", "far"],
   "Olaf": ["Q", "area"], "Pantheon": ["Q", "far"], "Qiyana": ["QR", "area"], "Quinn": ["Q", "area"],
-  "Rengar": ["E", "far"], "Senna": ["QR", "far"], "Sivir": ["QW", "area"], "Talon": ["WR", "area"],
-  "Tryndamere": ["", "attacks"], "Vi": ["QE", "area"], "Viego": ["", "attacks"], "Yone": ["Q", "area"],
-  "Zed": ["QE", "far"], "Zeri": ["Q", "repeat"], "Ziggs": ["QR", "far"], "Zilean": ["Q", "area"]
+  "Rengar": ["E", "far"], "Rumble": ["QR", "area"], "Senna": ["QR", "far"], "Seraphine": ["QE", "area"],
+  "Sivir": ["QW", "area"], "Swain": ["QR", "area"], "Taliyah": ["QE", "area"], "Talon": ["WR", "area"],
+  "Teemo": ["E", "repeat"], "Tryndamere": ["", "attacks"], "Velkoz": ["QW", "far"], "Vi": ["QE", "area"],
+  "Viego": ["", "attacks"], "Viktor": ["E", "area"], "Vladimir": ["E", "area"], "Xerath": ["QW", "far"],
+  "Yone": ["Q", "area"], "Zed": ["QE", "far"], "Zeri": ["Q", "repeat"], "Ziggs": ["QR", "far"],
+  "Zilean": ["Q", "area"], "Zyra": ["QE", "area"]
 }

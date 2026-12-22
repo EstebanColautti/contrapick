@@ -2,7 +2,7 @@ import type { ChampId, ItemCat, Meta, Role } from '../shared/types';
 import { ad, ap, tank } from './conditions';
 import { blockable, dmgType, mix, sum } from './rules';
 import { attrsOf } from './score';
-import { answerTo, attackHealing, levelOf, need, sourcesOf, THORNMAIL, type Answer, type Source } from './threats';
+import { answerTo, attackHealing, levelOf, need, sourcesOf, thornsOf, type Answer, type Source } from './threats';
 
 export interface BuildTip extends Answer {
   cats: ItemCat[]; // a qué responde en este draft; sin `item`, el campeón lo trae en su kit
@@ -40,9 +40,9 @@ export function buildTips(champ: ChampId, role: Role, enemies: [Role, ChampId][]
   };
   const levels = (effect: 'heal' | 'shield') => (c: ChampId, r: Role) => levelOf(sourcesOf(c, r, meta, effect));
   const cut = answerTo(champ, role, meta, 'antiHeal');
-  const thorns = builds.find(([i]) => i === THORNMAIL);
+  const thorns = thornsOf(champ, role, meta);
   if (!cut && thorns && tank(own)) {
-    sustained('heal', (c, r) => attackHealing(c, r, meta), 'antiHeal', { item: THORNMAIL, rate: thorns[1] });
+    sustained('heal', (c, r) => attackHealing(c, r, meta), 'antiHeal', thorns);
   } else sustained('heal', levels('heal'), 'antiHeal', cut);
   sustained('shield', levels('shield'), 'shieldBreak', answerTo(champ, role, meta, 'shieldBreak'));
 

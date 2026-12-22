@@ -13,6 +13,7 @@ const PHASE_K = 500; // empirical Bayes con 5126 partidas (2026-12-21): la difer
 const DAMAGE_MIN_GAMES = 20;
 const KIT_MIN_GAMES = 20;
 const BUILD_MIN_RATE = 0.1; // con menos, no es algo que el campeón arme
+const CUT_MIN_RATE = 0.05; // los cortacuras solo se arman si toca, y los baratos se mejoran o se venden antes del final
 const HEAVY = 0.8; // percentil desde el que un rival "cura mucho" o "escuda mucho"
 const VS_MIN_GAMES = 10; // el motor suaviza el resto hacia los atributos
 export const K_RANGE: [number, number] = [100, 20_000];
@@ -305,7 +306,7 @@ function addBuilds(kit: Record<string, Kit>, c: Counts, items: NonNullable<Meta[
     const i = key.lastIndexOf('|');
     const item = key.slice(i + 1);
     const k = kit[key.slice(0, i)];
-    if (!k || !items[item] || g / k.games < BUILD_MIN_RATE) continue;
+    if (!k || !items[item] || g / k.games < (items[item].cats.includes('antiHeal') ? CUT_MIN_RATE : BUILD_MIN_RATE)) continue;
     (k.builds ??= {})[item] = round2(Math.min(1, g / k.games));
     used.add(item);
   }

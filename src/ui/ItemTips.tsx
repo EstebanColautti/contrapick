@@ -62,7 +62,7 @@ export function ItemTips({ tips, meta, champ }: { tips: BuildTip[]; meta: Meta; 
                   </p>
                 )}
                 <p className="why"><Rich parts={[(item && UI.items.byItem[item]) || UI.items.byCat[cats[0]!]!, ...how]} meta={meta} champ={champ} /></p>
-                {item && <p className="item-rate">{UI.items.rate(Math.round(rate * 100)).replace(' %', '\u00a0%')}</p>}
+                {item && <p className="item-rate">{UI.items.rate(Math.round(rate * 100), cats.includes('antiHeal')).replace(' %', '\u00a0%')}</p>}
               </div>
             </li>
           );

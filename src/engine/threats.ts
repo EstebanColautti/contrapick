@@ -1,4 +1,5 @@
 import appliesData from '../data/applies.json';
+import attributesData from '../data/attributes.json';
 import threatsData from '../data/threats.json';
 import type { AbilityKey, ChampId, ItemCat, Meta, Role } from '../shared/types';
 
@@ -11,13 +12,16 @@ export type Source = { effect: Effect; level: number } & ({ keys: AbilityKey[]; 
 const KITS = threatsData as unknown as Record<Effect, Record<string, [string, 'self' | 'team', number] | undefined>>;
 // Con qué aplica cada campeón un cortacuras o cortaescudos. Quien no está no lo aplica bien, aunque lo arme.
 const APPLIES = appliesData as unknown as Record<string, [string, How] | undefined>;
+const AP_SHARE = attributesData as unknown as Record<string, { ap: number } | undefined>;
 const INNATE: Partial<Record<ItemCat, Record<string, AbilityKey | undefined>>> = {
   antiHeal: { Katarina: 'R', Singed: 'R', Varus: 'E' },
   shieldBreak: { Blitzcrank: 'R', Rell: 'Q', Renekton: 'W' },
 };
 
-// La Cota de Espinas solo hiere a quien da ataques básicos: contra quien cura con hechizos no hace nada.
-export const THORNMAIL = '3075';
+// La Cota de Espinas y su Vesta solo hieren a quien da ataques básicos: contra quien cura con hechizos no hacen nada.
+const THORNS = new Set(['3075', '3076']);
+// El Orbe del Olvido y el Morellonomicón solo cortan con daño mágico; los demás, con daño físico.
+const MAGIC_CUTS = new Set(['3916', '3165']);
 const ATTACK_HEALERS = new Set([
   'Belveth', 'Briar', 'Fiora', 'Gwen', 'Irelia', 'MasterYi', 'Nasus', 'Nilah', 'Olaf', 'Renekton', 'Trundle', 'Udyr', 'Viego', 'Volibear',
   'Warwick', 'XinZhao', 'Yorick', 'Zaahen',
@@ -53,14 +57,23 @@ export const need = (levels: number[]): number =>
   Math.max(levels.filter((l) => l >= 2).reduce((a, b) => a + b, 0) / 4, Math.max(0, ...levels) / 3);
 
 export interface Answer { item?: string; rate: number; use?: { keys: AbilityKey[]; how?: How } }
-/** Cómo responde el campeón a curación o escudos: con su kit o con el ítem que arma y sabe aplicar. Sin la Cota de Espinas. */
+/** El ítem que más arma de esos y en cuántas partidas lleva alguno: el barato se convierte en el caro, así que no coinciden. */
+function anyOf(builds: [string, number][], fits: (item: string) => boolean): { item: string; rate: number } | null {
+  const own = builds.filter(([i]) => fits(i));
+  return own[0] ? { item: own[0][0], rate: Math.min(1, own.reduce((t, [, r]) => t + r, 0)) } : null;
+}
+export const thornsOf = (champ: ChampId, role: Role, meta: Meta) => anyOf(buildsOf(champ, role, meta), (i) => THORNS.has(i));
+
+/** Cómo responde el campeón a curación o escudos: con su kit o con el ítem que arma y sabe aplicar. Sin contar las espinas. */
 export function answerTo(champ: ChampId, role: Role, meta: Meta, cat: 'antiHeal' | 'shieldBreak'): Answer | null {
   const id = idOf(champ, meta);
   const own = INNATE[cat]![id];
   if (own) return { rate: INNATE_RATE, use: { keys: [own] } };
   const use = APPLIES[id];
-  const item = use && buildsOf(champ, role, meta).find(([i]) => i !== THORNMAIL && has(meta, i, cat));
-  return item ? { item: item[0], rate: item[1], use: { keys: [...use![0]] as AbilityKey[], how: use![1] } } : null;
+  const magic = (AP_SHARE[id]?.ap ?? 0) >= 0.5;
+  const item = use && anyOf(buildsOf(champ, role, meta), (i) =>
+    has(meta, i, cat) && !THORNS.has(i) && (cat !== 'antiHeal' || MAGIC_CUTS.has(i) === magic));
+  return item ? { ...item, use: { keys: [...use![0]] as AbilityKey[], how: use![1] } } : null;
 }
 
 const FULL_RATE = 0.25; // armarlo en 1 de cada 4 partidas ya es saber armarlo cuando toca
@@ -68,13 +81,12 @@ const usual = (rate = 0) => Math.min(1, rate / FULL_RATE);
 
 /** Lo mismo en números, para la nota. */
 export function itemAttrs(champ: ChampId, role: Role, meta: Meta) {
-  const builds = buildsOf(champ, role, meta);
   return {
     healing: levelOf(sourcesOf(champ, role, meta, 'heal')),
     attackHealing: attackHealing(champ, role, meta),
     shielding: levelOf(sourcesOf(champ, role, meta, 'shield')),
     cutsHeal: usual(answerTo(champ, role, meta, 'antiHeal')?.rate),
     cutsShields: usual(answerTo(champ, role, meta, 'shieldBreak')?.rate),
-    thorns: usual(builds.find(([i]) => i === THORNMAIL)?.[1]),
+    thorns: usual(thornsOf(champ, role, meta)?.rate),
   };
 }

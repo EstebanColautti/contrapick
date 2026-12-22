@@ -19,10 +19,12 @@ const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Lux', 'A
 beforeAll(() => {
   for (const [c, a] of Object.entries(CHAMPS)) attributes[`test-${c}`] = { ...NEUTRAL, ...a };
   applies['test-marksman'] = ['QR', 'area'];
+  applies['test-mage'] = ['Q', 'area'];
 });
 afterAll(() => {
   for (const c of Object.keys(CHAMPS)) delete attributes[`test-${c}`];
   delete applies['test-marksman'];
+  delete applies['test-mage'];
 });
 
 const ITEMS: Record<string, ItemCat[]> = {
@@ -95,6 +97,14 @@ test('the strongest threat decides, and the next one if there is no item for it'
 test('no anti-heal or shield breaker for a champion that cannot apply it well, even if it builds it', () => {
   expect(tips('ad', HEALERS3, { wounds: 0.5 })).toEqual([]);
   expect(tips('ad', team('Sett', 'Lux', 'neutral', 'neutral', 'neutral'), { reaver: 0.5 })).toEqual([]);
+});
+
+test('cheap and finished anti-heal add up, and only the one of its own damage type counts', () => {
+  const items: Record<string, ItemCat[]> = { 3916: ['antiHeal'], 3165: ['antiHeal'], 3123: ['antiHeal'] };
+  const mage = tip('mage', HEALERS3, { 3916: 0.3, 3165: 0.1, 3123: 0.5 }, items);
+  expect(mage).toMatchObject({ item: '3916', cats: ['antiHeal'] });
+  expect(mage!.rate).toBeCloseTo(0.4, 9);
+  expect(tip('marksman', HEALERS3, { 3916: 0.3, 3123: 0.1 }, items)).toMatchObject({ item: '3123', rate: 0.1 });
 });
 
 test('Thornmail only for a tank, and only against those who heal by attacking', () => {
