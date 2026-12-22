@@ -13,6 +13,8 @@ on:
         description: Partes seguidas, como lista JSON; cada una guarda su estado
         default: '[1]'
 permissions: {}
+env:
+  NODE_OPTIONS: --max-old-space-size=12000 # con 60 días guardados, el estado pasa del límite por defecto (unos 4 GB)
 jobs:
   data:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.PUBLIC_SITE == 'true')
