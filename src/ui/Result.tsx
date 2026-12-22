@@ -64,6 +64,7 @@ function GradeMeter({ grade }: { grade: number }) {
   );
 }
 
+const rawOf = (c: Candidate, kind: 'lane' | 'lead') => c.factors.find((f) => f.kind === kind)?.raw;
 const tier = (grade: number): string => (grade >= 3.5 ? 'high' : grade >= 2 ? 'mid' : 'low');
 
 function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
@@ -223,7 +224,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
               <ItemTips tips={explained.tips} meta={meta} champ={pick!.champ} />
             </>
           )}
-          {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={pick.factors.find((f) => f.kind === 'lane')?.raw} />}
+          {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={rawOf(pick, 'lane')} lead={rawOf(pick, 'lead')} />}
           {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
         </section>
 

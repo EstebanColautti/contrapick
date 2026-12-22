@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PAIR_TEXTS, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, PAIR_TEXTS, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
 import attributes from '../data/attributes.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { joinNames } from './explain';
@@ -67,6 +67,22 @@ test('traits complete the reasons without repeating a champion or going against 
   expect(draftOf([{ kind: 'vs', champ: '3', role: 'BOTTOM', points: -0.1 } as Factor]).join()).not.toContain('Ashe');
   expect(draftOf([]).at(-1)).toBe('Se complementa con Jinx');
   expect(draftOf([], '', 'critica a Jinx')).not.toContain('Se complementa con Jinx');
+});
+
+test('nobody is told to walk or to lack healing when its kit says otherwise', () => {
+  const told = (id: string, rival: string) => {
+    const two = { champions: { 1: { id, name: id }, 2: { id: rival, name: rival } } } as unknown as Meta;
+    const all = new Set<unknown>(Object.values(EDGE_TEXTS).filter((t) => t !== EDGE_TEXTS.kite && t !== EDGE_TEXTS.wear));
+    const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
+    return traitReasons({
+      champ: '1', role: 'MIDDLE', good: true, factors: [], meta: two, seen: all, said: '', opposite: '',
+      enemies: { ...none, TOP: '2' }, allies: none,
+    }).map((r) => r.text);
+  };
+  expect(told('Jinx', 'Nasus')).toEqual([EDGE_TEXTS.kite('Jinx', 'Nasus').slice(0, -1)]);
+  for (const id of ['Ornn', 'Maokai', 'Poppy', 'Braum', 'Blitzcrank']) expect(told('Jinx', id)).toEqual([]);
+  expect(told('Seraphine', 'Veigar')).toEqual([EDGE_TEXTS.wear('Seraphine', 'Veigar').slice(0, -1)]);
+  expect(told('Seraphine', 'Garen')).toEqual([]);
 });
 
 test('a pair that also helps each other is never told as a clash', () => {

@@ -21,8 +21,8 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
     [laning && a.scaling === 'early' && b.scaling === 'late', t.early],
     [a.mobility >= 2 && b.mobility === 0, t.slip],
     [a.interrupt >= 2 && b.channel >= 2, t.cut],
-    [!laning && a.ranged && a.style !== 'utility' && !b.ranged && b.mobility <= 1 && b.dive <= 1, t.kite],
-    [a.poke >= 2 && (b.healing ?? b.sustain) === 0 && b.engage < 2 && b.mobility <= 1, t.wear],
+    [!laning && a.ranged && a.style !== 'utility' && !b.ranged && b.mobility <= 1 && b.dive <= 1 && b.engage <= 1, t.kite],
+    [a.poke >= 2 && (b.healing ?? b.sustain) === 0 && b.frontline < 2 && b.engage < 2 && b.mobility <= 1, t.wear],
     [!laning && a.scaling === 'late' && b.scaling === 'early', t.outscale],
   ];
   return checks.filter(([met]) => met).map(([, text]) => text);

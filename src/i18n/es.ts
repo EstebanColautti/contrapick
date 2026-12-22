@@ -73,10 +73,10 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
     : who ? `Su daño verdadero atraviesa a ${who}` : 'Su daño verdadero castiga a los tanques enemigos'),
   enemyDive: ({ who, fixes }) => (fixes
     ? (who ? `Frena a ${who} cuando se lanzan sobre tu equipo` : 'Protege a tu equipo del dive enemigo')
-    : (who ? `No ayuda a frenar a ${who} cuando se lanzan` : 'No ayuda a frenar el dive enemigo')),
+    : (who ? `No protege a los tuyos cuando ${who} se lanzan` : 'No protege a los tuyos del dive enemigo')),
   enemyPoke: ({ who, fixes }) => (fixes
     ? (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo')
-    : (who ? `No tiene cómo llegar rápido sobre ${who}, que desgastan de lejos` : 'No tiene cómo llegar rápido a quien desgasta de lejos')),
+    : (who ? `Le cuesta entrar sobre ${who}, que desgastan de lejos` : 'Le cuesta entrar sobre quien desgasta de lejos')),
 };
 
 // El porqué de cada razón: una frase que acompaña a la línea, sin repetirla. d: AD/AP, who: como en RULE_TEXTS.
@@ -121,8 +121,8 @@ export const EDGE_TEXTS = {
   early: (a, b) => `${a} es fuerte pronto y ${b} necesita tiempo: los primeros niveles deciden mucho.`,
   slip: (a, b) => `${a} se mueve con facilidad y ${b} casi no: ${a} elige cuándo empieza y termina cada intercambio.`,
   cut: (a, b) => `${a} tiene control para cortar lo que ${b} canaliza: ${b} tiene que esperar a que lo gaste.`,
-  kite: (a, b) => `${a} pega de lejos y ${b} tiene que llegar caminando: recibe varios golpes antes de dar el primero.`,
-  wear: (a, b) => `${a} desgasta de lejos y ${b} no recupera vida: llega a la pelea con menos margen de error.`,
+  kite: (a, b) => `${a} pega de lejos y ${b} tiene que acercarse para pegar: recibe varios golpes antes de dar el primero.`,
+  wear: (a, b) => `${a} desgasta de lejos y ${b} tiene poco con que recuperarse: llega a la pelea con menos margen de error.`,
   outscale: (a, b) => `${a} crece con el tiempo y ${b} rinde más al principio: si la partida se alarga, el tiempo juega para ${a}.`,
 } satisfies Record<string, Duo>;
 

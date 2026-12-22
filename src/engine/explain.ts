@@ -4,7 +4,7 @@ import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import { OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
-import { isClear, type Candidate, type Factor } from './score';
+import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
 interface Tip { when: Condition; text: string }
 export interface Guide { plan: string; good: Tip[]; bad: Tip[] }
@@ -176,8 +176,10 @@ export function explain(
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
   const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
+  const tipWhen = new Map<Line, Condition>(); // condición de cada línea que viene de un consejo
+  const textOf = (lines: Line[]) => lines.flatMap((l) => l.parts).filter((p) => typeof p === 'string').join('');
   let own = false; // hay algo propio de este draft, medido o de su guía
-  const side = (tips: Tip[], good: boolean, limit: number): Line[] => {
+  const side = (tips: Tip[], good: boolean, limit: number, other: Line[] = []): Line[] => {
     const met_ = [...tips]
       .map((t) => (role === 'JUNGLE' && t.when.startsWith('lane') ? inJungle(t) : t))
       .filter((t): t is Tip => t !== null)
@@ -186,14 +188,24 @@ export function explain(
     // Sin punto final, como los textos de los factores con los que se mezcla.
     const tipLine = ({ text }: Tip, who: ChampId[]): Line =>
       ({ parts: resolve(text.replace(/\.$/, ''), who.map((c) => nameOf(meta, c))) });
+    // No proteger ni entrar solo se dice si ningún consejo del otro grupo cuenta qué les hace a esos mismos rivales.
+    const answered = ({ hit }: Factor) => {
+      if (hit?.rule !== 'enemyDive' && hit?.rule !== 'enemyPoke') return false;
+      const level = hit.rule === 'enemyDive' ? 'dive' : 'poke';
+      // La regla también salta con un solo rival fuerte, que la condición no nombra.
+      const rivals = met[hit.rule] ?? (enemies ? filled(enemies).filter(([r, c]) => attrsOf(c, meta, r)[level] >= 2).map(([, c]) => c) : []);
+      return rivals.length > 0 && other.some((l) => tipWhen.has(l) && rivals.slice(0, MAX_NAMES).every((c) => textOf([l]).includes(nameOf(meta, c))));
+    };
     const taken = new Set<Condition>();
-    const reasons = relevant.filter((f) => f.points > 0 === good).map((f) => {
+    const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const why = limits.why && role ? (f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
-      const line = reason(f);
+      const { line, when } = reason(f);
       // Un consejo del campeón contra ese rival ya trae su propio porqué.
-      return why && !(f.kind !== 'rule' && f.kind !== 'syn' && line.own) ? { ...line.line, why } : line.line;
+      const full = why && !(f.kind !== 'rule' && f.kind !== 'syn' && when) ? { ...line, why } : line;
+      if (when) tipWhen.set(full, when);
+      return full;
     });
-    function reason(f: Factor): { line: Line; own?: boolean } {
+    function reason(f: Factor): { line: Line; when?: Condition } {
       // Un matchup o sinergia medida se explica con lo que hace el campeón contra ese rival o junto a ese aliado.
       const about = f.champ !== undefined
         && met_.find((t) => !taken.has(t.when) && scopeOf(f.kind, t.when) && met[t.when]!.includes(f.champ!));
@@ -203,12 +215,12 @@ export function explain(
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ)];
         const line = tipLine(about, who);
         const which = who.length > 1 ? ` ${f.kind === 'syn' ? 'con' : 'contra'} ${nameOf(meta, f.champ)}` : '';
-        return { line: { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] }, own: true };
+        return { line: { parts: [...line.parts, ` (${percent(f.raw ?? 0)} %${which})`] }, when: about.when };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
       if (same) {
         taken.add(same.when);
-        return { line: tipLine(same, met[same.when]!), own: true };
+        return { line: tipLine(same, met[same.when]!), when: same.when };
       }
       const slight = role !== undefined && f.champ !== undefined && f.role !== undefined
         && !isClear(f.raw ?? 0, f.kind as 'lane' | 'vs' | 'syn', [role, candidate.champ], [f.role, f.champ], meta);
@@ -220,7 +232,12 @@ export function explain(
     const contradicts = (when: Condition) => (when.startsWith('lane')
       ? laneRaw === 0 ? twoSided.has(when) : laneClash
       : twoSided.has(when));
-    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when)).map((t) => tipLine(t, met[t.when]!));
+    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when))
+      .map((t) => {
+        const line = tipLine(t, met[t.when]!);
+        tipWhen.set(line, t.when);
+        return line;
+      });
     // Líneas genéricas al final, en este orden: la ventaja medida y el alcance. Ganar la línea y perder
     // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde: se calla si el matchup
     // contrario es tan grande como para nombrarlo.
@@ -240,12 +257,12 @@ export function explain(
     own ||= chosen.length > 0;
     return chosen;
   };
-  const textOf = (lines: Line[]) => lines.flatMap((l) => l.parts).filter((p) => typeof p === 'string').join('');
   const complete = (lines: Line[], other: Line[], good: boolean, limit: number) => {
     if (!role || !enemies || !allies) return;
     const goal = Math.min(limits.fill?.[good ? 0 : 1] ?? 0, limit);
     // Primero las reglas que mueven poco la nota. La primera línea se mide por suma: solo falta si nadie aguanta.
-    const small = tellable.filter((f) => f.hit && !isBig(f) && f.points > 0 === good && !(f.hit.rule === 'frontline' && !met.allyNoTank));
+    const small = tellable.filter((f) => f.hit && !isBig(f) && f.points > 0 === good && !(f.hit.rule === 'frontline' && !met.allyNoTank)
+      && ![...lines, ...other].some((l) => tipWhen.has(l) && sameAs(f.hit!).includes(tipWhen.get(l)!)));
     lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), why: ruleWhy(f) })));
     const missing = goal - lines.length;
     if (missing <= 0) return;
@@ -253,10 +270,15 @@ export function explain(
       champ: candidate.champ, role, good, factors, meta, seen, enemies, allies, said: textOf(lines), opposite: textOf(other),
     });
     lines.push(...extra.slice(0, missing).map(({ text, why }) => ({ parts: [text], ...(why && { why }) })));
+    // Si aún falta, lo medido que mueve poco la nota, sin volver a hablar de los mismos campeones.
+    if (lines.length >= goal) return;
+    const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.raw ?? 0) >= 0.1 && f.points > 0 === good
+      && !textOf([...lines, ...other]).includes(nameOf(meta, f.champ)));
+    if (minor) lines.push(factorLine(minor, meta, met, true));
   };
 
   const pros = side(guide?.good ?? [], true, limits.pros);
-  const cons = side(guide?.bad ?? [], false, limits.cons);
+  const cons = side(guide?.bad ?? [], false, limits.cons, pros);
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
   // Cómo se juega en general solo aparece si no hay nada propio de este draft.

@@ -147,8 +147,37 @@ describe('factors', () => {
       rule({ rule: 'enemyDive', effect: 'counters', points: -0.2 }), rule({ rule: 'enemyPoke', effect: 'counters', points: -0.2 }),
     ], undefined, met({ enemyDive: ['1', '4'], enemyPoke: ['3', '5'] }));
     expect(out).toMatchObject({ pros: [], cons: [
-      'No ayuda a frenar a Zed e Irelia cuando se lanzan', 'No tiene cómo llegar rápido sobre Annie y Azir, que desgastan de lejos',
+      'No protege a los tuyos cuando Zed e Irelia se lanzan', 'Le cuesta entrar sobre Annie y Azir, que desgastan de lejos',
     ] });
+  });
+
+  test('not protecting the team is not told next to a tip that says what the pick does to those same rivals', () => {
+    const dive = rule({ rule: 'enemyDive', effect: 'counters', points: -0.2 });
+    const guide: Guide = { plan: 'x', good: [{ when: 'enemyCC', text: '{R} levanta a {who}.' }], bad: [] };
+    const cons = (enemyCC: string[]) => run([dive], guide, met({ enemyDive: ['1', '4'], enemyCC })).cons;
+    expect(cons(['4', '1'])).toEqual([]);
+    expect(cons(['1', '3'])).toHaveLength(1);
+  });
+
+  describe('completing a short list', () => {
+    const none = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
+    const cons = (factors: Factor[], guide?: Guide, some: Partial<MetConditions> = {}) => texts(explain({
+      candidate: cand(factors), guide, meta, met: met(some), role: 'TOP', enemies: none, allies: none,
+    }, pickLimits(5)).cons);
+
+    test('a small rule does not repeat a tip with the same idea', () => {
+      const front = rule({ rule: 'frontline', points: -0.1 });
+      const guide: Guide = { plan: 'x', good: [], bad: [{ when: 'allyNoTank', text: 'Necesita a alguien adelante.' }] };
+      expect(cons([front], undefined, { allyNoTank: [] })).toEqual(['El equipo queda sin primera línea']);
+      expect(cons([front], guide, { allyNoTank: [] })).toEqual(['Necesita a alguien adelante']);
+    });
+
+    test('the largest small factor fills it, worded as slight, unless the champion is already praised', () => {
+      expect(cons([stat('vs', -0.12, '2'), stat('syn', -0.14, '3')])).toEqual(['Combina algo peor con Annie (-0,1 %)']);
+      expect(cons([stat('vs', -0.04, '2')])).toEqual([]);
+      const guide: Guide = { plan: 'x', good: [{ when: 'enemySquishy', text: '{Q} castiga a {who}.' }], bad: [] };
+      expect(cons([stat('vs', -0.12, '2')], guide, { enemySquishy: ['2'] })).toEqual([]);
+    });
   });
 
   test('a difference under half a standard error is called slight', () => {
