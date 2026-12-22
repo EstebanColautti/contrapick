@@ -60,6 +60,22 @@ describe('collect', () => {
     expect(r).toEqual({ fetched: 2, skipped: 0, failed: 0, aborted: null });
   });
 
+  it('logs what each tier of seeds gave in each cluster', async () => {
+    const s = setup(
+      {
+        seeds: (h, path) => (h !== host('oc1') ? [] : path.includes('challenger') ? [{ puuid: 'c' }] : path.includes('/EMERALD/II?') ? [{ puuid: 'e' }] : []),
+        ids: (_h, p) => (p === 'c' ? ['old', 'c1', 'c2'] : ['old', 'e1', 'gone', 'fails']),
+        match: (id) => (id === 'gone' ? null : id === 'fails' ? new Error('503') : id === 'c2' ? { info: { queueId: 440 } } : structuredClone(fixture)),
+      },
+      { seen: new Set(['old']) },
+    );
+    await s.run();
+    expect([...s.logs].sort()).toEqual([
+      'sea, semillas CHALLENGER: 1 pedidos de ids, 2 de detalle, 1 ids ya vistos, 1 partidas nuevas',
+      'sea, semillas EMERALD: 1 pedidos de ids, 3 de detalle, 1 ids ya vistos, 1 partidas nuevas',
+    ]);
+  });
+
   it('skips ids already seen', async () => {
     const s = setup({ ids: () => ['a', 'b', 'b'] }, { seen: new Set(['a']) });
     await s.run();
@@ -125,7 +141,7 @@ describe('collect', () => {
     for (const platform of ['oc1', 'sg2', 'tw2']) {
       expect(s.requests.filter((x) => x.startsWith(host(platform)))).toHaveLength(2);
     }
-    expect(s.logs).toHaveLength(6);
+    expect(s.logs.filter((l) => l.startsWith('Semillas'))).toHaveLength(6);
     expect(s.logs[0]).toContain('oc1');
   });
 
