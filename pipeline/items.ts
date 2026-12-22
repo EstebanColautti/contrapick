@@ -47,14 +47,21 @@ const SERAPH = '3040';
 const LIFESTEAL = /\b[1-9]\d% (Life Steal|Omnivamp)|gain Omnivamp/i; // las botas con 5 % no cuentan
 const SHIELD = /(grants? (you |nearby allies )?an? (?!Spell)[^.]{0,20}Shield\b(?! Power)|gain a magic shield|to a Shield)/i;
 
-/** Ítems que se pueden aconsejar o que piden respuesta: terminados (con receta y sin mejora), con categorías más estrictas. */
+// Orbe del Olvido, Verdugo y Vesta Espinosa: por 800 de oro ya cortan curación, y muchos acaban la partida sin mejorarlos.
+const EARLY_CUT = new Set(['3916', '3123', '3076']);
+
+/** Ítems que se pueden aconsejar o que piden respuesta: terminados (con receta y sin mejora) o cortacuras baratos, con categorías más estrictas. */
 export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
   const out: Record<string, ItemCat[]> = {};
   const broad = itemCats(file);
   for (const [id, item] of Object.entries(file.data)) {
-    if (Number(id) >= 100_000 || item.maps?.['11'] === false || item.into?.length || item.tags?.includes('Boots')) continue;
+    if (Number(id) >= 100_000 || item.maps?.['11'] === false || (item.into?.length && !EARLY_CUT.has(id)) || item.tags?.includes('Boots')) continue;
     // El Abrazo de Serafín no se compra: el ítem anterior se convierte en él.
     if (id !== SERAPH && (!item.gold?.purchasable || !item.from?.length)) continue;
+    if (EARLY_CUT.has(id)) {
+      if (broad[id]?.includes('antiHeal')) out[id] = ['antiHeal'];
+      continue;
+    }
     const all = broad[id] ?? [];
     const text = plain(item.description);
     const cats = all.filter((cat) => {

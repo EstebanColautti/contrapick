@@ -175,7 +175,7 @@ test('the pick shows the item it builds against this draft', () => {
     expect(within(tip).getByText('Recordatorio mortal')).toBeTruthy();
     expect(within(tip).getByText(UI.items.cats.antiHeal)).toBeTruthy();
     expect(within(tip).getByText(/cura a su equipo con/)).toBeTruthy();
-    expect(within(tip).getByText('Lo arma en el 30 % de sus partidas')).toBeTruthy();
+    expect(within(tip).getByText(/^Arma un cortacuras en el 30.% de sus partidas$/)).toBeTruthy();
     cleanup();
     show(cand('32'));
     expect(screen.queryByText(UI.items.title)).toBeNull();

@@ -242,12 +242,13 @@ describe('buildPublished', () => {
     c.item['1|MIDDLE|3165'] = [100, 50];
     c.item['1|MIDDLE|3135'] = [29, 14]; // menos del 10 %
     c.item['1|MIDDLE|9999'] = [200, 100]; // no se recomienda
-    c.item['3|JUNGLE|3075'] = [10, 4];
+    c.item['3|JUNGLE|3075'] = [5, 2]; // a un cortacuras le basta el 5 %
+    c.item['3|JUNGLE|3033'] = [4, 2];
     const items = Object.fromEntries((['3165', '3135', '3075', '3033'] as const)
-      .map((id) => [id, { name: `Ítem ${id}`, cats: ['antiHeal'] as ItemCat[] }]));
+      .map((id) => [id, { name: `Ítem ${id}`, cats: [id === '3135' ? 'magicPen' : 'antiHeal'] as ItemCat[] }]));
     const { meta } = buildPublished(c, champs, '', '', {}, items);
     expect(meta.kit!['1|MIDDLE']!.builds).toEqual({ '3165': 0.33 });
-    expect(meta.kit!['3|JUNGLE']!.builds).toEqual({ '3075': 0.1 });
+    expect(meta.kit!['3|JUNGLE']!.builds).toEqual({ '3075': 0.05 });
     expect(Object.keys(meta.items!)).toEqual(['3075', '3165']);
     const without = build(c).meta;
     expect(without.items).toBeUndefined();
