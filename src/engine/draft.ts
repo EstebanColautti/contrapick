@@ -17,7 +17,7 @@ export function eligibleCount(meta: Meta, role: Role): number {
 }
 
 // Nunca devuelve un ítem de peso <= 0; el orden de `weights` fija el resultado para una semilla.
-function weightedPick(weights: [ChampId, number][], rng: () => number): ChampId | null {
+export function weightedPick(weights: [ChampId, number][], rng: () => number): ChampId | null {
   const positive = weights.filter(([, w]) => w > 0);
   const total = positive.reduce((sum, [, w]) => sum + w, 0);
   if (positive.length === 0) return null;

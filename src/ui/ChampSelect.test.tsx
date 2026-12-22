@@ -76,7 +76,7 @@ const search = () => screen.getByRole<HTMLInputElement>('searchbox', { name: UI.
 const lockButton = () => screen.getByRole<HTMLButtonElement>('button', { name: UI.lock });
 const role = (name: string) => screen.getByRole('button', { name });
 const slot = () => screen.getByTestId('player-slot');
-const root = () => screen.getByRole('region', { name: UI.champSelect });
+const root = () => screen.getByRole('main', { name: UI.champSelect });
 const enter = (el: Element, init = {}) => fireEvent.keyDown(el, { key: 'Enter', ...init });
 
 test('banned champion is disabled', () => {
@@ -142,6 +142,38 @@ test('Enter in search with no selection selects the first match, second Enter lo
   expect(onDone).not.toHaveBeenCalled();
   enter(search());
   expect(onDone.mock.calls).toEqual([[key('Ánivia')]]);
+});
+
+test('Enter in search changes a selection that the search left out, instead of locking it', () => {
+  const { onDone } = setup();
+  fireEvent.click(champ('Vladimir'));
+  fireEvent.change(search(), { target: { value: 'xyz' } });
+  enter(search());
+  fireEvent.change(search(), { target: { value: 'cassio' } });
+  enter(search());
+  expect(onDone).not.toHaveBeenCalled();
+  expect(slot().textContent).toContain('Cassiopeia');
+  enter(search());
+  expect(onDone.mock.calls).toEqual([[key('Cassiopeia')]]);
+});
+
+test('Enter in an empty search locks the selection even under another role filter', () => {
+  const { onDone } = setup();
+  fireEvent.click(champ('Vladimir'));
+  fireEvent.click(role('Top'));
+  enter(search());
+  expect(onDone.mock.calls).toEqual([[key('Vladimir')]]);
+});
+
+test('Enter on the champion already selected locks it once', () => {
+  const { onDone } = setup();
+  enter(champ('Vladimir'));
+  expect(onDone).not.toHaveBeenCalled();
+  fireEvent.click(champ('Vladimir')); // el clic nativo que sigue al Enter
+  enter(champ('Vladimir'), { repeat: true });
+  expect(onDone).not.toHaveBeenCalled();
+  expect(enter(champ('Vladimir'))).toBe(false); // sin clic nativo
+  expect(onDone.mock.calls).toEqual([[key('Vladimir')]]);
 });
 
 test('Enter on a focused button does not lock twice', () => {
@@ -272,6 +304,11 @@ test('mute button toggles the sound', () => {
   fireEvent.click(mute);
   expect(mute.getAttribute('aria-pressed')).toBe('true');
   expect(sound.muted).toBe(true);
+});
+
+test('the screen has a heading', () => {
+  setup();
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(UI.champSelect);
 });
 
 test('shows both teams and their bans', () => {

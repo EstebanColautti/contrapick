@@ -1,8 +1,9 @@
 {
   "info": {
     "queueId": 420,
+    "gameCreation": 1797703200000,
     "gameDuration": 1843,
-    "gameEndTimestamp": 1766000000000,
+    "gameEndTimestamp": 1797705100000,
     "gameVersion": "16.24.700.1234",
     "participants": [
       {

@@ -3,7 +3,7 @@ import { buildTips, type BuildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
 import { explain, explainRanking, guideOf, joinNames, pickLimits, type Explanation } from '../engine/explain';
 import { gapText } from '../engine/reasons';
-import { filled, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
+import { filled, gradeOf, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
@@ -216,7 +216,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
           {other ? (
             <div className="sides">
               {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}
-              <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={other.grade} limit={5} />
+              <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
             </div>
           ) : (
             <>

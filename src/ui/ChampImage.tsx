@@ -20,10 +20,11 @@ export function ChampImage({ meta, champ, label }: { meta: Meta; champ: ChampId;
 }
 
 /** Arte grande decorativo; si falla, no queda nada. */
-export function ChampArt({ meta, champ, kind = 'centered', className }: {
+export function ChampArt({ meta, champ, kind = 'centered', lazy, className }: {
   meta: Meta;
   champ: ChampId;
   kind?: 'centered' | 'loading';
+  lazy?: boolean; // no se descarga mientras el CSS la oculta
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -31,6 +32,7 @@ export function ChampArt({ meta, champ, kind = 'centered', className }: {
   return (
     <img
       className={className}
+      loading={lazy ? 'lazy' : undefined}
       src={artUrl(meta, champ, kind)}
       alt=""
       decoding="async"

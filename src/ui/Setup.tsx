@@ -67,7 +67,14 @@ export function Setup({ headingRef, role, seconds, usePool, poolEmpty, ownBan, o
           {[0, 1].map((team) => (
             <span key={team} className={`motif-team motif-${team ? 'red' : 'blue'}`}>
               {MOTIF[team]!.map((id) => (id
-                ? <span key={id} className="motif-slot"><img src={artOf(id)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} /></span>
+                ? (
+                  <span key={id} className="motif-slot">
+                    <picture>
+                      <source media="(max-width: 899px)" srcSet={artOf(id, 'tiles')} />
+                      <img src={artOf(id)} alt="" decoding="async" onError={(e) => e.currentTarget.remove()} />
+                    </picture>
+                  </span>
+                )
                 : <span key="yours" className="motif-slot is-yours" />))}
             </span>
           ))}

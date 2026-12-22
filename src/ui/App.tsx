@@ -17,6 +17,7 @@ import { sound } from './sound';
 import { read, write } from './storage';
 import { TopBar, type Mode } from './TopBar';
 
+const INSIDE = 'inside'; // marca la entrada del historial que se agrega al salir del inicio
 const LOCKED_PAUSE_MS = 900; // para que se vea el campeón fijado
 
 interface Round {
@@ -33,7 +34,7 @@ type Screen =
   | { kind: 'setup' | 'loading' }
   | { kind: 'noData'; retry: () => void }
   | { kind: 'pool'; meta: Meta }
-  | { kind: 'custom'; meta: Meta }
+  | { kind: 'custom'; meta: Meta; badLink?: boolean }
   | { kind: 'ban'; meta: Meta; role: Role; side: Side; data: RoleData }
   | { kind: 'pick'; round: Round }
   | { kind: 'result'; round: Round; champ: ChampId | null };
@@ -62,7 +63,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
   };
   const [pool, setPool] = useState(loadPool);
   const [usePool, setUsePool] = useState(() => loadUsePool() && !isEmptyPool(pool));
-  const [screen, setScreen] = useState<Screen>({ kind: 'setup' });
+  const [screen, setScreen] = useState<Screen>(() => ({ kind: draftFromUrl() ? 'loading' : 'setup' }));
   const [custom, setCustom] = useState<Custom>(() => emptyCustom());
   const heading = useRef<HTMLHeadingElement>(null);
   const runId = useRef(0); // solo la última carga iniciada puede cambiar la pantalla
@@ -82,6 +83,29 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     heading.current?.focus({ preventScroll: true });
   }, [screen.kind]);
 
+  // Fuera del inicio hay una sola entrada de más en el historial, para que Atrás vuelva al inicio y no salga del sitio.
+  const atHome = screen.kind === 'setup';
+  const returning = useRef(false); // se pidió volver a la entrada del inicio y aún no llega
+  const syncHistory = () => {
+    const inside = window.history.state === INSIDE;
+    if (returning.current || inside !== atHome) return;
+    if (inside) {
+      returning.current = true;
+      window.history.back();
+    } else window.history.pushState(INSIDE, '');
+  };
+  useEffect(syncHistory, [atHome]);
+  useEffect(() => {
+    const onPop = () => {
+      const own = returning.current;
+      returning.current = false;
+      if (!own && !atHome && window.history.state !== INSIDE && mayLeave()) backToSetup();
+      else syncHistory();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  });
+
   const changeUsePool = (on: boolean) => {
     setUsePool(on);
     saveUsePool(on);
@@ -97,7 +121,8 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
 
   // `prepare` devuelve null si se abandonó la carga.
   const load = async (retry: () => void, prepare: (left: () => boolean) => Promise<Screen | null>) => {
-    const id = ++runId.current;
+    cancel();
+    const id = runId.current;
     const left = () => id !== runId.current;
     setScreen({ kind: 'loading' });
     let next: Screen | null;
@@ -121,7 +146,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     const meta = await loadMeta();
     const fromLink = link ? decode(link, meta) : null;
     if (fromLink) setCustom(fromLink);
-    return { kind: 'custom', meta };
+    return { kind: 'custom', meta, badLink: !!link && !fromLink };
   });
 
   const playCustom = (meta: Meta, timed: boolean): void => {
@@ -178,9 +203,11 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     setScreen({ kind: 'setup' });
   };
 
+  // Con el reloj corriendo, un toque accidental no debe tirar el draft.
+  const mayLeave = () => (screen.kind !== 'pick' && screen.kind !== 'ban') || window.confirm(UI.leaveDraft);
+
   const go = (to: Mode | 'home') => {
-    // Con el reloj corriendo, un toque accidental no debe tirar el draft.
-    if ((screen.kind === 'pick' || screen.kind === 'ban') && !window.confirm(UI.leaveDraft)) return;
+    if (!mayLeave()) return;
     if (to === 'pool') editPool();
     else if (to === 'custom') openCustom();
     else backToSetup();
@@ -236,6 +263,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
           headingRef={heading}
           meta={screen.meta}
           value={custom}
+          badLink={screen.badLink}
           onChange={setCustom}
           onFill={() => setCustom(fill(custom, generateDraft(screen.meta, rng, custom.role, custom.side), screen.meta, rng))}
           onPlay={(timed) => playCustom(screen.meta, timed)}

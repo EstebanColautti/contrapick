@@ -348,6 +348,7 @@ export const UI = {
     copy: 'Copiar enlace',
     copied: 'Enlace copiado',
     copyFallback: 'Copia este enlace:',
+    badLink: 'El enlace está incompleto o ya no es válido.',
     untimed: 'Sin tiempo',
     play: 'Jugar con reloj',
   },

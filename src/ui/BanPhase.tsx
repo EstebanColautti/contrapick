@@ -3,7 +3,7 @@ import { playsRole } from '../engine/roles';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Meta, type Role, type Side } from '../shared/types';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
-import { matches, sortedByName } from './champions';
+import { matches, onEnter, sortedByName } from './champions';
 import { sound } from './sound';
 import { useCountdown } from './useCountdown';
 
@@ -21,6 +21,7 @@ export function BanPhase({ headingRef, meta, role, side, onDone }: {
   const [selected, setSelected] = useState<ChampId | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Role | null>(null);
+  const [announcement, setAnnouncement] = useState('');
   const done = useRef(false);
   const sorted = useMemo(() => sortedByName(meta), [meta]);
   const visible = useMemo(
@@ -40,14 +41,22 @@ export function BanPhase({ headingRef, meta, role, side, onDone }: {
     BAN_SECONDS * 1000,
     (left) => {
       if (left > 10 || left === 0) return;
+      setAnnouncement((prev) => prev || UI.secondsLeft(left));
       if (left > 3) sound.tick();
       else sound.urgent();
     },
     () => finish(null),
   );
 
+  const select = (champ: ChampId) => {
+    if (!done.current) setSelected(champ);
+  };
+
   return (
-    <main className={`ban-phase team-${side}`}>
+    <main
+      className={`ban-phase team-${side}`}
+      onKeyDown={(e) => onEnter(e, { query, visible, first: visible[0], selected, select, confirm: () => finish(selected) })}
+    >
       <header className="ban-head">
         <div>
           <h1 ref={headingRef} tabIndex={-1}>{UI.ownBan.title}</h1>
@@ -59,6 +68,7 @@ export function BanPhase({ headingRef, meta, role, side, onDone }: {
             <span style={{ transform: `scaleX(${leftMs / (BAN_SECONDS * 1000)})` }} />
           </span>
         </div>
+        <p className="visually-hidden" aria-live="polite">{announcement}</p>
       </header>
       <div className="filters">
         <input type="search" aria-label={UI.search} placeholder={UI.search} autoComplete="off" spellCheck={false}
@@ -72,7 +82,7 @@ export function BanPhase({ headingRef, meta, role, side, onDone }: {
       </div>
       <div className="grid-scroll">
         <ChampionGrid champs={visible} meta={meta} unavailable={NONE} selected={selected} empty={UI.noResults}
-          onSelect={(c) => !done.current && setSelected(c)} onPreview={(c) => c && sound.hover()} />
+          onSelect={select} onPreview={(c) => c && sound.hover()} />
       </div>
       <div className="ban-actions">
         <button type="button" className="quiet" onClick={() => finish(null)}>{UI.ownBan.none}</button>

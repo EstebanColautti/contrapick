@@ -49,7 +49,7 @@ function addTo(map: Record<string, number[]>, key: string, values: number[]): vo
 const PHASE_CUTS = [25, 32] as const;
 export const phaseOf = (minutes: number): 0 | 1 | 2 => (minutes < PHASE_CUTS[0] ? 0 : minutes < PHASE_CUTS[1] ? 1 : 2);
 
-export function addMatch(c: Counts, m: ParsedMatch, cats: Record<string, ItemCat[]> = {}): void {
+export function addMatch(c: Counts, m: Omit<ParsedMatch, 'date'>, cats: Record<string, ItemCat[]> = {}): void {
   c.games++;
   if (c.patch === '' || comparePatch(m.patch, c.patch) > 0) c.patch = m.patch;
 
