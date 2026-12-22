@@ -1845,17 +1845,25 @@ button.slot-body:focus-visible::before {
     height: 44px; /* con el borde, tan alto como los demás */
   }
 
-  .filters input[type='search'] {
+  .select .filters {
+    column-gap: 10px;
+  }
+
+  .select .filters input[type='search'] {
     flex-basis: 120px;
     padding: 0 10px;
   }
 
-  .filters .check {
+  .select .filters .check {
+    gap: 6px;
     font-size: var(--t-xs);
   }
 
   .roles {
     flex: 1 0 100%;
+  }
+
+  .select .roles {
     order: 1; /* el buscador y "Ocultar" comparten la primera fila */
   }
 
