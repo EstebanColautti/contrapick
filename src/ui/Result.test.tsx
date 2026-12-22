@@ -57,9 +57,9 @@ test('the pick shows winrate, reasons for and reasons against', () => {
   const verdict = document.querySelector<HTMLElement>('.side')!;
   expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('Muy fuerte: 52,1 % de winrate en el rol')).toBeTruthy();
   const lines = [...verdict.querySelectorAll('.reasons > *')].map(textOf);
-  expect(lines.slice(0, 2)).toEqual([UI.pros, 'Buen matchup contra Campeón 6 (+2,0\u00a0% de winrate)']);
+  expect(lines.slice(0, 2)).toEqual([UI.pros, '+2,0 Buen matchup contra Campeón 6']);
   const cons = lines.indexOf(UI.cons);
-  expect(lines[cons + 1]).toBe('Le cuesta contra Campeón 7 (-2,0\u00a0%)');
+  expect(lines[cons + 1]).toBe('−1,0 Le cuesta contra Campeón 7');
   expect(lines[cons + 2]).toMatch(/^Puede chocar con /); // se completa con rasgos
 });
 

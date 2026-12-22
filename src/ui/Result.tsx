@@ -246,6 +246,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
               <button type="button" className="quiet" onClick={() => setCompared(null)}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
             </p>
           ) : explained.gap && <p>{explained.gap}</p>}
+          <p className="points-note">{UI.pointsNote}</p>
           {other || compared ? (
             <div className="sides">
               {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}

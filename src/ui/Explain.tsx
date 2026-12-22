@@ -6,6 +6,9 @@ import { Rich } from './Rich';
 
 const CONS_FIRST_BELOW = 2.5;
 
+const signed = (points: number): string =>
+  (points < 0 ? '−' : '+') + Math.abs(points).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 export function Explain({ explanation, meta, champ, grade = 5 }: {
   explanation: Explanation;
   meta: Meta;
@@ -25,7 +28,8 @@ export function Explain({ explanation, meta, champ, grade = 5 }: {
             <Fragment key={label}>
               <dt>{label}</dt>
               {lines.map((line, i) => (
-                <dd key={i} className={tone}>
+                <dd key={i} className={line.points === undefined ? tone : `${tone} scored`}>
+                  {line.points !== undefined && <><b className="points">{signed(line.points)}</b>{' '}</>}
                   <Rich parts={line.parts} meta={meta} champ={champ} />
                   {line.why && <span className="why"><Rich parts={[line.why]} meta={meta} champ={champ} /></span>}
                 </dd>

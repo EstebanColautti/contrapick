@@ -15,19 +15,19 @@ export const ROLE_NAMES: Record<Role, string> = {
 };
 
 // x: campeón, p: porcentaje con signo, slight: diferencia tan chica que puede ser azar
-type StatText = (x: string, p: string, slight: boolean) => string;
+type StatText = (x: string, slight: boolean) => string;
 export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', { good: StatText; bad: StatText }> = {
   lane: {
-    good: (x, p, slight) => (slight ? `Leve ventaja contra ${x} (${p} %)` : `Buen matchup contra ${x} (${p} % de winrate)`),
-    bad: (x, p, slight) => `${slight ? 'Leve desventaja' : 'Mal matchup'} contra ${x} (${p} %)`,
+    good: (x, slight) => (slight ? `Leve ventaja contra ${x}` : `Buen matchup contra ${x}`),
+    bad: (x, slight) => `${slight ? 'Leve desventaja' : 'Mal matchup'} contra ${x}`,
   },
   vs: {
-    good: (x, p, slight) => `Le va ${slight ? 'algo mejor' : 'bien'} contra ${x} (${p} %)`,
-    bad: (x, p, slight) => `Le cuesta ${slight ? 'un poco ' : ''}contra ${x} (${p} %)`,
+    good: (x, slight) => `Le va ${slight ? 'algo mejor' : 'bien'} contra ${x}`,
+    bad: (x, slight) => `Le cuesta ${slight ? 'un poco ' : ''}contra ${x}`,
   },
   syn: {
-    good: (x, p, slight) => `${slight ? 'Leve' : 'Buena'} sinergia con ${x} (${p} %)`,
-    bad: (x, p, slight) => `${slight ? 'Combina algo peor' : 'Mala sinergia'} con ${x} (${p} %)`,
+    good: (x, slight) => `${slight ? 'Leve' : 'Buena'} sinergia con ${x}`,
+    bad: (x, slight) => `${slight ? 'Combina algo peor' : 'Mala sinergia'} con ${x}`,
   },
 };
 
@@ -287,9 +287,9 @@ export const PLAN_TEXTS = {
   splits: (c: string) => `Presiona un costado con ${c}: obliga a un rival a responder y tu equipo pelea contra uno menos`,
 };
 
-export const OFF_ROLE_TEXT = (p: string) => `Casi no se juega en este rol, y ahí rinde peor (${p} % de winrate)`;
+export const OFF_ROLE_TEXT = 'Casi no se juega en este rol, y ahí rinde peor';
 // p: puntos de winrate que resta, sin signo
-export const OFF_ROLE_GUESS = (p: string) => `Casi no se juega en este rol: resta ${p} puntos de winrate (estimación con pocos datos)`;
+export const OFF_ROLE_GUESS = 'Casi no se juega en este rol (estimación con pocos datos)';
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
@@ -428,6 +428,7 @@ export const UI = {
     winrate >= 51.5 ? 'Muy fuerte' : winrate >= 50.5 ? 'Fuerte' : winrate > 49.5 ? 'Promedio' : winrate > 48.5 ? 'Flojo' : 'Muy flojo',
   strengthNote: 'La nota mide qué tan bien encaja en este draft, y el 5 es un encaje perfecto. La fuerza general del campeón va aparte.',
   pros: 'A favor',
+  pointsNote: 'El número es lo que cada razón suma o resta, en puntos de winrate. Las que llevan un rombo son consejos: no cambian la nota.',
   cons: 'En contra',
   items: {
     title: 'Qué armar',
