@@ -73,6 +73,7 @@ export interface ChampAttrs {
   review?: true; // campeón nuevo o dudoso, por revisar
   // Fracción del daño a campeones que es verdadero. No está en attributes.json: la pone attrsOf.
   trueShare?: number;
+  dmgWeight?: number; // cuánto cuenta en el reparto de daño del equipo; sin valor, 1
   percentHp?: number; // fracción de partidas con un ítem de daño por % de vida; también la pone attrsOf
   // Curación y escudos que el rival debe contestar (0..3) y cuánto los contesta este campeón (0..1). Las pone attrsOf.
   healing?: number; attackHealing?: number; shielding?: number;

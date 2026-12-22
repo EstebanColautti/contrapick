@@ -27,17 +27,20 @@ export const sum = (team: ChampAttrs[], key: Level): number => team.reduce((t, a
 
 const trueShareOf = (a: ChampAttrs): number => a.trueShare ?? TRUE_PRIOR[a.trueDamage];
 
-/** Reparto medio de daño del equipo. El verdadero no se resiste: no cuenta ni como físico ni como mágico. */
+/** Reparto de daño del equipo, según lo que aporta cada rol. El verdadero no se resiste: no cuenta ni como físico ni como mágico. */
 export function mix(team: ChampAttrs[]): { phys: number; magic: number } {
   let phys = 0;
   let magic = 0;
+  let total = 0;
   for (const a of team) {
-    const t = trueShareOf(a);
-    magic += a.ap * (1 - t);
-    phys += (1 - a.ap) * (1 - t);
+    const w = a.dmgWeight ?? 1;
+    const dealt = w * (1 - trueShareOf(a));
+    total += w;
+    magic += a.ap * dealt;
+    phys += (1 - a.ap) * dealt;
   }
   // Se redondea para que los umbrales no dependan del orden de la suma en coma flotante.
-  const r = (x: number) => Math.round((x / team.length) * 1e9) / 1e9;
+  const r = (x: number) => Math.round((x / total) * 1e9) / 1e9;
   return { phys: r(phys), magic: r(magic) };
 }
 
@@ -68,7 +71,7 @@ export function compositionRules(
 ): RuleHit[] {
   const allyAttrs = allies.map(([, a]) => a);
   const withCand = [...allyAttrs, cand];
-  const withNeutral = [...allyAttrs, NEUTRAL];
+  const withNeutral = [...allyAttrs, { ...NEUTRAL, dmgWeight: cand.dmgWeight }];
   const hits: RuleHit[] = [];
 
   const add = (hit: RuleHit) => {
