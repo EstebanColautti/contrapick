@@ -7,9 +7,9 @@ import type { RuleId } from './rules';
 // no predice ni mejor ni peor que 1.
 export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 // Multiplica los puntos de cada regla; sin entrada vale 1. enemyHeal y enemyShields cuentan si el campeón arma
-// y aplica bien la respuesta, por decisión de diseño: con ellos la predicción no cambia (ganancia 0,00110 contra 0,00109 ± 0,00019).
+// y aplica bien la respuesta, por decisión de diseño: con ellos la predicción no cambia (−0,00003 ± 0,00008, emparejada, en 35 383 drafts).
 // Con 0,7 y 0,5 suman 0,4 notas de media y el mejor pick cambia en el 16 % de los drafts; con 1 o más, el ítem mandaba.
-// enemyShields pesa menos porque por sí sola midió -0,83 ± 0,83.
+// enemyShields pesa menos porque por sí sola no mejoró la predicción (−0,00005 ± 0,00004).
 // Los de 0,2 y 0,5 acercan la clase del mejor pick a lo que se juega en cada rol en 16.24, dentro del margen de lo
 // medido salvo engage (medido negativo). Son una decisión de diseño: predicen igual que con 1. Revisar en cada parche.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {

@@ -8,12 +8,12 @@ const MAX_SEED_FAILURES = 2; // por plataforma
 
 const QUEUE = 'RANKED_SOLO_5x5';
 export const CHALLENGER_PATH = `/lol/league/v4/challengerleagues/by-queue/${QUEUE}`;
-const SEED_PATHS = [
-  CHALLENGER_PATH,
-  `/lol/league/v4/grandmasterleagues/by-queue/${QUEUE}`,
-  `/lol/league/v4/masterleagues/by-queue/${QUEUE}`,
+const SEED_PATHS: [tier: string, path: string][] = [
+  ['CHALLENGER', CHALLENGER_PATH],
+  ['GRANDMASTER', `/lol/league/v4/grandmasterleagues/by-queue/${QUEUE}`],
+  ['MASTER', `/lol/league/v4/masterleagues/by-queue/${QUEUE}`],
   ...['EMERALD', 'DIAMOND'].flatMap((tier) =>
-    ['I', 'II', 'III', 'IV'].map((division) => `/lol/league/v4/entries/${QUEUE}/${tier}/${division}?page=1`),
+    ['I', 'II', 'III', 'IV'].map((division): [string, string] => [tier, `/lol/league/v4/entries/${QUEUE}/${tier}/${division}?page=1`]),
   ),
 ];
 
@@ -37,6 +37,7 @@ export interface CollectResult {
 }
 
 type Entry = { puuid?: unknown };
+interface Yield { ids: number; details: number; seen: number; games: number }
 class Stop extends Error {}
 
 export async function collect(o: CollectOptions): Promise<CollectResult> {
@@ -59,15 +60,15 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
     }
   };
 
-  const seedPlayers = async (cluster: Cluster): Promise<string[]> => {
-    const puuids = new Set<string>();
+  const seedPlayers = async (cluster: Cluster): Promise<[puuid: string, tier: string][]> => {
+    const tiers = new Map<string, string>(); // por puuid
     for (const platform of PLATFORMS[cluster]) {
       let failures = 0;
-      for (const path of SEED_PATHS) {
+      for (const [tier, path] of SEED_PATHS) {
         try {
           const data = await request<Entry[] | { entries?: Entry[] }>(platform, path);
           const entries = Array.isArray(data) ? data : (data?.entries ?? []);
-          for (const { puuid } of entries) if (typeof puuid === 'string') puuids.add(puuid);
+          for (const { puuid } of entries) if (typeof puuid === 'string') tiers.set(puuid, tier);
         } catch (e) {
           if (e instanceof Stop) throw e;
           log(`Semillas de ${platform}: ${message(e)}`);
@@ -75,10 +76,10 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         }
       }
     }
-    return shuffle([...puuids], mulberry32(o.seed));
+    return shuffle([...tiers], mulberry32(o.seed));
   };
 
-  const runCluster = async (cluster: Cluster): Promise<void> => {
+  const runCluster = async (cluster: Cluster, yields: Record<string, Yield>): Promise<void> => {
     let streak = 0;
     // undefined = el pedido falló y se salta
     const attempt = async <T>(path: string): Promise<T | null | undefined> => {
@@ -93,13 +94,19 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
       }
     };
 
-    for (const puuid of await seedPlayers(cluster)) {
+    for (const [puuid, tier] of await seedPlayers(cluster)) {
+      const y = (yields[tier] ??= { ids: 0, details: 0, seen: 0, games: 0 });
       const ids = await attempt<string[]>(
         `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&startTime=${o.since}&endTime=${o.until}&count=100`,
       );
+      y.ids++;
       for (const id of ids ?? []) {
-        if (o.seen.has(id)) continue;
+        if (o.seen.has(id)) {
+          y.seen++;
+          continue;
+        }
         const dto = await attempt<unknown>(`/lol/match/v5/matches/${id}`);
+        y.details++;
         if (dto === undefined) continue;
         if (dto === null) {
           result.skipped++;
@@ -108,17 +115,23 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         result.fetched++;
         o.seen.add(id);
         const m = parseMatch(dto);
-        if (m) o.onMatch(id, m);
+        if (!m) continue;
+        y.games++;
+        o.onMatch(id, m);
       }
     }
   };
 
   await Promise.all(
-    o.clusters.map((c) =>
-      runCluster(c).catch((e: unknown) => {
+    o.clusters.map(async (c) => {
+      const yields: Record<string, Yield> = {};
+      await runCluster(c, yields).catch((e: unknown) => {
         if (!(e instanceof Stop)) log(`Se detiene ${c}: ${message(e)}`);
-      }),
-    ),
+      });
+      for (const [tier, y] of Object.entries(yields)) {
+        log(`${c}, semillas ${tier}: ${y.ids} pedidos de ids, ${y.details} de detalle, ${y.seen} ids ya vistos, ${y.games} partidas nuevas`);
+      }
+    }),
   );
   return result;
 }

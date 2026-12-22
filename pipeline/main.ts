@@ -8,10 +8,11 @@ import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
 import { fetchBuildItems, fetchItemCats } from './items';
+import { utcDate } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
-import { encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
+import { bucketOf, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
 import { backtest, backtestLines } from './backtest';
 
@@ -56,7 +57,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       ...readArgs(argv),
       env,
       start,
-      today: new Date(start).toISOString().slice(0, 10),
+      today: utcDate(start),
       now,
       log,
       sleep: deps.sleep ?? realSleep,
@@ -116,7 +117,7 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   await mkdir(dirname(ctx.state), { recursive: true });
   const state = pruneState(await loadState(ctx.state), ctx.today);
   const summary: string[] = [];
-  const { result, saved } = await collectDay(ctx, client, state, deadline);
+  const { result, saved } = await collectGames(ctx, client, state, deadline);
   summary.push(`fetched: ${result.fetched}, skipped: ${result.skipped}, failed: ${result.failed}, aborted: ${result.aborted ?? 'no'}`);
   if (result.aborted === 'auth') {
     summary.push('Aviso: la clave venció o perdió el permiso durante la corrida; se conserva lo recolectado.');
@@ -134,39 +135,48 @@ async function collectAndPublish(ctx: Context): Promise<number> {
   return saved ? 0 : 1;
 }
 
-async function collectDay(
+async function collectGames(
   ctx: Context,
   client: Pick<RiotClient, 'get'>,
   state: State,
   deadline: number,
 ): Promise<{ result: CollectResult; saved: boolean }> {
-  const loaded = state.days[ctx.today] ?? { counts: emptyCounts(), seen: [] };
-  const known = seenIds(state);
-  const seen = new Set(known);
+  const loaded = { ...state.days };
+  const filed = seenIds(state); // ids que ya están en algún grupo
+  const seen = new Set(filed);
   // Sin categorías se cuenta todo menos `answer`: no vale perder la corrida por esto.
   const cats = await ctx.items().catch((e: unknown) => {
     ctx.log(`Sin categorías de ítems: ${message(e)}`);
     return {};
   });
-  const counts = emptyCounts();
-  const drafts: string[] = [];
+  const fresh: Record<string, Required<DayState>> = {}; // lo nuevo de esta corrida, por grupo
+  let games = 0;
   let withItems = 0;
 
   let announced = false;
   const save = async (): Promise<boolean> => {
     // Siempre desde lo cargado al inicio: sumar sobre un guardado previo contaría doble.
-    state.days[ctx.today] = {
-      counts: mergeCounts([loaded.counts, counts]),
-      seen: [...loaded.seen, ...[...seen].filter((id) => !known.has(id))],
-      drafts: [...(loaded.drafts ?? []), ...drafts].sort(), // ordenados: no siguen el orden de `seen`
-    };
+    for (const [key, b] of Object.entries(fresh)) {
+      const base = loaded[key];
+      state.days[key] = {
+        counts: mergeCounts([...(base ? [base.counts] : []), b.counts]),
+        seen: [...(base?.seen ?? []), ...b.seen],
+        drafts: [...(base?.drafts ?? []), ...b.drafts].sort(), // ordenados: no siguen el orden de `seen`
+      };
+    }
+    // Las descartadas no se cuentan, pero su id evita volver a pedirlas.
+    const discarded = [...seen].filter((id) => !filed.has(id));
+    if (discarded.length > 0) {
+      const base = loaded[ctx.today] ?? { counts: emptyCounts(), seen: [] };
+      state.days[ctx.today] = { ...base, seen: [...base.seen, ...discarded] };
+    }
     try {
       const tmp = `${ctx.state}.tmp`;
       await saveState(tmp, state);
       await rename(tmp, ctx.state);
       if (!announced && ctx.env.GITHUB_OUTPUT) await appendFile(ctx.env.GITHUB_OUTPUT, 'saved=true\n');
       announced = true;
-      ctx.log(`Guardado: ${counts.games} partidas nuevas, ${withItems} con ítems`);
+      ctx.log(`Guardado: ${games} partidas nuevas, ${withItems} con ítems`);
       return true;
     } catch (e) {
       ctx.log(`No se pudo guardar el estado: ${message(e)}`);
@@ -189,10 +199,14 @@ async function collectDay(
       seen,
       now: ctx.now,
       log: ctx.log,
-      onMatch: (_id, m) => {
-        addMatch(counts, m, cats);
+      onMatch: (id, m) => {
+        const b = (fresh[bucketOf(m)] ??= { counts: emptyCounts(), seen: [], drafts: [] });
+        addMatch(b.counts, m, cats);
+        b.seen.push(id);
+        b.drafts.push(encodeDraft(m));
+        filed.add(id);
+        games++;
         if (m.players) withItems++;
-        drafts.push(encodeDraft(m));
         if (ctx.now() - lastSave >= CHECKPOINT_MS) {
           lastSave = ctx.now();
           saving = saving.then(save);
@@ -265,8 +279,9 @@ function reportLines({ games, K, entries, synByRolePair }: PublishReport): strin
 
 async function validationLines(ctx: Context, state: State): Promise<string[]> {
   try {
-    const { champions } = await ctx.champions();
-    return backtestLines(backtest(state, champions));
+    // Sin los ítems mediría reglas distintas de las publicadas: mejor no medir.
+    const [{ champions }, cats, items] = await Promise.all([ctx.champions(), ctx.items(), ctx.buildItems()]);
+    return backtestLines(backtest(state, champions, cats, items));
   } catch (e) {
     return [`Sin validación por tiempo: ${message(e)}`];
   }
