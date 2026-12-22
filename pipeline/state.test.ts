@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyCounts, type Counts } from './counts';
-import { emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
+import { bucketOf, emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 
 const day = (games: number, seen: string[]): { counts: Counts; seen: string[] } => ({
   counts: { ...emptyCounts(), games, champ: { '1|TOP': [games, 1] } },
@@ -73,6 +73,32 @@ describe('state', () => {
     expect(w.champ['1|TOP']).toEqual([5, 2]);
   });
 
+  it('buckets by date and patch prune, merge and count next to the old ones', () => {
+    const s: State = {
+      version: 1,
+      days: {
+        '2026-12-04|16.23': day(1, ['a']), '2026-12-05|16.24': day(2, ['b']), '2026-12-05': day(3, ['c']),
+        '2026-12-18|16.24': day(4, ['d']), '2026-12-19|16.24': day(5, ['e']),
+      },
+    };
+    expect(bucketOf({ date: '2026-12-18', patch: '16.24' })).toBe('2026-12-18|16.24');
+    const p = pruneState(s, '2026-12-18');
+    expect(Object.keys(p.days)).toEqual(['2026-12-04|16.23', '2026-12-05|16.24', '2026-12-05', '2026-12-18|16.24']);
+    expect([...seenIds(p)].sort()).toEqual(['b', 'c', 'd']);
+    expect(windowCounts(p, '2026-12-18').games).toBe(9);
+    expect(windowCounts(p).games).toBe(9);
+  });
+
+  it('windowCounts names the patch of most games, and the newest in a tie', () => {
+    const of = (games: number, patch: string) => ({ ...day(games, []), counts: { ...day(games, []).counts, patch } });
+    const patch = (first: number, second: number) =>
+      windowCounts({ version: 1, days: { '2026-12-17': of(first, '16.9'), '2026-12-18|16.9': of(1, '16.9'), '2026-12-18|16.10': of(second, '16.10') } }).patch;
+    expect(patch(99, 1)).toBe('16.9');
+    expect(patch(99, 101)).toBe('16.10');
+    expect(patch(99, 100)).toBe('16.10');
+    expect(windowCounts(emptyState()).patch).toBe('');
+  });
+
   it('seenIds unions all days', () => {
     const s: State = { version: 1, days: { '2026-12-17': day(1, ['a', 'b']), '2026-12-18': day(1, ['b', 'c']) } };
     expect(seenIds(s)).toEqual(new Set(['a', 'b', 'c']));
@@ -119,10 +145,10 @@ describe('state', () => {
     const day2 = JSON.stringify(['2026-12-17', three.days['2026-12-17']]);
     const short = join(dir, 'short.gz');
     await writeFile(short, gzipSync(`${lines}\n${day2}\n`));
-    await expect(loadState(short)).rejects.toThrow(/días/);
+    await expect(loadState(short)).rejects.toThrow(/grupos/);
     const long = join(dir, 'long.gz');
     await writeFile(long, gzipSync(`{"version":1,"count":0}\n${day2}\n`));
-    await expect(loadState(long)).rejects.toThrow(/días/);
+    await expect(loadState(long)).rejects.toThrow(/grupos/);
   });
 
   it('a file without header fails', async () => {

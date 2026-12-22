@@ -8,6 +8,7 @@ describe('parseMatch', () => {
   it('parses ranked game', () => {
     const m = parseMatch(clone());
     expect(m).toEqual({
+      date: '2026-12-19',
       patch: '16.24',
       blue: { TOP: '266', JUNGLE: '64', MIDDLE: '103', BOTTOM: '22', UTILITY: '412' },
       red: { TOP: '122', JUNGLE: '254', MIDDLE: '238', BOTTOM: '81', UTILITY: '555' },
@@ -19,6 +20,14 @@ describe('parseMatch', () => {
         red: { clear: 58, ganks: 1, duels: 0, presence: 0.4, objectives: 2, invade: 12.5 },
       },
     });
+  });
+
+  it('dates the game by its creation, in UTC', () => {
+    const d: Record<string, any> = clone();
+    d.info.gameCreation = Date.parse('2026-12-20T23:59:59Z'); // termina el 21
+    expect(parseMatch(d)!.date).toBe('2026-12-20');
+    delete d.info.gameCreation;
+    expect(parseMatch(d)).toBeNull();
   });
 
   it('reads the lane lead at 10 minutes, blue minus red, with the bot lane counted as a pair', () => {

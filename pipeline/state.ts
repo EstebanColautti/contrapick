@@ -4,18 +4,23 @@ import { pipeline } from 'node:stream/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { createGunzip, createGzip } from 'node:zlib';
 import { ROLES } from '../src/shared/types';
-import { mergeCounts, type Counts } from './counts';
-import type { ParsedMatch } from './parse';
+import { comparePatch, mergeCounts, type Counts } from './counts';
+import { utcDate, type ParsedMatch } from './parse';
 
 export interface DayState {
   counts: Counts;
-  seen: string[]; // ids de partida contados ese día
+  seen: string[]; // ids de partida contados en ese grupo
   drafts?: string[]; // ver encodeDraft; falta en estados viejos
 }
 export interface State {
   version: 1;
-  days: Record<string, DayState>; // clave YYYY-MM-DD (UTC)
+  // Clave `fecha|parche` de las partidas (UTC), p. ej. '2026-12-22|16.24'. Solo la fecha en los estados viejos,
+  // donde es la de la corrida, y para los ids de partidas descartadas.
+  days: Record<string, DayState>;
 }
+
+export const bucketOf = (m: Pick<ParsedMatch, 'date' | 'patch'>): string => `${m.date}|${m.patch}`;
+export const dateOf = (key: string): string => key.slice(0, 10);
 
 export const WINDOW_DAYS = 14; // lo que entra en la nota publicada: el meta actual
 // Conteos y drafts anónimos se guardan 60 días para entrenar y validar (aprobado por el usuario el 2026-12-21).
@@ -45,31 +50,36 @@ export function emptyState(): State {
   return { version: 1, days: {} };
 }
 
-const daysBefore = (today: string, n: number) => new Date(Date.parse(today) - (n - 1) * DAY_MS).toISOString().slice(0, 10);
+const daysBefore = (today: string, n: number) => utcDate(Date.parse(today) - (n - 1) * DAY_MS);
 
 export function pruneState(s: State, today: string): State {
   const window = daysBefore(today, WINDOW_DAYS);
   const keep = daysBefore(today, KEEP_DAYS);
   const days: Record<string, DayState> = {};
-  for (const [d, v] of Object.entries(s.days)) {
+  for (const [key, v] of Object.entries(s.days)) {
+    const d = dateOf(key);
     if (d > today || d < keep) continue;
     // `answer` es más de la mitad del archivo y solo se usa en la ventana de la nota; el resto sirve para la IA.
-    days[d] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {} } };
+    days[key] = d >= window ? v : { ...v, seen: [], counts: { ...v.counts, answer: {} } };
   }
   return { version: 1, days };
 }
 
-/** Conteos de los últimos `n` días hasta `today` (por defecto, el día más reciente guardado). */
-export function windowCounts(s: State, today = Object.keys(s.days).sort().at(-1) ?? '', n = WINDOW_DAYS): Counts {
+/** Conteos de los últimos `n` días hasta `today` (por defecto, el día más reciente guardado), con el parche de la mayoría. */
+export function windowCounts(s: State, today = dateOf(Object.keys(s.days).sort().at(-1) ?? ''), n = WINDOW_DAYS): Counts {
   const from = today ? daysBefore(today, n) : '';
-  return mergeCounts(Object.entries(s.days).filter(([d]) => d >= from && d <= today).map(([, v]) => v.counts));
+  const list = Object.entries(s.days).filter(([key]) => dateOf(key) >= from && dateOf(key) <= today).map(([, v]) => v.counts);
+  const games: Record<string, number> = {};
+  for (const c of list) games[c.patch] = (games[c.patch] ?? 0) + c.games;
+  const [patch = ''] = Object.keys(games).sort((a, b) => games[b]! - games[a]! || comparePatch(b, a));
+  return { ...mergeCounts(list), patch };
 }
 
 export function seenIds(s: State): Set<string> {
   return new Set(Object.values(s.days).flatMap((d) => d.seen));
 }
 
-// Formato: gzip de una línea de cabecera {version, count} y una línea [día, DayState] por día.
+// Formato: gzip de una línea de cabecera {version, count} y una línea [clave, DayState] por grupo.
 // `count` delata un archivo cortado. También se lee el formato viejo: un solo objeto State.
 export async function loadState(path: string): Promise<State> {
   type Header = { version?: unknown; count?: unknown; days?: unknown };
@@ -85,8 +95,8 @@ export async function loadState(path: string): Promise<State> {
     } else if (old) {
       throw new Error('Estado con líneas de más');
     } else {
-      const [d, v] = JSON.parse(line) as [string, DayState];
-      days[d] = v;
+      const [key, v] = JSON.parse(line) as [string, DayState];
+      days[key] = v;
       n++;
     }
   };
@@ -116,7 +126,7 @@ export async function loadState(path: string): Promise<State> {
   }
   if (old) return old;
   if (!header) throw new Error('Estado vacío');
-  if (n !== header.count) throw new Error(`Estado incompleto: ${n} días de ${String(header.count)}`);
+  if (n !== header.count) throw new Error(`Estado incompleto: ${n} grupos de ${String(header.count)}`);
   return { version: 1, days };
 }
 

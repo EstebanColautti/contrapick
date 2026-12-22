@@ -118,15 +118,15 @@ describe('run', () => {
       },
     });
     expect(await run(args(), env, d)).toBe(0);
-    expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(2);
+    expect((await loadState(state)).days['2026-12-19|16.24']?.counts.games).toBe(2);
   });
 
   it('saves partial state on RiotAuthError', async () => {
     const d = deps(10, (n) => (n > 4 ? new RiotAuthError('403') : structuredClone(fixture)));
     expect(await run(args(), env, d)).toBe(0);
     const s = await loadState(state);
-    expect(s.days['2026-12-19']?.counts.games).toBe(4);
-    expect(s.days['2026-12-19']?.seen).toEqual(['NEW_1', 'NEW_2', 'NEW_3', 'NEW_4']);
+    expect(s.days['2026-12-19|16.24']?.counts.games).toBe(4);
+    expect(s.days['2026-12-19|16.24']?.seen).toEqual(['NEW_1', 'NEW_2', 'NEW_3', 'NEW_4']);
     expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
     expect(await summary()).toContain('auth');
     expect(await readdir(dir)).not.toContain('state.json.gz.tmp');
@@ -135,36 +135,69 @@ describe('run', () => {
   it('stopping at the deadline also saves and exits 0', async () => {
     const d = deps(10, (n) => (n > 2 ? new DeadlineError('x') : structuredClone(fixture)));
     expect(await run(args(), env, d)).toBe(0);
-    expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(2);
+    expect((await loadState(state)).days['2026-12-19|16.24']?.counts.games).toBe(2);
   });
 
   it('checkpoint is written during long runs, without double counting', async () => {
-    await saveState(state, { version: 1, days: { '2026-12-18': day(2, 'OLD_'), '2026-12-19': day(3, 'TODAY_') } });
+    await saveState(state, { version: 1, days: { '2026-12-19': day(2, 'OLD_'), '2026-12-19|16.24': day(3, 'TODAY_') } });
     const during: number[] = [];
     const d = deps(4, async () => {
       // Cada detalle tarda 31 min: el punto de guardado de la partida anterior ya debe existir.
       const saved = () => logs.filter((l) => l.startsWith('Guardado')).length;
       while (saved() < during.length) await new Promise((resolve) => setImmediate(resolve));
-      during.push((await loadState(state)).days['2026-12-19']!.counts.games);
+      during.push((await loadState(state)).days['2026-12-19|16.24']!.counts.games);
       clock += 31 * MIN;
       return structuredClone(fixture);
     });
     expect(await run(args(), env, d)).toBe(0);
     expect(during).toEqual([3, 4, 5, 6]);
     const s = await loadState(state);
-    expect(Object.keys(s.days)).toEqual(['2026-12-18', '2026-12-19']); // terminó el día 20
-    expect(s.days['2026-12-19']?.counts.games).toBe(7);
-    expect(s.days['2026-12-19']?.seen).toEqual(['TODAY_0', 'TODAY_1', 'TODAY_2', 'NEW_1', 'NEW_2', 'NEW_3', 'NEW_4']);
-    expect(s.days['2026-12-18']).toEqual(day(2, 'OLD_'));
-    expect(s.days['2026-12-19']?.drafts).toEqual(Array(4).fill('266,64,103,22,412,122,254,238,81,555,1'));
+    expect(Object.keys(s.days)).toEqual(['2026-12-19', '2026-12-19|16.24']); // terminó el día 20
+    expect(s.days['2026-12-19|16.24']?.counts.games).toBe(7);
+    expect(s.days['2026-12-19|16.24']?.seen).toEqual(['TODAY_0', 'TODAY_1', 'TODAY_2', 'NEW_1', 'NEW_2', 'NEW_3', 'NEW_4']);
+    expect(s.days['2026-12-19']).toEqual(day(2, 'OLD_'));
+    expect(s.days['2026-12-19|16.24']?.drafts).toEqual(Array(4).fill('266,64,103,22,412,122,254,238,81,555,1'));
     expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
+  });
+
+  it('files each game under its own date and patch, and discarded ids under the date of the run', async () => {
+    const game = (created: string, gameVersion: string) => {
+      const d = structuredClone(fixture);
+      Object.assign(d.info, { gameCreation: Date.parse(created), gameVersion });
+      return d;
+    };
+    await saveState(state, { version: 1, days: { '2026-12-18|16.24': day(2, 'OLD_') } });
+    const replies = [
+      game('2026-12-18T23:50:00Z', '16.24.1'), game('2026-12-19T00:10:00Z', '16.24.1'),
+      game('2026-12-19T09:00:00Z', '17.1.1'), { info: { queueId: 440 } },
+    ];
+    // Un punto de guardado tras cada partida: nada debe contarse dos veces.
+    const d = deps(4, (n) => {
+      clock += 31 * MIN;
+      return replies[n - 1];
+    });
+    expect(await run(args(), env, d)).toBe(0);
+    const { days } = await loadState(state);
+    expect(Object.fromEntries(Object.entries(days).map(([k, v]) => [k, [v.counts.games, v.counts.patch, v.seen]]))).toEqual({
+      '2026-12-18|16.24': [3, '16.24', ['OLD_0', 'OLD_1', 'NEW_1']],
+      '2026-12-19|16.24': [1, '16.24', ['NEW_2']],
+      '2026-12-19|17.1': [1, '17.1', ['NEW_3']],
+      '2026-12-19': [0, '', ['NEW_4']],
+    });
+    expect(days['2026-12-18|16.24']!.drafts).toHaveLength(1);
+    // Otra corrida no vuelve a pedir ninguna, tampoco la descartada.
+    const again = deps(4);
+    clock = START;
+    expect(await run(args(), env, again)).toBe(0);
+    expect(again.calls.filter((c) => /\/matches\/NEW_/.test(c))).toEqual([]);
+    expect(await loadState(state)).toEqual({ version: 1, days });
   });
 
   it('skips ids of previous days and asks only for the last 24 h', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': { counts: emptyCounts(), seen: ['NEW_1'] } } });
     const d = deps(3);
     await run(args(), env, d);
-    expect((await loadState(state)).days['2026-12-19']?.seen).toEqual(['NEW_2', 'NEW_3']);
+    expect((await loadState(state)).days['2026-12-19|16.24']?.seen).toEqual(['NEW_2', 'NEW_3']);
     const end = START / 1000;
     expect(d.calls.find((c) => c.includes('by-puuid'))).toContain(`startTime=${end - 86_400}&endTime=${end}&`);
   });
@@ -185,7 +218,7 @@ describe('run', () => {
     };
     expect(await run(args(), env, d)).toBe(0);
     expect(waits).toHaveLength(2);
-    expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(2);
+    expect((await loadState(state)).days['2026-12-19|16.24']?.counts.games).toBe(2);
     expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
   });
 
@@ -214,7 +247,7 @@ describe('run', () => {
     expect(meta).not.toContain('\n');
     expect(JSON.parse(await readFile(join(out, 'role-TOP.json'), 'utf8')).role).toBe('TOP');
     const text = await summary();
-    for (const t of ['Sin validación por tiempo: menos de 1000', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
+    for (const t of ['Sin validación por tiempo: ningún día con 5000', 'fetched', 'failed', 'aborted', 'role-TOP.json']) expect(text).toContain(t);
     expect(text + logs.join('\n')).not.toContain(KEY);
   });
 
@@ -235,16 +268,17 @@ describe('run', () => {
     const d = deps(5);
     d.champions = async () => { throw new Error('sin red'); };
     expect(await run(args(), env, d)).toBe(0);
-    expect((await loadState(state)).days['2026-12-19']?.counts.games).toBe(5);
+    expect((await loadState(state)).days['2026-12-19|16.24']?.counts.games).toBe(5);
     expect(await summary()).toContain('sin red');
   });
 
-  it('without the items to recommend it still publishes', async () => {
+  it('without the items to recommend it still publishes, and does not validate', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
     const d = deps(5);
     d.buildItems = async () => { throw new Error('sin red'); };
     expect(await run(args(), env, d)).toBe(0);
     expect(JSON.parse(await readFile(join(out, 'meta.json'), 'utf8')).items).toBeUndefined();
+    expect(await summary()).toContain('Sin validación por tiempo: sin red');
   });
 
   describe('--publish-only', () => {
