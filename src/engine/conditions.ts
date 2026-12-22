@@ -12,7 +12,8 @@ const engages: Check = (a) => a.engage >= 2;
 const dives: Check = (a) => a.dive >= 2;
 const peels: Check = (a) => a.peel >= 2;
 const pokes: Check = (a) => a.poke >= 2;
-export const heals: Check = (a) => a.sustain >= 2;
+// La de sus habilidades e ítems: la medida por minuto cuenta la que da la jungla a cualquiera.
+export const heals: Check = (a) => (a.healing ?? a.sustain) >= 2;
 export const shields: Check = (a) => a.shields >= 2;
 const bursts: Check = (a) => a.style === 'burst';
 const late: Check = (a) => a.scaling === 'late';
@@ -49,7 +50,7 @@ const ENEMY = {
   enemyBurst: [2, bursts],
   enemyPoke: [2, pokes],
   // A quién se le corta la curación o se le rompe el escudo de verdad, contando sus ítems.
-  enemyHeal: [2, (a) => (a.healing ?? a.sustain) >= 2],
+  enemyHeal: [2, heals],
   enemyShields: [1, (a) => (a.shielding ?? a.shields) >= 2],
   enemyPeel: [2, peels],
   enemyAD: [4, ad],

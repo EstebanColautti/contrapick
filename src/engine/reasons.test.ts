@@ -57,8 +57,8 @@ test('few pairs are left without an explanation', () => {
 });
 
 test('traits complete the reasons without repeating a champion or going against the data', () => {
-  const draftOf = (factors: Factor[], said = '') => traitReasons({
-    champ: '1', role: 'TOP', good: true, factors, meta, seen: new Set(), said,
+  const draftOf = (factors: Factor[], said = '', opposite = '') => traitReasons({
+    champ: '1', role: 'TOP', good: true, factors, meta, seen: new Set(), said, opposite,
     enemies: { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: null },
     allies: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: '2', UTILITY: null },
   }).map((r) => r.text);
@@ -66,6 +66,20 @@ test('traits complete the reasons without repeating a champion or going against 
   expect(draftOf([], 'habla de Zed')).toHaveLength(2);
   expect(draftOf([{ kind: 'vs', champ: '3', role: 'BOTTOM', points: -0.1 } as Factor]).join()).not.toContain('Ashe');
   expect(draftOf([]).at(-1)).toBe('Se complementa con Jinx');
+  expect(draftOf([], '', 'critica a Jinx')).not.toContain('Se complementa con Jinx');
+});
+
+test('a pair that also helps each other is never told as a clash', () => {
+  const clash = (ally: string) => {
+    const two = { champions: { 1: { id: 'Ahri', name: 'Ahri' }, 2: { id: ally, name: ally } } } as unknown as Meta;
+    const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
+    return traitReasons({
+      champ: '1', role: 'MIDDLE', good: false, factors: [], meta: two, seen: new Set(), said: '', opposite: '',
+      enemies: none, allies: { ...none, JUNGLE: '2' },
+    }).map((r) => r.text);
+  };
+  expect(clash('Karthus')).toEqual(['Puede chocar con Karthus']);
+  expect(clash('Jinx')).toEqual([]); // sin nadie que aguante, pero Ahri le deja al blanco quieto
 });
 
 test('the gap names what the best had, and a 0 says how it gets there', () => {
@@ -76,6 +90,14 @@ test('the gap names what the best had, and a 0 says how it gets there', () => {
   expect(text).toContain(`Cada ${(1 / GRADE_SLOPE).toLocaleString('es', { maximumFractionDigits: 1 })} puntos`);
   expect(gapText(result(cand('1', 1.5), cand('1', 1.5), 5), meta, joinNames)).toBeNull();
   expect(gapText(result(cand('2', 1), cand('1', 1.5), 4), meta, joinNames)).not.toContain('queda en 0');
+});
+
+test('the gap says first that the pick is out of its role, and names what the pick subtracts', () => {
+  const base = { kind: 'base', points: -2, raw: -2 } as Factor;
+  const skew = { kind: 'rule', points: -3, hit: { rule: 'dmgBalance', points: -3, dmg: 'AD' } } as Factor;
+  const own = { kind: 'rule', points: -0.4, hit: { rule: 'peel', points: -0.4, ref: '2' } } as Factor;
+  const text = gapText(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1), meta, joinNames);
+  expect(text).toContain('sí juega este rol, no carga tanto el daño en AD y necesita menos protección.');
 });
 
 test('every rule explains itself', () => {
