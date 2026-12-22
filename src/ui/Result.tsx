@@ -7,6 +7,7 @@ import { filled, gradeOf, gradePick, type Candidate, type PickResult, type Ranki
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
+import { CompareSearch } from './CompareSearch';
 import { Explain } from './Explain';
 import { GamePlanView } from './GamePlanView';
 import { ItemTips } from './ItemTips';
@@ -108,11 +109,11 @@ function DraftStrip({ draft, meta, champ }: { draft: Draft; meta: Meta; champ: C
 }
 
 /** Un campeón explicado; con título propio cuando va junto a otro. */
-function Side({ label, meta, candidate, explanation, tips, grade, limit }: {
-  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; tips: BuildTip[]; grade: number; limit?: number;
+function Side({ label, meta, candidate, explanation, tips, grade, limit, ref }: {
+  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; tips: BuildTip[]; grade: number; limit?: number; ref?: Ref<HTMLElement>;
 }) {
   return (
-    <article className="side">
+    <article className="side" ref={ref} tabIndex={ref ? -1 : undefined}>
       <header>
         <ChampImage meta={meta} champ={candidate.champ} />
         <h3><span>{label}</span> {meta.champions[candidate.champ]!.name}</h3>
@@ -145,21 +146,45 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const { grade, pick, reference } = result;
   const other = pick?.champ === reference.champ ? null : reference; // el mejor, si no lo fijaste
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
+  const full = (c: Candidate, g: number, met = metConditions(draft, meta)) => explain({
+    candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole,
+    enemies: draft[draft.playerSide === 'blue' ? 'red' : 'blue'], allies: draft[draft.playerSide],
+  }, pickLimits(g));
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
-    const enemies = draft[draft.playerSide === 'blue' ? 'red' : 'blue'];
-    const full = (c: Candidate, g: number) => explain(
-      { candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole, enemies, allies: draft[draft.playerSide] }, pickLimits(g),
-    );
     return {
-      pick: pick && full(pick, grade),
-      best: other && full(other, 5),
+      pick: pick && full(pick, grade, met),
+      best: other && full(other, 5, met),
       gap: gapText(result, meta, joinNames),
       tips: pick ? tipsFor(pick.champ, draft, meta) : [],
       bestTips: other ? tipsFor(other.champ, draft, meta) : [],
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
     };
   }, [draft, meta, ranking, champ, pool]);
+
+  // Campeón elegido en el buscador: ocupa el lugar del mejor, frente a tu pick (o frente al mejor, si no hubo pick).
+  const [comparedId, setCompared] = useState<ChampId | null>(null);
+  const comparedRef = useRef<HTMLElement>(null);
+  const base = pick ?? reference;
+  const compared = useMemo(() => {
+    const c = comparedId === null ? undefined : ranking.all.get(comparedId);
+    if (!c) return null;
+    const own = gradeOf(c.value, reference.value);
+    const [low, high] = c.value > base.value ? [base, c] : [c, base];
+    const nameOf = (x: Candidate) => meta.champions[x.champ]!.name;
+    return {
+      candidate: c, grade: own, explanation: full(c, own), tips: tipsFor(c.champ, draft, meta),
+      // La nota solo sirve ahí para explicar un 0 de tu pick, que no es lo que se compara.
+      gap: gapText({ ...result, pick: low, reference: high, grade: 5 }, meta, joinNames) ?? UI.compare.even(nameOf(base), nameOf(c)),
+    };
+  }, [draft, meta, ranking, champ, pool, comparedId]);
+  useEffect(() => {
+    if (comparedId === null) return;
+    const side = comparedRef.current;
+    side?.focus({ preventScroll: true });
+    // En el celular queda debajo de tu pick; al lado, mover la página taparía la frase que los compara.
+    if (side && side.getBoundingClientRect().top > window.innerHeight * 0.75) side.scrollIntoView({ block: 'start' });
+  }, [comparedId]);
 
   const shownGrade = useCountUp(grade);
   const [meterOn, setMeterOn] = useState(false);
@@ -210,13 +235,29 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
         </section>
 
         <section className="verdict" aria-labelledby="why">
-          <h2 id="why">{pick ? UI.whyTitle : UI.bestTitle}</h2>
+          <div className="verdict-head">
+            <h2 id="why">{pick ? UI.whyTitle : UI.bestTitle}</h2>
+            <CompareSearch meta={meta} ranking={ranking} exclude={base.champ} onSelect={(c) => setCompared(c === other?.champ ? null : c)} />
+          </div>
           {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
-          {explained.gap && <p>{explained.gap}</p>}
-          {other ? (
+          {compared ? (
+            <p>
+              {compared.gap}{' '}
+              <button type="button" className="quiet" onClick={() => setCompared(null)}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
+            </p>
+          ) : explained.gap && <p>{explained.gap}</p>}
+          {other || compared ? (
             <div className="sides">
               {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}
-              <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
+              {other && !(pick && compared) && (
+                <Side label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
+              )}
+              {compared && (
+                <Side
+                  ref={comparedRef} label={UI.compare.label(!ranking.eligible.some((c) => c.champ === comparedId))} meta={meta}
+                  candidate={compared.candidate} explanation={compared.explanation} tips={compared.tips} grade={compared.grade}
+                />
+              )}
             </div>
           ) : (
             <>

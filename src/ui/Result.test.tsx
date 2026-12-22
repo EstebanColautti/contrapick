@@ -63,6 +63,34 @@ test('the pick shows winrate, reasons for and reasons against', () => {
   expect(lines[cons + 2]).toMatch(/^Puede chocar con /); // se completa con rasgos
 });
 
+test('any free champion can be compared with the pick, off role too, and the best comes back', () => {
+  const [best, pick] = [{ ...cand('32'), value: 3 }, { ...cand('50'), value: 2 }];
+  const off = { ...cand('10', [{ kind: 'base', raw: -3, points: -3 }]), value: -3, grade: 0 };
+  champions[10] = { id: 'Test10', name: 'Rarito' };
+  try {
+    const all = new Map([best, pick, off].map((c) => [c.champ, c]));
+    render(<Result
+      headingRef={createRef()} meta={meta} draft={draft} pool={null} onAgain={() => {}} onBack={() => {}}
+      ranking={{ eligible: [best, pick], all, best, bestIsFallback: false }} champ="50"
+    />);
+    const titles = () => [...document.querySelectorAll('.side h3')].map((h) => h.textContent);
+    const input = screen.getByRole('searchbox', { name: UI.compare.search });
+    expect(titles()).toEqual(['Tu pick Equis', 'El mejor Amumu']);
+    fireEvent.change(input, { target: { value: 'equis' } });
+    expect(screen.getByText(UI.compare.none)).toBeTruthy(); // tu propio pick no se compara
+    fireEvent.change(input, { target: { value: 'rar' } });
+    expect(within(screen.getByRole('list', { name: UI.compare.results })).getByRole('button').textContent).toBe(`Rarito${UI.compare.offRole}`);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(titles()).toEqual(['Tu pick Equis', `${UI.compare.label(true)} Rarito`]);
+    expect(document.activeElement).toBe(document.querySelectorAll('.side')[1]);
+    expect(screen.getByText(/^Equis encajaba 5,0 puntos de winrate mejor/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: UI.compare.reset }));
+    expect(titles()).toEqual(['Tu pick Equis', 'El mejor Amumu']);
+  } finally {
+    delete champions[10];
+  }
+});
+
 test('says when nobody fits perfectly, and nothing when someone does', () => {
   show(cand('50'), -1, 4.4);
   expect(screen.getByText(UI.noPerfect('4,4'))).toBeTruthy();

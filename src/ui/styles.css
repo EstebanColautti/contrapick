@@ -1526,6 +1526,10 @@ button.slot-body:focus-visible::before {
 
 .filters input[type='search'] {
   flex: 1 1 180px;
+}
+
+.filters input[type='search'],
+.compare input {
   min-width: 0;
   height: 42px;
   padding: 0 14px;
@@ -1535,13 +1539,15 @@ button.slot-body:focus-visible::before {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.filters input[type='search']:focus {
+.filters input[type='search']:focus,
+.compare input:focus {
   border-color: var(--teal);
   box-shadow: 0 0 0 1px var(--teal), 0 0 16px rgb(61 191 174 / 0.3);
   outline: none;
 }
 
-.filters input::placeholder {
+.filters input::placeholder,
+.compare input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
@@ -2357,6 +2363,83 @@ button.slot-body:focus-visible::before {
   color: var(--muted);
 }
 
+/* Buscador para comparar: la lista flota sobre la explicación. */
+
+.verdict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.verdict-head h2 {
+  font-size: var(--t-2xl);
+}
+
+.compare {
+  position: relative;
+  flex: 0 1 300px;
+}
+
+.compare input {
+  width: 100%;
+}
+
+.compare-results {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 5;
+  border: 1px solid var(--line);
+  background: #0f1f29;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+.compare-results p {
+  padding: 12px 14px;
+  color: var(--muted);
+}
+
+.compare-results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-results button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.compare-results button:hover,
+.compare-results button:focus-visible {
+  background: rgb(61 191 174 / 0.16);
+}
+
+.compare-results img {
+  width: 34px;
+  height: 34px;
+}
+
+.compare-results span {
+  flex: 1;
+}
+
+.compare-results small {
+  color: var(--muted);
+}
+
+.side:focus {
+  outline: none;
+}
+
 /* Tu pick y el mejor, lado a lado si caben */
 
 .verdict {
@@ -2369,6 +2452,7 @@ button.slot-body:focus-visible::before {
 }
 
 .side {
+  scroll-margin-top: calc(var(--bar) + 87px);
   display: grid;
   align-content: start;
   gap: 14px;
@@ -2404,6 +2488,12 @@ button.slot-body:focus-visible::before {
 .side header strong {
   font-size: var(--t-xl);
   font-stretch: 75%;
+}
+
+@container (max-width: 480px) {
+  .compare {
+    flex-basis: 100%;
+  }
 }
 
 @container (min-width: 560px) {
