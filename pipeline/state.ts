@@ -3,8 +3,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { createGunzip, createGzip } from 'node:zlib';
-import { ROLES } from '../src/shared/types';
+import { ROLES, type Meta } from '../src/shared/types';
 import { bump, comparePatch, mergeCounts, type Counts } from './counts';
+import { emptyLearned, learnCounts, learnDrafts, type Learned } from './learn';
 import { utcDate, type ParsedMatch } from './parse';
 
 export interface DayState {
@@ -17,6 +18,7 @@ export interface State {
   // Clave `fecha|parche` de las partidas (UTC), p. ej. '2026-12-22|16.24'. Solo la fecha en los estados viejos,
   // donde es la de la corrida, y para los ids de partidas descartadas.
   days: Record<string, DayState>;
+  learned?: Learned[]; // lo aprendido de los días ya borrados; uno por lista de rasgos, se sigue sumando al actual
 }
 
 export const bucketOf = (m: Pick<ParsedMatch, 'date' | 'patch'>): string => `${m.date}|${m.patch}`;
@@ -52,7 +54,30 @@ export function emptyState(): State {
 
 const daysBefore = (today: string, n: number) => utcDate(Date.parse(today) - (n - 1) * DAY_MS);
 
-export function pruneState(s: State, today: string): State {
+/** ¿Hay partidas que vencen hoy? Entonces hace falta la lista de campeones para aprender de ellas antes de borrarlas. */
+export const hasExpired = (s: State, today: string): boolean =>
+  Object.entries(s.days).some(([key, v]) => dateOf(key) < daysBefore(today, KEEP_DAYS) && v.counts.games > 0);
+
+/** Suma a lo aprendido los grupos que vencen. No modifica `s`. */
+function learnExpired(s: State, today: string, champions: Meta['champions']): Learned[] {
+  const fresh = emptyLearned();
+  const learned = structuredClone(s.learned ?? []);
+  let now = learned.find((l) => l.names === fresh.names);
+  if (!now) learned.push((now = fresh));
+  const keep = daysBefore(today, KEEP_DAYS);
+  const expired = Object.entries(s.days).filter(([key, v]) => dateOf(key) < keep && v.counts.games > 0).map(([, v]) => v);
+  for (const patch of new Set(expired.map((v) => v.counts.patch))) {
+    const champ = mergeCounts(Object.values(s.days).filter((v) => v.counts.patch === patch).map((v) => v.counts)).champ;
+    const own = expired.filter((v) => v.counts.patch === patch);
+    learnDrafts(now, own.flatMap((v) => v.drafts ?? []).flatMap((d) => decodeDraft(d) ?? []), champ, champions);
+    for (const v of own) learnCounts(now, v.counts, champions);
+  }
+  return learned;
+}
+
+/** Con `champions`, aprende de lo que vence antes de borrarlo. Sin ellos no guardar el resultado si `hasExpired`. */
+export function pruneState(s: State, today: string, champions?: Meta['champions']): State {
+  const learned = champions && hasExpired(s, today) ? learnExpired(s, today, champions) : s.learned;
   const window = daysBefore(today, WINDOW_DAYS);
   const keep = daysBefore(today, KEEP_DAYS);
   const days: Record<string, DayState> = {};
@@ -76,7 +101,7 @@ export function pruneState(s: State, today: string): State {
       }
     }
   }
-  return { version: 1, days };
+  return { version: 1, days, ...(learned && { learned }) };
 }
 
 /** Conteos de los últimos `n` días hasta `today` (por defecto, el día más reciente guardado), con el parche de la mayoría. */
@@ -93,10 +118,10 @@ export function seenIds(s: State): Set<string> {
   return new Set(Object.values(s.days).flatMap((d) => d.seen));
 }
 
-// Formato: gzip de una línea de cabecera {version, count} y una línea [clave, DayState] por grupo.
+// Formato: gzip de una línea de cabecera {version, count, learned} y una línea [clave, DayState] por grupo.
 // `count` delata un archivo cortado. También se lee el formato viejo: un solo objeto State.
 export async function loadState(path: string): Promise<State> {
-  type Header = { version?: unknown; count?: unknown; days?: unknown };
+  type Header = { version?: unknown; count?: unknown; days?: unknown; learned?: Learned[] };
   let header = undefined as Header | undefined;
   let old = undefined as State | undefined;
   const days: Record<string, DayState> = {};
@@ -141,14 +166,14 @@ export async function loadState(path: string): Promise<State> {
   if (old) return old;
   if (!header) throw new Error('Estado vacío');
   if (n !== header.count) throw new Error(`Estado incompleto: ${n} grupos de ${String(header.count)}`);
-  return { version: 1, days };
+  return { version: 1, days, ...(header.learned && { learned: header.learned }) };
 }
 
 /** Escribe por partes: ni el texto de todo el estado ni el de un archivo entero llegan a estar en memoria. */
 export async function saveState(path: string, s: State): Promise<void> {
   const entries = Object.entries(s.days);
   async function* lines() {
-    yield `${JSON.stringify({ version: 1, count: entries.length })}\n`;
+    yield `${JSON.stringify({ version: 1, count: entries.length, learned: s.learned })}\n`;
     for (const e of entries) yield `${JSON.stringify(e)}\n`;
   }
   await pipeline(Readable.from(lines()), createGzip(), createWriteStream(path));

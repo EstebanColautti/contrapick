@@ -6,6 +6,7 @@ import { RULE_WEIGHTS, WEIGHTS } from '../src/engine/config';
 import type { RuleId } from '../src/engine/rules';
 import { ROLES, type ChampId, type ChampInfo, type ItemCat, type Meta } from '../src/shared/types';
 import { addMatch, emptyCounts, mergeCounts, type Counts } from './counts';
+import { emptyLearned, fitLearned, strengthOdds, traitRow } from './learn';
 import { fetchBuildItems, fetchItemCats } from './items';
 import { utcDate } from './parse';
 import { dateOf, decodeDraft, loadState, windowCounts, WINDOW_DAYS, type DraftRow, type State } from './state';
@@ -208,6 +209,27 @@ export function backtestLines(r: BacktestResult | null): string[] {
     ...r.fitted.map((s) => `${s.feature}: pendiente ${s.coef.toFixed(2)} ± ${s.se.toFixed(2)}`),
     ...(r.proposal ? proposalLines(r.proposal) : []),
   ];
+}
+
+const MIN_LEARNED = 20_000;
+// Elegido con los días 2026-12-20 y 21, aprendiendo de uno y probando en el otro (+0,0005 y +0,0006, ± 0,00015).
+const LEARNED_RIDGE = 100;
+
+/** Cuánto predice en el último día lo aprendido de los datos ya borrados, sobre la fuerza de los campeones. No entra en la nota. */
+export function learnedLines(s: State, champions: Meta['champions'], minLearned = MIN_LEARNED, minDay = MIN_TEST_DAY): string[] {
+  const l = s.learned?.find((x) => x.names === emptyLearned().names);
+  if (!l || l.drafts < minLearned) return [];
+  const { test, testCounts } = splitByTime(s, 1, minDay);
+  if (test.length === 0) return [];
+  const w = fitLearned(l, LEARNED_RIDGE);
+  const loss = (z: number, won: boolean) => Math.log1p(Math.exp(won ? -z : z));
+  const gains = test.map((d) => {
+    const z = strengthOdds(d, testCounts.champ, false);
+    return loss(z, d.blueWin) - loss(z + dot(traitRow(d, champions), w), d.blueWin);
+  });
+  const m = mean(gains);
+  const se = Math.sqrt(mean(gains.map((g) => (g - m) ** 2)) / gains.length);
+  return [`Lo aprendido de ${l.drafts} drafts ya borrados gana ${m.toFixed(5)} ± ${se.toFixed(5)} sobre la fuerza de los campeones`];
 }
 
 // Pesos en las unidades de WEIGHTS y RULE_WEIGHTS, listos para pegar.
