@@ -22,14 +22,14 @@ export const DAMAGE_SKEW = { from: 0.6, phys: 43, magic: 37 } as const;
 // campeones que los demás. Contra contarlos a todos igual, gana 0,00028 ± 0,00008 en 35 383 drafts y 0,00031 ± 0,00017
 // en otros 10 061 que no se usaron para ajustar nada.
 export const DAMAGE_WEIGHT: Partial<Record<Role, number>> = { UTILITY: 0.5 };
-// Notas por punto de winrate de diferencia. Con 1,25, el campeón mediano del rol queda cerca de 2,4 y unos 5 por draft
+// Notas por punto de winrate de diferencia. Con 1,1, el campeón mediano del rol queda cerca de 2,4 y unos 5 por draft
 // pasan de 3,5.
-export const GRADE_SLOPE = 1.25;
-// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 97 000 partidas lo
+export const GRADE_SLOPE = 1.1;
+// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 107 000 partidas lo
 // alcanza el mejor de ~1 de cada 6 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
 // Con más datos o reglas más fuertes los encajes se separan más: volver a medir los tres.
-export const PERFECT_FIT = 2.5;
-export const CEILING_SLOPE = 0.75;
+export const PERFECT_FIT = 3;
+export const CEILING_SLOPE = 0.65;
 // Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
 // todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
 export const TIE_SE = 0.3;
