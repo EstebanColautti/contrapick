@@ -71,7 +71,7 @@ const click = async (name: string) => {
   await advance(0);
 };
 const heading = () => screen.getByRole('heading', { level: 1 });
-const picking = () => screen.queryByRole('region', { name: UI.champSelect }) !== null;
+const picking = () => screen.queryByRole('main', { name: UI.champSelect }) !== null;
 const nameOf = (champ: ChampId) => meta.champions[champ]!.name;
 const rows = () => [...screen.getByRole('list', { name: UI.ranking }).children] as HTMLElement[];
 const shownBans = () => [...screen.getByRole('list', { name: UI.bans.blue }).querySelectorAll('img')].map((i) => i.alt);
@@ -325,6 +325,20 @@ describe('pool', () => {
     expect(rows()[6]!.textContent).toContain(comma(pick.grade)); // la lista sigue contra el mejor de todos
   });
 
+  test('the best of the pool never shows a lower grade than a worse pick', async () => {
+    const { ranking } = seeded((r) => [r.eligible[60]!.champ, r.eligible[59]!.champ]);
+    const [reference, pick] = [ranking.eligible[59]!, ranking.eligible[60]!];
+    render(<App seed={SEED} intro={false} ownBan={false} />);
+    await play(pick.champ);
+    const shown = (label: string) => {
+      const card = screen.getByRole('heading', { level: 3, name: new RegExp(`^${label}`) }).closest('article')!;
+      return Number(card.querySelector('header strong')!.textContent!.replace(',', '.'));
+    };
+    expect(shown(UI.yourPick)).toBe(gradePick(ranking, pick.champ, [reference.champ]).grade);
+    expect(shown(UI.bestInPool)).toBe(gradePick(ranking, reference.champ, [reference.champ]).grade);
+    expect(shown(UI.bestInPool)).toBeGreaterThanOrEqual(shown(UI.yourPick));
+  });
+
   test('when the pool holds the best overall, the result only says so', async () => {
     const { ranking } = seeded((r) => [r.best.champ]);
     render(<App seed={SEED} intro={false} ownBan={false} />);
@@ -474,6 +488,61 @@ test('the top bar opens each mode and goes home, asking before leaving a draft',
   confirm.mockRestore();
 });
 
+test('leaving right after locking does not bring the result back', async () => {
+  const { ranking } = expected(mulberry32(SEED));
+  render(<App seed={SEED} intro={false} ownBan={false} />);
+  await click(UI.start);
+  await lock(ranking.best.champ);
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  fireEvent.click(within(screen.getByRole('navigation', { name: UI.nav.label })).getByRole('button', { name: UI.myPool }));
+  await advance(900);
+  expect(heading().textContent).toBe(UI.myPool);
+});
+
+describe('browser Back', () => {
+  // El historial de jsdom avanza con temporizadores reales.
+  const back = () => act(() => new Promise<void>((resolve) => {
+    window.addEventListener('popstate', () => resolve(), { once: true });
+    window.history.back();
+  }));
+
+  test('from the result it goes to the start, keeping the address', async () => {
+    window.history.replaceState(null, '', `/?seed=${SEED}`);
+    render(<App intro={false} ownBan={false} />);
+    await click(UI.start);
+    await expire();
+    await back();
+    expect(heading().textContent).toBe(UI.tagline);
+    expect(window.location.search).toBe(`?seed=${SEED}`);
+  });
+
+  test('during a draft it asks once, and canceling keeps the draft', async () => {
+    render(<App seed={SEED} intro={false} ownBan={false} />);
+    await click(UI.start);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await back();
+    expect(picking()).toBe(true);
+    await back();
+    expect(heading().textContent).toBe(UI.tagline);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  test('leaving with the buttons of the page leaves no extra entries', async () => {
+    render(<App seed={SEED} intro={false} ownBan={false} />);
+    const entries = window.history.length;
+    for (let i = 0; i < 3; i++) {
+      await click(UI.myPool);
+      expect(window.history.state).not.toBeNull();
+      const returned = new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }));
+      await click(UI.poolBack);
+      await act(() => returned);
+      expect(window.history.state).toBeNull();
+    }
+    expect(window.history.length).toBeLessThanOrEqual(entries + 1);
+    expect(heading().textContent).toBe(UI.tagline);
+  });
+});
+
 test('bans and picks are revealed one by one before the clock runs, and the reveal can be skipped', async () => {
   render(<App seed={SEED} ownBan={false} />);
   await click(UI.start);
@@ -531,6 +600,44 @@ test('retrying a custom draft from a link keeps that draft', async () => {
   expect(screen.getByText(UI.custom.left(18))).toBeTruthy();
 });
 
+test('an invalid draft link says so until the first change', async () => {
+  window.history.replaceState(null, '', '/?draft=b2.1.2.3');
+  render(<App seed={SEED} intro={false} ownBan={false} />);
+  await advance(0);
+  expect(heading().textContent).toBe(UI.custom.title);
+  expect(screen.getByRole('status').textContent).toBe(UI.custom.badLink);
+  fireEvent.click(screen.getByRole('button', { name: 'Campeón 1' }));
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+test('custom mode: typing a name and Enter fills each place and clears the search', async () => {
+  render(<App seed={SEED} intro={false} ownBan={false} />);
+  fireEvent.click(screen.getByRole('button', { name: UI.nav.custom }));
+  await advance(0);
+  const search = screen.getByRole<HTMLInputElement>('searchbox', { name: UI.search });
+  fireEvent.keyDown(search, { key: 'Enter' }); // sin texto no elige
+  expect(screen.getByText(UI.custom.left(19))).toBeTruthy();
+  for (const n of [3, 4]) {
+    fireEvent.change(search, { target: { value: `campeon ${n}` } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(search.value).toBe('');
+  }
+  expect(screen.getByRole('button', { name: `${UI.custom.ban(1)}: Campeón 3` })).toBeTruthy();
+  expect(screen.getByRole('button', { name: `${UI.custom.ban(2)}: Campeón 4` })).toBeTruthy();
+});
+
+test('custom mode: the copied notice goes away when the draft changes', async () => {
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => {} } });
+  render(<App seed={SEED} intro={false} ownBan={false} />);
+  fireEvent.click(screen.getByRole('button', { name: UI.nav.custom }));
+  await advance(0);
+  await click(UI.custom.fill);
+  await click(UI.custom.copy);
+  expect(screen.getByText(UI.custom.copied)).toBeTruthy();
+  await click(UI.custom.clear);
+  expect(screen.getByText(UI.custom.left(19))).toBeTruthy();
+});
+
 test('custom mode: build by hand, fill the rest, play without a clock', async () => {
   render(<App seed={SEED} intro={false} ownBan={false} />);
   const nav = within(screen.getByRole('navigation', { name: UI.nav.label }));
@@ -564,20 +671,43 @@ test('own ban: the player bans one champion, it lands in their team, then the pi
   fireEvent.click(screen.getAllByRole('button', { name: 'Campeón 3' })[0]!);
   fireEvent.click(screen.getByRole('button', { name: UI.ownBan.lockNamed('Campeón 3') }));
   await advance(0);
-  expect(screen.getByRole('region', { name: UI.champSelect })).toBeTruthy();
+  expect(screen.getByRole('main', { name: UI.champSelect })).toBeTruthy();
   expect(screen.getAllByRole('button', { name: `Campeón 3, ${UI.unavailable.banned}` })).toHaveLength(1);
 
   cleanup();
   render(<App seed={SEED} intro={false} />);
   await click(UI.start);
   await advance(30_000);
-  expect(screen.getByRole('region', { name: UI.champSelect })).toBeTruthy();
+  expect(screen.getByRole('main', { name: UI.champSelect })).toBeTruthy();
+});
+
+test('own ban: Enter in the search selects and then bans, and the clock warns once at ten seconds', async () => {
+  const { container } = render(<App seed={SEED} intro={false} />);
+  await click(UI.start);
+  const live = container.querySelector('main [aria-live]')!;
+  await advance(19_000);
+  expect(live.textContent).toBe('');
+  await advance(2000);
+  expect(live.textContent).toBe(UI.secondsLeft(10));
+
+  const search = screen.getByRole('searchbox', { name: UI.search });
+  const type = (value: string) => fireEvent.change(search, { target: { value } });
+  const enter = () => fireEvent.keyDown(search, { key: 'Enter' });
+  type('campeon 5');
+  enter();
+  type('campeon 6');
+  enter();
+  expect(button(UI.ownBan.lockNamed('Campeón 6'))).toBeTruthy();
+  enter();
+  expect(picking()).toBe(true);
+  fireEvent.click(button(UI.allRoles));
+  expect(button(`Campeón 6, ${UI.unavailable.banned}`)).toBeTruthy();
 });
 
 test('own ban can be turned off from the setup and the choice is kept', async () => {
   render(<App seed={SEED} intro={false} />);
   fireEvent.click(screen.getByRole('checkbox', { name: UI.ownBan.setting }));
   await click(UI.start);
-  expect(screen.getByRole('region', { name: UI.champSelect })).toBeTruthy();
+  expect(screen.getByRole('main', { name: UI.champSelect })).toBeTruthy();
   expect(localStorage.getItem('contrapick.ownBan')).toBe('false');
 });

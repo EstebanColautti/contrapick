@@ -322,6 +322,10 @@ h1:focus {
   clip-path: polygon(0 0, 100% 0, 100% 100%, var(--bevel) 100%, 0 calc(100% - var(--bevel)));
 }
 
+.motif-slot picture {
+  display: contents;
+}
+
 .motif-slot img {
   position: absolute;
   inset: 0;
@@ -1003,8 +1007,7 @@ button.slot-body:focus-visible::before {
     'lock' auto / minmax(0, 1fr);
   gap: 10px;
   width: 100%;
-  height: calc(100dvh - var(--bar));
-  min-height: 620px;
+  min-height: calc(100dvh - var(--bar));
   margin: 0 auto;
   padding: 10px 12px 0;
   outline: none;
@@ -1825,6 +1828,12 @@ button.slot-body:focus-visible::before {
 /* Selección: tamaños intermedios y chicos */
 
 @media (max-width: 899px) {
+  /* La cuadrícula nunca baja de unas dos filas: si no cabe, la página se desplaza bajo el botón de fijar. */
+  .select .grid-scroll {
+    flex-basis: 0px; /* con 0% y alto automático crecería hasta mostrar todos los campeones */
+    min-height: 200px;
+  }
+
   /* En filas, los roles de arriba sirven también para el equipo de abajo. */
   .select .team-red .slot:not(.slot-player) .slot-role {
     display: none;
@@ -1832,18 +1841,39 @@ button.slot-body:focus-visible::before {
 }
 
 @media (max-width: 599px) {
-  .slot-player .slot-text {
-    padding-bottom: 12px; /* deja libre la esquina cortada */
+  .slot-player .slot-portrait {
+    height: 44px; /* con el borde, tan alto como los demás */
+  }
+
+  .filters input[type='search'] {
+    flex-basis: 120px;
+    padding: 0 10px;
+  }
+
+  .filters .check {
+    font-size: var(--t-xs);
   }
 
   .roles {
     flex: 1 0 100%;
+    order: 1; /* el buscador y "Ocultar" comparten la primera fila */
   }
 
   .roles button {
     flex: 1 1 auto;
     padding: 0 2px;
     font-stretch: 75%;
+  }
+}
+
+/* Teléfonos bajos: retratos más cortos, para que la primera fila de campeones se vea sin desplazar. */
+@media (max-width: 599px) and (max-height: 740px) {
+  .select .slot-portrait {
+    height: 36px;
+  }
+
+  .select .slot-player .slot-portrait {
+    height: 32px;
   }
 }
 
@@ -1892,7 +1922,6 @@ button.slot-body:focus-visible::before {
       'blue picker red' minmax(0, 1fr)
       '. lock .' auto / var(--side) minmax(0, 1fr) var(--side);
     gap: 16px 40px;
-    height: auto;
     min-height: 560px;
     padding: 16px 28px 0;
     /* Cada equipo ilumina su lado. */
@@ -2594,6 +2623,13 @@ button.slot-body:focus-visible::before {
   padding: 12px 14px;
   background: var(--panel);
   box-shadow: inset 3px 0 0 var(--side);
+}
+
+/* En el celular, los retratos van en su propia fila para no tapar el estilo. */
+@media (max-width: 599px) {
+  .plan-team {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .plan-team ul {

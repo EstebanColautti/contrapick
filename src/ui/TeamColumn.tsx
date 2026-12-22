@@ -33,7 +33,7 @@ export const TeamColumn = memo(function TeamColumn({ side, team, meta, player, h
               data-testid={mine ? 'player-slot' : undefined}
             >
               <div className="slot-body">
-                {champ && <ChampArt key={`art-${champ}`} meta={meta} champ={champ} className="slot-art" />}
+                {champ && <ChampArt key={`art-${champ}`} meta={meta} champ={champ} lazy className="slot-art" />}
                 <span className="slot-portrait">
                   {champ && <ChampImage key={champ} meta={meta} champ={champ} />}
                 </span>
