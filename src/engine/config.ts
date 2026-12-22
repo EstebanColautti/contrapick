@@ -15,21 +15,22 @@ export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {
   frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.7, enemyShields: 0.5, enemyTanks: 0.5,
 };
-// Puntos de winrate que cuesta cada unidad de daño de un solo tipo por encima de `from`. Medido con 69 394 drafts
-// (43 ± 5 y 37 ± 8) y con el soporte a la mitad.
-export const DAMAGE_SKEW = { from: 0.6, phys: 43, magic: 37 } as const;
+// Puntos de winrate que cuesta (`cost`) cada unidad de daño de un solo tipo por encima de `from`. Medido con el soporte
+// a la mitad (27 ± 2 y 38 ± 6). Contra empezar los dos en 0,6, gana 0,00017 ± 0,00007 en 43 974 drafts que no se usaron
+// para ajustar nada.
+export const DAMAGE_SKEW = { phys: { from: 0.55, cost: 27 }, magic: { from: 0.6, cost: 38 } } as const;
 // Cuánto cuenta cada rol en el reparto de daño; sin entrada vale 1. Un soporte hace cerca de la mitad del daño a
 // campeones que los demás. Contra contarlos a todos igual, gana 0,00028 ± 0,00008 en 35 383 drafts y 0,00031 ± 0,00017
 // en otros 10 061 que no se usaron para ajustar nada.
 export const DAMAGE_WEIGHT: Partial<Record<Role, number>> = { UTILITY: 0.5 };
-// Notas por punto de winrate de diferencia. Con 1,1, el campeón mediano del rol queda cerca de 2,4 y unos 5 por draft
-// pasan de 3,5.
-export const GRADE_SLOPE = 1.1;
-// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 107 000 partidas lo
+// Notas por punto de winrate de diferencia. Con 0,95, el campeón mediano del rol queda cerca de 2,1 y entre 4 y 5 por
+// draft pasan de 3,5.
+export const GRADE_SLOPE = 0.95;
+// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. Con 163 000 partidas lo
 // alcanza el mejor de ~1 de cada 6 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
 // Con más datos o reglas más fuertes los encajes se separan más: volver a medir los tres.
-export const PERFECT_FIT = 3;
-export const CEILING_SLOPE = 0.65;
+export const PERFECT_FIT = 3.75;
+export const CEILING_SLOPE = 0.55;
 // Empate técnico: diferencia menor que esta fracción del error estándar combinado. Con este límite el pick
 // todavía tiene ~38 % o más de probabilidad de ser el mejor; con 1,0 casi todo el ranking empataba con el primero.
 export const TIE_SE = 0.3;
