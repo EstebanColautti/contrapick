@@ -1,5 +1,5 @@
 import rawGuides from '../data/guides.json';
-import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { AI_TEXT, AI_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import { OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
@@ -104,6 +104,7 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean):
     const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who, hybrid, via });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
+  if (f.ai) return { parts: [AI_TEXT(f.ai, nameOf(meta, f.ai.champ), good)], key: `ai-${good ? 'good' : 'bad'}` };
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), slight)] };
 }
@@ -201,7 +202,7 @@ export function explain(
     };
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
-      const why = limits.why && role ? (f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
+      const why = limits.why && role ? (f.ai ? AI_WHY(meta.ai!.games) : f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
       const { line: told, when } = reason(f);
       const line = { ...told, ...pointsOf(f) };
       // Un consejo del campeón contra ese rival ya trae su propio porqué.

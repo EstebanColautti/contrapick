@@ -178,6 +178,7 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta, join
   const text = (best: Factor | undefined, own: Factor | undefined): string => {
     const f = (best ?? own)!;
     if (f.kind === 'base') return best && best.points < 0 ? GAP_TEXTS.baseLess : GAP_TEXTS.base;
+    if (f.kind === 'ai') return GAP_TEXTS.ai;
     if (f.kind !== 'rule') return GAP_TEXTS[f.kind as 'lane' | 'vs' | 'syn'](name(f.champ));
     // Si el mejor no aporta en ese punto, la distancia es lo que resta el pick.
     const lost = (best?.points ?? 0) < GAP_MIN / 2 ? own?.hit : undefined;

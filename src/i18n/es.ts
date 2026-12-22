@@ -1,4 +1,5 @@
 import type { ItemCat, JungleStat, Role } from '../shared/types';
+import type { AiHit, Trait } from '../engine/ai';
 import type { Effect, How } from '../engine/threats';
 import type { RuleId } from '../engine/rules';
 import type { Phase, Style } from '../engine/gameplan';
@@ -158,7 +159,34 @@ export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo clar
 
 // Qué tenía el mejor que el pick no.
 type GapText = (x: string, d: string) => string;
+// Lo aprendido por la IA, según si el campeón tiene el rasgo o le falta: como sujeto y como descripción de otro.
+const AI_TRAITS: Record<Trait, { have: [string, string]; lack: [string, string] }> = {
+  ap: { have: ['Su daño mágico', 'hace daño mágico'], lack: ['Su daño físico', 'hace daño físico'] },
+  engage: { have: ['Su iniciación', 'inicia peleas'], lack: ['Su falta de iniciación', 'apenas inicia peleas'] },
+  peel: { have: ['Su protección', 'protege a los suyos'], lack: ['Su poca protección', 'apenas protege a los suyos'] },
+  cc: { have: ['Su control', 'tiene mucho control'], lack: ['Su poco control', 'tiene poco control'] },
+  frontline: { have: ['Su aguante', 'aguanta al frente'], lack: ['Su fragilidad', 'es frágil'] },
+  waveclear: { have: ['Su limpieza de oleadas', 'limpia rápido las oleadas'], lack: ['Su lenta limpieza de oleadas', 'limpia lento las oleadas'] },
+  trueDamage: { have: ['Su daño verdadero', 'hace daño verdadero'], lack: ['Su falta de daño verdadero', 'no hace daño verdadero'] },
+  poke: { have: ['Su poke', 'desgasta de lejos'], lack: ['Su falta de poke', 'no desgasta de lejos'] },
+  dive: { have: ['Su entrada a la línea trasera', 'se lanza a la línea trasera'], lack: ['Su poca entrada a la línea trasera', 'no llega a la línea trasera'] },
+  mobility: { have: ['Su movilidad', 'se mueve mucho'], lack: ['Su poca movilidad', 'se mueve poco'] },
+  ranged: { have: ['Su ataque a distancia', 'ataca a distancia'], lack: ['Su pelea cuerpo a cuerpo', 'pelea cuerpo a cuerpo'] },
+  early: { have: ['Su fuerza temprana', 'es fuerte al principio'], lack: ['Su inicio sin ventaja', 'no destaca al principio'] },
+  late: { have: ['Su fuerza al final', 'es fuerte al final'], lack: ['Su final sin ventaja', 'no destaca al final'] },
+  burst: { have: ['Su daño de golpe', 'hace el daño de golpe'], lack: ['Su daño repartido', 'no hace el daño de golpe'] },
+  utility: { have: ['Su utilidad', 'aporta más utilidad que daño'], lack: ['Su poca utilidad', 'no se centra en la utilidad'] },
+};
+export const AI_TEXT = (h: AiHit, who: string, good: boolean): string => {
+  const own = AI_TRAITS[h.trait][h.high ? 'have' : 'lack'][0];
+  const other = AI_TRAITS[h.otherTrait][h.otherHigh ? 'have' : 'lack'][1];
+  return `${own} rinde ${good ? 'más' : 'menos'} ${h.ally ? 'junto a' : 'contra'} ${who}, que ${other}`;
+};
+export const AI_WHY = (games: number): string =>
+  `La IA comparó ${games.toLocaleString('es')} partidas. Los puntos suman todo lo que aprendió de los diez campeones; esta es de las parejas que más pesan.`;
+
 export const GAP_TEXTS = {
+  ai: 'encaja mejor según lo que la IA aprendió de las partidas',
   base: 'sí juega este rol',
   baseLess: 'le cuesta menos jugar fuera de su rol',
   summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
