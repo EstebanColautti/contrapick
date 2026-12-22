@@ -5,7 +5,7 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from
 import { ChampPanel } from './ChampPanel';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
 import { ChampArt, ChampImage } from './ChampImage';
-import { matches, sortedByName } from './champions';
+import { matches, onEnter, sortedByName } from './champions';
 import { music, sound } from './sound';
 import { TeamColumn, type PlayerSlot } from './TeamColumn';
 import { useCountdown } from './useCountdown';
@@ -173,17 +173,8 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
     root.current?.focus({ preventScroll: true });
   }, [onTogglePool, filter]);
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('button')) return; // lo maneja el clic nativo
-    if (selected !== null) {
-      lock();
-    } else if (target.matches('input[type="search"]')) {
-      const first = visible.find((c) => !unavailable.has(c));
-      if (first) select(first);
-    }
-  };
+  const onKeyDown = (e: KeyboardEvent) =>
+    onEnter(e, { query, visible, first: visible.find((c) => !unavailable.has(c)), selected, select, confirm: lock });
 
   // Tras elegir con el mouse el foco no queda en el botón, así Enter fija en vez de volver a elegir.
   const keepFocusOnRoot = (e: MouseEvent) => {
@@ -206,7 +197,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
   ];
 
   return (
-    <section
+    <main
       ref={root}
       className={revealing ? 'select is-revealing' : seconds <= URGENT_SECONDS ? 'select is-urgent' : 'select'}
       aria-label={UI.champSelect}
@@ -214,6 +205,7 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
       onKeyDown={onKeyDown}
     >
       <header className="select-top">
+        <h1 className="visually-hidden">{UI.champSelect}</h1>
         <Bans side="blue" draft={draft} meta={meta} shown={bansShown()} />
         <div className="clock">
           <span className="clock-number" role="timer" aria-label={UI.timeLeft}>{Number.isFinite(totalMs) ? seconds : UI.noClock}</span>
@@ -331,6 +323,6 @@ export function ChampSelect({ draft, meta, totalMs, pool, onTogglePool, onDone, 
           {UI.lock}
         </button>
       </div>
-    </section>
+    </main>
   );
 }

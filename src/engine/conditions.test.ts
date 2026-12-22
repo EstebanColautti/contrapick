@@ -38,7 +38,7 @@ describe('lane', () => {
     ['laneBurst', { style: 'burst' }, { style: 'utility' }],
     ['lanePoke', { poke: 2 }, { poke: 1 }],
     ['laneTank', { frontline: 3 }, { frontline: 2 }],
-    ['laneSustain', { sustain: 2 }, { sustain: 1 }],
+    ['laneSustain', { healing: 2, sustain: 0 }, { healing: 1, sustain: 3 }],
     ['laneEngage', { engage: 2 }, { engage: 1 }],
     ['laneCC', { cc: 2 }, { cc: 1 }],
     ['laneEarly', { scaling: 'early' }, { scaling: 'mid' }],

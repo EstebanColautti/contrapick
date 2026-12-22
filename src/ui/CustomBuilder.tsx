@@ -7,10 +7,11 @@ import { ChampArt, ChampImage } from './ChampImage';
 import { matches, sortedByName } from './champions';
 import { emptyCustom, encode, get, missing, set, slotKey, slotsOf, withPlayer, type Custom, type Slot } from './customDraft';
 
-export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPlay }: {
+export function CustomBuilder({ headingRef, meta, value, badLink, onChange, onFill, onPlay }: {
   headingRef: Ref<HTMLHeadingElement>;
   meta: Meta;
   value: Custom;
+  badLink?: boolean; // se abrió con un enlace que no se pudo leer
   onChange: (c: Custom) => void;
   onFill: () => void;
   onPlay: (timed: boolean) => void;
@@ -23,7 +24,8 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
   const active = slots.find((s) => slotKey(s) === activeKey) ?? null;
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<Role | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(''); // el último draft copiado
+  const [initial] = useState(value);
   const left = missing(value);
 
   const unavailable: Unavailable = useMemo(() => new Map(slots.flatMap((s) => {
@@ -47,7 +49,7 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
     const empty = [...after.slice(i + 1), ...after.slice(0, i)].find((s) => get(next, s) === null);
     setActiveKey(empty ? slotKey(empty) : null);
     setRoleFilter(null);
-    setCopied(false);
+    setQuery('');
   };
 
   const activate = (key: string | null) => {
@@ -91,7 +93,7 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
           <li key={role} className="slot">
             {slotButton({ kind: 'pick', side, role }, ROLE_NAMES[role], 'slot-body', (champ, name) => (
               <>
-                {champ && <ChampArt key={`art-${champ}`} meta={meta} champ={champ} className="slot-art" />}
+                {champ && <ChampArt key={`art-${champ}`} meta={meta} champ={champ} lazy className="slot-art" />}
                 <span className="slot-portrait">{champ && <ChampImage key={champ} meta={meta} champ={champ} />}</span>
                 <span className="slot-text"><span className="slot-role">{ROLE_NAMES[role]}</span><span className="slot-name">{name || '\u00a0'}</span></span>
               </>
@@ -107,7 +109,7 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
     url.search = `?draft=${encode(value)}`;
     try {
       await navigator.clipboard.writeText(url.toString());
-      setCopied(true);
+      setCopied(encode(value));
     } catch {
       window.prompt(UI.custom.copyFallback, url.toString());
     }
@@ -117,6 +119,7 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
     <main className="custom">
       <div className="custom-head">
         <h1 ref={headingRef} tabIndex={-1}>{UI.custom.title}</h1>
+        {badLink && value === initial && <p role="status">{UI.custom.badLink}</p>}
         <div className="custom-player">
           <span className="custom-label" aria-hidden="true">{UI.custom.place}</span>
           <div className="roles" role="group" aria-label={UI.custom.side}>
@@ -165,7 +168,12 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
           </div>
           <div className="filters">
             <input type="search" aria-label={UI.search} placeholder={UI.search} autoComplete="off" spellCheck={false}
-              value={query} onChange={(e) => setQuery(e.target.value)} />
+              value={query} onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing || !query) return;
+                const first = visible.find((c) => !unavailable.has(c));
+                if (first) choose(first);
+              }} />
             <div className="roles" role="group" aria-label={UI.roleFilter}>
               {ROLES.map((r) => (
                 <button key={r} type="button" aria-pressed={filter === r} onClick={() => setRoleFilter(r)}>{ROLE_NAMES[r]}</button>
@@ -183,7 +191,7 @@ export function CustomBuilder({ headingRef, meta, value, onChange, onFill, onPla
 
       <div className="custom-actions">
         <div className="custom-progress">
-          <span aria-live="polite">{copied ? UI.custom.copied : left > 0 ? UI.custom.left(left) : UI.custom.ready}</span>
+          <span aria-live="polite">{copied === encode(value) ? UI.custom.copied : left > 0 ? UI.custom.left(left) : UI.custom.ready}</span>
           <span className="custom-bar" aria-hidden="true"><span style={{ transform: `scaleX(${1 - left / slots.length})` }} /></span>
         </div>
         <button type="button" className="secondary" onClick={() => onPlay(false)} disabled={left > 0}>{UI.custom.untimed}</button>

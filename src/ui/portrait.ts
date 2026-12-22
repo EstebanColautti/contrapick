@@ -13,9 +13,11 @@ export function abilityUrl(meta: Meta, key: AbilityKey, img: string): string {
 
 export const itemUrl = (meta: Meta, item: string): string => imgUrl(meta, `item/${item}.png`);
 
-/** Arte grande sin versión: `centered` es 16:9 con el campeón al centro; `loading`, vertical. */
-export const artOf = (id: string, kind: 'centered' | 'loading' = 'centered'): string =>
+type ArtKind = 'centered' | 'loading' | 'tiles';
+
+/** Arte grande sin versión: `centered` es 16:9 con el campeón al centro; `loading`, vertical; `tiles`, cuadrado y liviano. */
+export const artOf = (id: string, kind: ArtKind = 'centered'): string =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/${kind}/${id}_0.jpg`;
 
-export const artUrl = (meta: Meta, champ: ChampId, kind?: 'centered' | 'loading'): string =>
+export const artUrl = (meta: Meta, champ: ChampId, kind?: ArtKind): string =>
   artOf(meta.champions[champ]!.id, kind);

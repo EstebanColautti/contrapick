@@ -96,6 +96,21 @@ export function available(draft: Draft, meta: Meta): ChampId[] {
   return Object.keys(meta.champions).filter((c) => !taken.has(c));
 }
 
+/** Varianza del delta de un par, en puntos al cuadrado: 1e4 · 0.25 / (partidas esperadas juntos + K). */
+function pairVariance(K: number, games: number, meta: Meta, role: Role, other: ChampId, total: number): number {
+  return (1e4 * 0.25) / ((total > 0 ? (games * (meta.games_in_role[role][other] ?? 0)) / total : 0) + K);
+}
+const roleTotal = (meta: Meta, role: Role): number => Object.values(meta.games_in_role[role]).reduce((a, b) => a + b, 0);
+
+/** Si el delta de un par pasa de medio error estándar; por debajo, hasta el signo es casi un azar. */
+export function isClear(
+  raw: number, kind: 'lane' | 'vs' | 'syn', [role, champ]: [Role, ChampId], [otherRole, other]: [Role, ChampId], meta: Meta,
+): boolean {
+  if (!meta.K) return true;
+  const games = meta.games_in_role[role][champ] ?? 0;
+  return Math.abs(raw) >= 0.5 * Math.sqrt(pairVariance(meta.K[kind], games, meta, otherRole, other, roleTotal(meta, otherRole)));
+}
+
 const ceilingOf = (value: number): number => 5 - Math.max(0, PERFECT_FIT - value) * CEILING_SLOPE;
 
 /** Lo que se aleja de la referencia, con un tope: ni el mejor llega a 5,0 si no encaja perfecto. */
@@ -111,14 +126,14 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const allyAttrs = allies.map(([r, c]): [ChampId, ChampAttrs] => [c, attrsOf(c, meta, r)]);
   const enemyAttrs = enemies.map(([r, c]) => attrsOf(c, meta, r));
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
-  const totals = Object.fromEntries(ROLES.map((r) => [r, Object.values(meta.games_in_role[r]).reduce((a, b) => a + b, 0)]));
+  const totals = Object.fromEntries(ROLES.map((r) => [r, roleTotal(meta, r)]));
 
   // La fuerza general no entra en la nota: enseñaría a elegir siempre al mismo campeón. Fuera del rol sí cuenta,
   // y solo en contra: sin partidas que lo midan, el encaje saldría casi neutro y parecería un pick razonable.
   const inRole = (champ: ChampId): boolean => games(champ) >= MIN_GAMES && playsRole(meta, champ, playerRole);
 
-  // Varianza de la base (si cuenta) y de cada par con un rival o aliado, tenga o no entrada publicada: 1e4 · 0.25 / (g + K)
-  // por su peso al cuadrado. Sin la entrada, menos datos no deben dar menos error. Las reglas y `lead` no suman.
+  // Varianza de la base (si cuenta) y de cada par con un rival o aliado, tenga o no entrada publicada, por su peso
+  // al cuadrado. Sin la entrada, menos datos no deben dar menos error. Las reglas y `lead` no suman.
   const standardError = (champ: ChampId): number => {
     const K = meta.K;
     if (!K) return 0;
@@ -129,9 +144,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     const g = games(champ);
     let variance = inRole(champ) ? 0 : (WEIGHTS.base ** 2 * 1e4 * 0.25) / (g + K.base);
     for (const p of pairs) {
-      const total = totals[p.role]!;
-      const gp = total > 0 ? (g * (meta.games_in_role[p.role][p.champ] ?? 0)) / total : 0;
-      variance += (WEIGHTS[p.kind] ** 2 * 1e4 * 0.25) / (gp + K[p.kind]);
+      variance += WEIGHTS[p.kind] ** 2 * pairVariance(K[p.kind], g, meta, p.role, p.champ, totals[p.role]!);
     }
     return Math.sqrt(variance);
   };

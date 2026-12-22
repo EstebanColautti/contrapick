@@ -15,7 +15,7 @@ const CHAMPS: Record<ChampId, Partial<ChampAttrs>> = {
   tank: { frontline: 3 },
   ad: { ap: 0 }, ap: { ap: 1 }, neutral: {},
 };
-const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Lux', 'Alistar', 'Katarina', 'Yone'];
+const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Diana', 'Alistar', 'Katarina', 'Yone'];
 beforeAll(() => {
   for (const [c, a] of Object.entries(CHAMPS)) attributes[`test-${c}`] = { ...NEUTRAL, ...a };
   applies['test-marksman'] = ['QR', 'area'];
@@ -89,14 +89,14 @@ test('against tanks, % health or the penetration of its own damage, whichever it
 
 test('the strongest threat decides, and the next one if there is no item for it', () => {
   // Escudos 7 de 4; curación 3 de 3.
-  const enemies = team('Sett', 'Soraka', 'Lux', 'neutral', 'Lux');
+  const enemies = team('Sett', 'Soraka', 'Diana', 'neutral', 'Diana');
   expect(tip('marksman', enemies, { wounds: 0.5, reaver: 0.1 })).toMatchObject({ item: 'reaver', cats: ['shieldBreak'] });
   expect(tip('marksman', enemies, { wounds: 0.5 })).toMatchObject({ item: 'wounds', cats: ['antiHeal'] });
 });
 
 test('no anti-heal or shield breaker for a champion that cannot apply it well, even if it builds it', () => {
   expect(tips('ad', HEALERS3, { wounds: 0.5 })).toEqual([]);
-  expect(tips('ad', team('Sett', 'Lux', 'neutral', 'neutral', 'neutral'), { reaver: 0.5 })).toEqual([]);
+  expect(tips('ad', team('Sett', 'Diana', 'neutral', 'neutral', 'neutral'), { reaver: 0.5 })).toEqual([]);
 });
 
 test('cheap and finished anti-heal add up, and only the one of its own damage type counts', () => {
@@ -119,9 +119,15 @@ test('Thornmail only for a tank, and only against those who heal by attacking', 
 });
 
 test('one tip per threat, without repeating an item', () => {
-  const enemies = team('Sett', 'Soraka', 'Lux', 'neutral', 'Lux');
+  const enemies = team('Sett', 'Soraka', 'Diana', 'neutral', 'Diana');
   expect(tips('marksman', enemies, { wounds: 0.5, reaver: 0.1 }).map((t) => t.item)).toEqual(['reaver', 'wounds']);
   expect(tips('marksman', enemies, { both: 0.5 }, { both: ['shieldBreak', 'antiHeal'] })).toMatchObject([{ item: 'both', cats: ['shieldBreak', 'antiHeal'] }]);
+});
+
+test('marksmen apply anti-heal with their basic attacks', () => {
+  for (const id of ['Jinx', 'Lucian', 'Tristana', 'Xayah', 'Yunara', 'Corki', 'Samira', 'Draven', 'Twitch', 'Smolder']) {
+    expect(applies[id], id).toEqual(['', 'attacks']);
+  }
 });
 
 test('every champion in applies.json exists', () => {
@@ -131,7 +137,7 @@ test('every champion in applies.json exists', () => {
 test('a shield breaker names only those who really shield', () => {
   const broken = (...c: ChampId[]) => tips('marksman', team(...c, 'neutral', 'neutral', 'neutral'), { reaver: 0.5 });
   expect(broken('Alistar', 'Sett').map(names)).toEqual([['Sett']]);
-  expect(broken('Alistar', 'Lux')).toEqual([]); // un escudo normal solo no lo justifica
+  expect(broken('Alistar', 'Diana')).toEqual([]); // un escudo normal solo no lo justifica
 });
 
 test('a champion that breaks it with its own kit needs no item', () => {

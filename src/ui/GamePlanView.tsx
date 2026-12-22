@@ -20,8 +20,8 @@ function Team({ label, side, read, meta }: { label: string; side: 'ally' | 'enem
 }
 
 /** Cómo gana cada equipo y, fase por fase, quién rinde mejor y qué le toca hacer al pick. */
-export function GamePlanView({ draft, meta, champ, lane }: { draft: Draft; meta: Meta; champ: ChampId; lane?: number }) {
-  const plan = gamePlan(draft, meta, champ, lane);
+export function GamePlanView({ draft, meta, champ, lane, lead }: { draft: Draft; meta: Meta; champ: ChampId; lane?: number; lead?: number }) {
+  const plan = gamePlan(draft, meta, champ, lane, lead);
   const enemySide = draft.playerSide === 'blue' ? 'red' : 'blue';
   const colors = { '--ally': `var(--${draft.playerSide})`, '--enemy': `var(--${enemySide})` } as CSSProperties;
   return (

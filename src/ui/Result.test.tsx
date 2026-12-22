@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { createRef } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import type { Candidate, Factor, Ranking } from '../engine/score';
-import { NEUTRAL_TEXT, UI } from '../i18n/es';
+import { NEUTRAL_TEXT, PLAN_TEXTS, UI } from '../i18n/es';
 import { ROLES, type AbilityKey, type ChampInfo, type Draft, type Meta, type Role } from '../shared/types';
 import { Explain } from './Explain';
 import { Result } from './Result';
@@ -130,6 +130,18 @@ test('the pick shows its game plan with both teams and the three phases', () => 
   const plan = screen.getByRole('region', { name: UI.planTitle });
   expect(within(plan).getByText(UI.planAlly)).toBeTruthy();
   expect(within(plan).getByRole('list', { name: UI.planPhases }).children).toHaveLength(3);
+});
+
+test('the lane plan follows the measured lead shown in the reasons', () => {
+  const top: Draft = { ...draft, playerRole: 'TOP', blue: { ...draft.blue, TOP: null, JUNGLE: '1' } };
+  const behind = cand('50', [{ kind: 'lead', raw: -11, points: 0, champ: '5' }]);
+  const ranking: Ranking = { eligible: [behind], all: new Map([['50', behind]]), best: behind, bestIsFallback: false };
+  render(<Result
+    headingRef={createRef()} meta={meta} draft={top} ranking={ranking} champ="50" pool={null} onAgain={() => {}} onBack={() => {}}
+  />);
+  const plan = screen.getByRole('region', { name: UI.planTitle }).textContent;
+  expect(plan).toContain(PLAN_TEXTS.lane.farmBehind('Campeón 5'));
+  expect(plan).not.toContain(PLAN_TEXTS.lane.even('Campeón 5'));
 });
 
 test('the whole draft stays on top with the pick in its slot', () => {

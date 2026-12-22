@@ -14,22 +14,20 @@ export const ROLE_NAMES: Record<Role, string> = {
   TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Soporte',
 };
 
-// x: campeón, p: porcentaje con signo
-export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', {
-  good: (x: string, p: string) => string;
-  bad: (x: string, p: string) => string;
-}> = {
+// x: campeón, p: porcentaje con signo, slight: diferencia tan chica que puede ser azar
+type StatText = (x: string, p: string, slight: boolean) => string;
+export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', { good: StatText; bad: StatText }> = {
   lane: {
-    good: (x, p) => `Buen matchup contra ${x} (${p} % de winrate)`,
-    bad: (x, p) => `Mal matchup contra ${x} (${p} %)`,
+    good: (x, p, slight) => (slight ? `Leve ventaja contra ${x} (${p} %)` : `Buen matchup contra ${x} (${p} % de winrate)`),
+    bad: (x, p, slight) => `${slight ? 'Leve desventaja' : 'Mal matchup'} contra ${x} (${p} %)`,
   },
   vs: {
-    good: (x, p) => `Le va bien contra ${x} (${p} %)`,
-    bad: (x, p) => `Le cuesta contra ${x} (${p} %)`,
+    good: (x, p, slight) => `Le va ${slight ? 'algo mejor' : 'bien'} contra ${x} (${p} %)`,
+    bad: (x, p, slight) => `Le cuesta ${slight ? 'un poco ' : ''}contra ${x} (${p} %)`,
   },
   syn: {
-    good: (x, p) => `Buena sinergia con ${x} (${p} %)`,
-    bad: (x, p) => `Mala sinergia con ${x} (${p} %)`,
+    good: (x, p, slight) => `${slight ? 'Leve' : 'Buena'} sinergia con ${x} (${p} %)`,
+    bad: (x, p, slight) => `${slight ? 'Combina algo peor' : 'Mala sinergia'} con ${x} (${p} %)`,
   },
 };
 
@@ -49,8 +47,8 @@ export const RANGE_TEXTS = {
 };
 
 // x: campeón, d: AD/AP. `fixes` es el primer texto de la regla y `lacks` el segundo;
-// las reglas contra el enemigo (`counters`) tienen uno solo.
-// `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar.
+// las reglas contra el enemigo (`counters`) tienen uno solo, salvo el dive y el poke.
+// `who`: los campeones del draft que activan la regla, o '' si no se pueden nombrar. En engage y peel, el único aliado que ya lo hace.
 // `hybrid`: el candidato pega físico y mágico a la vez.
 export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string; hybrid?: boolean; via?: 'true' | 'percent' }) => string> = {
   dmgBalance: ({ d, fixes, who, hybrid }) => (fixes
@@ -61,41 +59,53 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
   frontline: ({ fixes, who }) => (fixes
     ? (who ? `Será la primera línea que le faltaba a ${who}` : 'Será la primera línea que el equipo no tenía')
     : (who ? `El equipo queda sin primera línea contra ${who}` : 'El equipo queda sin primera línea')),
-  engage: ({ fixes }) => (fixes
+  engage: ({ fixes, who }) => (fixes
     ? 'Abre las peleas, algo que nadie más del equipo hace'
-    : 'El equipo queda sin forma de iniciar peleas'),
-  peel: ({ x, fixes }) => (fixes ? `Protege a ${x}, que necesita peel` : `${x} queda sin protección`),
+    : (who ? `Solo ${who} puede abrir las peleas` : 'El equipo queda sin forma de iniciar peleas')),
+  peel: ({ x, fixes, who }) => (fixes
+    ? `Protege a ${x}, que necesita peel`
+    : (who ? `Solo ${who} protege a ${x}` : `${x} queda sin protección`)),
   enemyDmg: ({ d, who }) => (who ? `${who} pegan casi todo ${d}: su resistencia rinde más` : `El enemigo tiene casi todo daño ${d}: su resistencia rinde más`),
   enemyHeal: ({ who }) => (who ? `Corta la curación de ${who}` : 'Corta la curación, que el enemigo tiene de sobra'),
   enemyShields: ({ who }) => (who ? `Rompe los escudos de ${who}` : 'Rompe los escudos, que el enemigo tiene de sobra'),
   enemyTanks: ({ who, via }) => (via === 'percent'
     ? (who ? `Suele armar daño por % de vida, que castiga a ${who}` : 'Suele armar daño por % de vida, que castiga a los tanques enemigos')
     : who ? `Su daño verdadero atraviesa a ${who}` : 'Su daño verdadero castiga a los tanques enemigos'),
-  enemyDive: ({ who }) => (who ? `Frena a ${who} cuando se lanzan sobre tu equipo` : 'Protege a tu equipo del dive enemigo'),
-  enemyPoke: ({ who }) => (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo'),
+  enemyDive: ({ who, fixes }) => (fixes
+    ? (who ? `Frena a ${who} cuando se lanzan sobre tu equipo` : 'Protege a tu equipo del dive enemigo')
+    : (who ? `No protege a los tuyos cuando ${who} se lanzan` : 'No protege a los tuyos del dive enemigo')),
+  enemyPoke: ({ who, fixes }) => (fixes
+    ? (who ? `Llega rápido sobre ${who} y corta su poke` : 'Puede entrar rápido y castigar el poke enemigo')
+    : (who ? `Le cuesta entrar sobre ${who}, que desgastan de lejos` : 'Le cuesta entrar sobre quien desgasta de lejos')),
 };
 
-// El porqué de cada razón: una frase que acompaña a la línea, sin repetirla. d: AD/AP.
+// El porqué de cada razón: una frase que acompaña a la línea, sin repetirla. d: AD/AP, who: como en RULE_TEXTS.
 const resist = (d: string) => (d === 'AD' ? 'armadura' : 'resistencia mágica');
-export const RULE_WHY: Record<RuleId, (good: boolean, d: string) => string> = {
+export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) => string> = {
   dmgBalance: (good, d) => (good
     ? 'Con dos tipos de daño, cada ítem defensivo del rival cubre solo a una parte del equipo.'
     : `Cada compra de ${resist(d)} frena a casi todo tu equipo a la vez, y con dos o tres ítems hasta los frágiles aguantan.`),
   frontline: (good) => (good
     ? 'El rival tiene que pasar por ahí o rodearlo, y mientras tanto los demás pegan sin riesgo.'
     : 'Cuando el rival avanza, todos retroceden a la vez y dejan de pegar. Mejor atrapar a alguien solo que pelear de frente.'),
-  engage: (good) => (good
+  engage: (good, _, who) => (good
     ? 'Quien empieza elige el momento y el blanco, y así un rival mal colocado lo paga.'
+    : who ? `Si ${who} cae o está lejos, la pelea empieza cuando el rival quiera. Vayan juntos a cada objetivo.`
     : 'Solo se pelea cuando el rival quiere, y nadie castiga a quien se coloca mal. Mejor esperar su entrada y responder.'),
-  peel: (good) => (good
+  peel: (good, _, who) => (good
     ? 'Cuanto más vive, más daño hace: apartar a quien se le acerca vale tanto como matar.'
+    : who ? `Cuando ${who} ya gastó sus habilidades, nadie más aparta a quien llega. Conviene pelear sin separarse.`
     : 'Basta que un rival llegue una vez para apagar casi todo el daño, así que tendrá que pegar desde más atrás.'),
   enemyDmg: (_, d) => `Con ${resist(d)} temprana ya se cubre de casi todo el equipo rival.`,
   enemyHeal: () => 'Sin ese corte, el daño del principio de la pelea se borra solo.',
   enemyShields: () => 'Los escudos tapan justo el momento de matar: sin ellos, la ráfaga del equipo vuelve a contar.',
   enemyTanks: () => 'El daño normal se queda corto contra tanta vida y resistencia, y la pelea larga les conviene a ellos.',
-  enemyDive: () => 'Viven de llegar a tu retaguardia: si la entrada no mata, quedan solos en medio de tu equipo.',
-  enemyPoke: () => 'Quieren pelear cuando ya estés a media vida: entrar pronto les quita ese tiempo.',
+  enemyDive: (good) => (good
+    ? 'Viven de llegar a tu retaguardia: si la entrada no mata, quedan solos en medio de tu equipo.'
+    : 'Los de atrás tendrán que cubrirse solos: pelea agrupado y guarda un escape para esa primera entrada.'),
+  enemyPoke: (good) => (good
+    ? 'Quieren pelear cuando ya estés a media vida: entrar pronto les quita ese tiempo.'
+    : 'Cada segundo de espera cuesta vida: busca el flanco o deja el objetivo antes de que te desgasten.'),
 };
 export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
 
@@ -110,6 +120,10 @@ export const EDGE_TEXTS = {
   shut: (a, b) => `${a} protege bien a los suyos, y ${b} vive de entrar a buscarlos.`,
   early: (a, b) => `${a} es fuerte pronto y ${b} necesita tiempo: los primeros niveles deciden mucho.`,
   slip: (a, b) => `${a} se mueve con facilidad y ${b} casi no: ${a} elige cuándo empieza y termina cada intercambio.`,
+  cut: (a, b) => `${a} tiene control para cortar lo que ${b} canaliza: ${b} tiene que esperar a que lo gaste.`,
+  kite: (a, b) => `${a} pega de lejos y ${b} tiene que acercarse para pegar: recibe varios golpes antes de dar el primero.`,
+  wear: (a, b) => `${a} desgasta de lejos y ${b} tiene poco con que recuperarse: llega a la pelea con menos margen de error.`,
+  outscale: (a, b) => `${a} crece con el tiempo y ${b} rinde más al principio: si la partida se alarga, el tiempo juega para ${a}.`,
 } satisfies Record<string, Duo>;
 
 // Una jugada imaginada que muestra por qué dos aliados se ayudan o se estorban. v: un rival de este draft.
@@ -143,7 +157,9 @@ export const SOME_RIVAL = 'un rival';
 export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo claro de los dos lo explica.';
 
 // Qué tenía el mejor que el pick no.
+type GapText = (x: string, d: string) => string;
 export const GAP_TEXTS = {
+  base: 'sí juega este rol',
   summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
     const tenths = (n: number) => n.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const why = reasons ? `: ${reasons}` : '';
@@ -163,7 +179,15 @@ export const GAP_TEXTS = {
     enemyTanks: () => 'baja a los tanques rivales',
     enemyDive: () => 'frena a quienes se lanzan encima',
     enemyPoke: () => 'castiga el poke rival',
-  } satisfies Record<RuleId, (x: string, d: string) => string> as Record<RuleId, (x: string, d: string) => string>,
+  } satisfies Record<RuleId, GapText> as Record<RuleId, GapText>,
+  // Cuando la distancia es lo que resta el pick, no lo que suma el mejor. x: a quién no protege, o '' si es él mismo.
+  less: {
+    dmgBalance: (_, d) => `no carga tanto el daño en ${d}`,
+    engage: () => 'ayuda más a abrir peleas',
+    peel: (x) => (x ? `cuida mejor a ${x}` : 'necesita menos protección'),
+    enemyDive: () => 'ayuda más contra quienes se lanzan encima',
+    enemyPoke: () => 'llega antes a quienes desgastan de lejos',
+  } satisfies Partial<Record<RuleId, GapText>> as Partial<Record<RuleId, GapText>>,
 };
 
 export const STYLE_NAMES: Record<Style, string> = {
@@ -172,6 +196,7 @@ export const STYLE_NAMES: Record<Style, string> = {
 export const PHASE_NAMES: Record<Phase, string> = { early: 'Early', mid: 'Mid', late: 'Late' };
 
 type Pair = (who: string, c: string) => string;
+type LaneTexts = Record<'ahead' | 'behind' | 'even' | 'farmAhead' | 'farmBehind' | 'farmAheadHard' | 'farmBehindFine', (r: string) => string>;
 export const PLAN_TEXTS = {
   // Cómo gana un equipo con ese estilo; sirve para los dos.
   wins: {
@@ -218,16 +243,29 @@ export const PLAN_TEXTS = {
   } satisfies Record<Style, (who: string) => string>,
   lanes: { TOP: 'top', MIDDLE: 'mid', BOTTOM: 'bot' },
   gank: (lane: string, a: string, r: string) => `Mira primero ${lane}: ${a} puede sujetar a ${r}, que tiene poco con que escapar`,
-  laneAhead: (r: string) => `Juega agresivo contra ${r}: el matchup te favorece. Pégale cuando vaya por un súbdito y usa la ventaja para empujar`,
-  laneBehind: (r: string) => `Ten paciencia contra ${r}: el matchup te cuesta. Cede algún súbdito, pelea cerca de tu torre y no regales la primera baja`,
-  laneEven: (r: string) => `La línea contra ${r} es pareja: gana quien falle menos. Cambia golpes cuando gaste una habilidad importante`,
-  duoAhead: (r: string) => `Toma los arbustos y busca pelea contra ${r}: el matchup te favorece, y cada retirada suya es oro para tu tirador`,
-  duoBehind: (r: string) => `Juega detrás de tus súbditos contra ${r}: el matchup te cuesta. Que tu tirador farmee tranquilo ya es ganar`,
-  duoEven: (r: string) => `La línea contra ${r} es pareja: controla la visión del río y pelea cuando gaste una habilidad importante`,
+  // Consejo de línea según el matchup y la ventaja de súbditos (`farm`), que pueden ir en sentidos opuestos.
+  lane: {
+    ahead: (r) => `Juega agresivo contra ${r}: el matchup te favorece. Pégale cuando vaya por un súbdito y usa la ventaja para empujar`,
+    behind: (r) => `Ten paciencia contra ${r}: el matchup te cuesta. Cede algún súbdito, pelea cerca de tu torre y no regales la primera baja`,
+    even: (r) => `La línea contra ${r} es pareja: gana quien falle menos. Cambia golpes cuando gaste una habilidad importante`,
+    farmAhead: (r) => `Sueles sacarle súbditos a ${r}: castiga cada último golpe y vuelve a base primero, con mejor ítem`,
+    farmBehind: (r) => `Sueles ir por detrás en súbditos contra ${r}: asegura los que caen cerca de tu torre y no pelees por los demás`,
+    farmAheadHard: (r) => `Sueles sacarle súbditos a ${r}, aunque el matchup no te favorece: junta oro y no alargues los duelos`,
+    farmBehindFine: (r) => `Sueles ir por detrás en súbditos contra ${r}, aunque el matchup no es malo: no fuerces y llega entero a las peleas`,
+  } satisfies LaneTexts,
+  duo: {
+    ahead: (r) => `Toma los arbustos y busca pelea contra ${r}: el matchup te favorece, y cada retirada suya es oro para tu tirador`,
+    behind: (r) => `Juega detrás de tus súbditos contra ${r}: el matchup te cuesta. Que tu tirador farmee tranquilo ya es ganar`,
+    even: (r) => `La línea contra ${r} es pareja: controla la visión del río y pelea cuando gaste una habilidad importante`,
+    farmAhead: (r) => `Tu línea suele ir por delante en súbditos contra ${r}: mantén los arbustos y usa esa prioridad para poner visión`,
+    farmBehind: (r) => `Tu línea suele ir por detrás en súbditos contra ${r}: cuida a tu tirador mientras farmea cerca de la torre`,
+    farmAheadHard: (r) => `Tu línea suele ir por delante en súbditos contra ${r}, aunque el matchup no te favorece: toma visión y evita las peleas largas`,
+    farmBehindFine: (r) => `Tu línea suele ir por detrás en súbditos contra ${r}, aunque el matchup no es malo: espera su error en vez de forzar`,
+  } satisfies LaneTexts,
   gankRisk: (j: string) => `${j} entra con fuerza y te cuesta escapar: pon visión en el río antes de empujar`,
   surviveEarly: (w: string, c: string) => `El rival es más fuerte ahora (${w}): ${c} solo tiene que llegar a su late sin regalar bajas`,
   matchEarly: (w: string, c: string) => `El rival es fuerte ahora (${w}), pero ${c} también: responde a sus peleas en vez de cederlas`,
-  pushEarly: (w: string, c: string) => `Busca peleas ya: con ${w} y ${c}, este es el mejor momento de tu equipo`,
+  pushEarly: (w: string) => `Busca peleas ya: con ${w}, este es el mejor momento de tu equipo`,
   closeEarly: (w: string, c: string) => `No alargues la partida: el rival escala mejor (${w}) y ${c} pierde fuerza. Convierte cada ventaja en torres`,
   matchLate: (w: string, c: string) => `No hay prisa: el rival escala (${w}), pero ${c} también llega fuerte`,
   waitLate: (w: string, c: string) => `El tiempo juega a favor: con ${w}, tu equipo pega más ahora. ${c} no necesita forzar una pelea dudosa`,
@@ -241,15 +279,17 @@ export const PLAN_TEXTS = {
   junglePrio: (w: string) => `Invade y pelea los primeros objetivos: ${w} ganan prioridad en sus líneas y llegan antes`,
   jungleNoPrio: 'Juega de tu lado del mapa: ninguna línea tiene prioridad clara, e invadir es arriesgado',
   midPrio: (c: string, j: string) => `Limpia la oleada y muévete: ${c} lo hace rápido y deja a ${j} llegar primero al río`,
-  invades: (c: string, v: string, r: string, rv: string) => `Roba campamentos: ${c} se lleva ${v} del rival por partida, contra ${rv} de ${r}`,
-  holdsInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida). Defiéndelos: ${c} gana más duelos`,
-  losesInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} campamentos rivales por partida) y ${c} pierde el duelo: pide ayuda a tu mid antes de responder`,
+  invades: (c: string, v: string, r: string, rv: string) => `Roba monstruos: ${c} se lleva ${v} de la jungla rival por partida, contra ${rv} de ${r}`,
+  holdsInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} monstruos de la jungla rival por partida). Defiende la tuya: ${c} gana más duelos`,
+  losesInvade: (r: string, v: string, c: string) => `${r} invade seguido (${v} monstruos de la jungla rival por partida) y ${c} pierde el duelo: pide ayuda a tu mid antes de responder`,
   interrupts: (c: string, w: string) => `Guarda un control de ${c} para cortar lo que canaliza ${w}`,
   interrupted: (w: string, c: string) => `Espera a que gasten su control antes de canalizar con ${c}: lo pueden cortar ${w}`,
   splits: (c: string) => `Presiona un costado con ${c}: obliga a un rival a responder y tu equipo pelea contra uno menos`,
 };
 
 export const OFF_ROLE_TEXT = (p: string) => `Casi no se juega en este rol, y ahí rinde peor (${p} % de winrate)`;
+// p: puntos de winrate que resta, sin signo
+export const OFF_ROLE_GUESS = (p: string) => `Casi no se juega en este rol: resta ${p} puntos de winrate (estimación con pocos datos)`;
 export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este rol';
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
@@ -259,7 +299,7 @@ export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> 
   duels: { name: 'Pelea', detail: 'asesinatos en solitario' },
   presence: { name: 'Presencia', detail: 'participación en asesinatos' },
   objectives: { name: 'Objetivos', detail: 'dragones, heraldo, larvas y barón' },
-  invade: { name: 'Invasión', detail: 'campamentos robados al rival' },
+  invade: { name: 'Invasión', detail: 'monstruos robados al rival' },
 };
 
 export const UI = {
@@ -279,7 +319,7 @@ export const UI = {
     traits: {
       engage: 'Iniciar peleas', peel: 'Proteger aliados', cc: 'Control', frontline: 'Aguantar al frente',
       waveclear: 'Limpiar oleadas', poke: 'Desgastar de lejos', dive: 'Entrar a la retaguardia',
-      mobility: 'Movilidad', sustain: 'Curación', split: 'Presión en solitario',
+      mobility: 'Movilidad', healing: 'Curación', split: 'Presión en solitario',
     },
   },
   ownBan: {
@@ -308,6 +348,7 @@ export const UI = {
     copy: 'Copiar enlace',
     copied: 'Enlace copiado',
     copyFallback: 'Copia este enlace:',
+    badLink: 'El enlace está incompleto o ya no es válido.',
     untimed: 'Sin tiempo',
     play: 'Jugar con reloj',
   },
@@ -414,8 +455,8 @@ export const UI = {
       armorPen: 'Ignora parte de su armadura, que es lo que los hace aguantar.',
       magicPen: 'Ignora parte de su resistencia mágica, que es lo que los hace aguantar.',
       percentHp: 'Pega según la vida del rival: rinde más contra quien tiene mucha.',
-      armor: 'La mayor parte de su daño es AD: un ítem de armadura te cubre de casi todo.',
-      magicResist: 'La mayor parte de su daño es AP: un ítem de resistencia mágica te cubre de casi todo.',
+      armor: 'La mayor parte de su daño es AD: la armadura es la resistencia que más te rinde.',
+      magicResist: 'La mayor parte de su daño es AP: la resistencia mágica es la que más te rinde.',
     } satisfies Partial<Record<ItemCat, string>> as Partial<Record<ItemCat, string>>,
     how: {
       area: (n: number) => (n > 1 ? ' lo aplican a varios a la vez.' : ' lo aplica a varios a la vez.'),
