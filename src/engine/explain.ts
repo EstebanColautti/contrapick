@@ -241,9 +241,12 @@ export function explain(
     const contradicts = (when: Condition) => (when.startsWith('lane')
       ? laneRaw === 0 ? twoSided.has(when) : laneClash
       : twoSided.has(when));
+    // Un consejo no nombra a quien lo medido pone en el otro grupo, si le quedan otros: confunde aunque las dos cosas sean ciertas.
+    const against = new Set(relevant.filter((f) => f.points > 0 !== good).map((f) => f.champ));
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when))
       .map((t) => {
-        const line = tipLine(t, met[t.when]!);
+        const who = met[t.when]!.filter((c) => !against.has(c));
+        const line = tipLine(t, who.length > 0 ? who : met[t.when]!);
         tipWhen.set(line, t.when);
         return line;
       });
