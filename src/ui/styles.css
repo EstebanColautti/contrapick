@@ -2683,6 +2683,7 @@ button.slot-body:focus-visible::before {
   flex: none;
 }
 
+.info-head .rune-icon,
 .info-head .item-icon {
   width: 44px;
   height: 44px;
@@ -2859,6 +2860,48 @@ button.slot-body:focus-visible::before {
   width: 1.6em;
   height: 1.6em;
   vertical-align: -0.45em;
+}
+
+/* Las del árbol principal y, tras un espacio, las del secundario. */
+.rune-tips .rune-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.rune-tips .rune-page > li {
+  display: block;
+}
+
+.rune-page li:nth-child(5) {
+  margin-left: 14px;
+}
+
+.rune-icon {
+  display: block;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.rune-page li:nth-child(n + 2) .rune-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.rune-page li:first-child .rune-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.rune-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .item-rate {

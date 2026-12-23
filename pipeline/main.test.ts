@@ -60,6 +60,7 @@ describe('run', () => {
       items: async () => ({ '3075': ['antiHeal'] }),
       finished: async () => new Set(['3075']),
       buildItems: async () => ({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } }),
+      runes: async () => ({}),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {
           calls.push(`${h}${path}`);
@@ -289,12 +290,14 @@ describe('run', () => {
     expect(await summary()).toContain('sin red');
   });
 
-  it('without the items to recommend it still publishes, and does not validate', async () => {
+  it('without the items or runes to recommend it still publishes, and does not validate', async () => {
     await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
     const d = deps(5);
     d.buildItems = async () => { throw new Error('sin red'); };
+    d.runes = async () => { throw new Error('sin red'); };
     expect(await run(args(), env, d)).toBe(0);
-    expect(JSON.parse(await readFile(join(out, 'meta.json'), 'utf8')).items).toBeUndefined();
+    const meta = JSON.parse(await readFile(join(out, 'meta.json'), 'utf8'));
+    expect([meta.items, meta.runes]).toEqual([undefined, undefined]);
     expect(await summary()).toContain('Sin validación por tiempo: sin red');
   });
 

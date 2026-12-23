@@ -8,6 +8,7 @@ import { Explain } from './Explain';
 import { matchRank } from './champions';
 import { Result } from './Result';
 import { Rich } from './Rich';
+import { RuneTips } from './RuneTips';
 
 afterEach(cleanup);
 
@@ -271,4 +272,21 @@ test('champions show their icon instead of the name, stats get theirs once, and 
   } finally {
     delete champions[104];
   }
+});
+
+test('the rune page shows its icons, who asks for each change and what it replaces', () => {
+  const runes = Object.fromEntries(['8010-0', '9111-1', '9105-2', '8299-3', '8017-3', '8444-9', '8451-8'].map((x) => {
+    const [id, row] = x.split('-');
+    return [id, { name: `Runa ${id}`, icon: 'x.png', row: `8000-${row}` }];
+  }));
+  render(<RuneTips meta={{ ...meta, runes }} advice={{
+    page: ['8010', '9111', '9105', '8017', '8444', '8451'], rate: 0.82,
+    tips: [{ rune: '8010', who: [] }, { rune: '8017', from: '8299', who: ['5', '6'], side: 'enemies' }],
+  }} />);
+  expect(document.querySelectorAll('.rune-page li')).toHaveLength(6);
+  const [key, cut] = [...document.querySelectorAll<HTMLElement>('.rune-tips > ul:last-child > li')];
+  expect(key!.textContent).toContain('Lleva esta runa clave en el 82\u00a0% de sus partidas');
+  expect(key!.textContent).not.toContain(UI.items.against);
+  expect(within(cut!).getByAltText('Campeón 5')).toBeTruthy();
+  expect(cut!.textContent).toContain('En lugar de Runa 8299');
 });

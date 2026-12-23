@@ -18,18 +18,20 @@ interface RawItem {
   gold: { base: number; total: number; sell: number; purchasable: boolean };
 }
 interface RawSpell { description: string; cooldownBurn: string; costBurn: string; resource?: string }
+interface RawTree { slots: { runes: { id: number; shortDesc: string; longDesc: string }[] }[] }
 interface RawChampion { partype: string; passive: { description: string }; spells: RawSpell[] }
 
 const RIFT = '11'; // el mapa de la Grieta del Invocador
 const cache = new Map<string, Promise<unknown>>();
 
-function load<T>(meta: Meta, file: string): Promise<Record<string, T>> {
+function load<T>(meta: Meta, file: string): Promise<T> {
   const url = `https://ddragon.leagueoflegends.com/cdn/${meta.ddragon}/data/es_MX/${file}.json`;
-  let pending = cache.get(url) as Promise<Record<string, T>> | undefined;
+  let pending = cache.get(url) as Promise<T> | undefined;
   if (!pending) {
     pending = fetch(url).then(async (res) => {
       if (!res.ok) throw new Error(`${res.status} ${url}`);
-      return ((await res.json()) as { data: Record<string, T> }).data;
+      const body = (await res.json()) as T | { data: T };
+      return Array.isArray(body) ? body : (body as { data: T }).data; // las runas vienen en una lista suelta
     });
     cache.set(url, pending);
     pending.catch(() => cache.delete(url)); // así se puede reintentar
@@ -70,7 +72,7 @@ export function parseItem(description: string): Pick<ItemInfo, 'stats' | 'effect
 }
 
 export async function itemInfo(meta: Meta, id: string): Promise<ItemInfo> {
-  const items = await load<RawItem>(meta, 'item');
+  const items = await load<Record<string, RawItem>>(meta, 'item');
   const item = items[id];
   if (!item) throw new Error(id);
   const pieces = (ids: string[] = []): Piece[] => ids.flatMap((i) => {
@@ -98,7 +100,20 @@ export function parseSpell({ description, cooldownBurn, costBurn, resource = '' 
 
 export async function abilityInfo(meta: Meta, champ: ChampId, key: AbilityKey): Promise<AbilityInfo> {
   const { id } = meta.champions[champ]!;
-  const data = (await load<RawChampion>(meta, `champion/${id}`))[id]!;
+  const data = (await load<Record<string, RawChampion>>(meta, `champion/${id}`))[id]!;
   if (key === 'P') return { text: plain(data.passive.description), cooldown: null, cost: null };
   return parseSpell(data.spells['QWER'.indexOf(key)]!, data.partype);
+}
+
+/** Sin la frase de ambientación; donde el juego calcula el valor (@Valor@), queda el texto corto. */
+export function parseRune({ shortDesc, longDesc }: Pick<RawTree['slots'][number]['runes'][number], 'shortDesc' | 'longDesc'>): string {
+  const text = plain((/@\w+@/.test(longDesc) ? shortDesc : longDesc).replace(/\[([^\]|]+)\|\|([^\]]+)\]/g, '$1/ $2'));
+  return text.split('\n').filter((line) => !/^''.*''$/.test(line) && !/@\w+@/.test(line)).join('\n');
+}
+
+export async function runeInfo(meta: Meta, id: string): Promise<string> {
+  const trees = await load<RawTree[]>(meta, 'runesReforged');
+  const rune = trees.flatMap((t) => t.slots.flatMap((s) => s.runes)).find((r) => String(r.id) === id);
+  if (!rune) throw new Error(id);
+  return parseRune(rune);
 }

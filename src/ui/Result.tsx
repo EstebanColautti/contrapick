@@ -3,9 +3,10 @@ import { buildTips, type BuildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
 import { explain, explainRanking, guideOf, pickLimits, type Explanation } from '../engine/explain';
 import { gapOf, type Gap } from '../engine/reasons';
+import { runeAdvice, type RuneAdvice } from '../engine/runes';
 import { filled, gradeOf, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
-import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
+import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
 import { CompareSearch } from './CompareSearch';
 import { Explain, signed } from './Explain';
@@ -13,6 +14,7 @@ import { GamePlanView } from './GamePlanView';
 import { ItemTips } from './ItemTips';
 import { JungleDuel } from './JungleDuel';
 import { Rich } from './Rich';
+import { RuneTips } from './RuneTips';
 
 const SHORT = 5;
 const COUNT_MS = 700;
@@ -31,6 +33,12 @@ function dataText(meta: Meta): string {
 // El número no se separa del signo.
 const strengthText = (winrate: number): string =>
   `${UI.strength(winrate)}: ${UI.winrate(oneDecimal(winrate))}`.replace(' %', '\u00a0%');
+
+const runesFor = (champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta, runes: RoleData['runes']): RuneAdvice | null =>
+  runeAdvice(champ, playerRole, {
+    enemies: filled(teams[playerSide === 'blue' ? 'red' : 'blue']),
+    allies: filled(teams[playerSide]).filter(([role]) => role !== playerRole),
+  }, meta, runes);
 
 const tipsFor = (champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): BuildTip[] =>
   buildTips(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta,
@@ -131,8 +139,8 @@ function GapView({ gap: { title, reasons, zero }, meta, champ }: { gap: Gap; met
 }
 
 /** Un campeón explicado; con título propio cuando va junto a otro. */
-function Side({ label, meta, candidate, explanation, tips, grade, limit, ref }: {
-  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; tips: BuildTip[]; grade: number; limit?: number; ref?: Ref<HTMLElement>;
+function Side({ label, meta, candidate, explanation, runes, tips, grade, limit, ref }: {
+  label: string; meta: Meta; candidate: Candidate; explanation: Explanation; runes: RuneAdvice | null; tips: BuildTip[]; grade: number; limit?: number; ref?: Ref<HTMLElement>;
 }) {
   return (
     <article className="side" ref={ref} tabIndex={ref ? -1 : undefined}>
@@ -142,16 +150,18 @@ function Side({ label, meta, candidate, explanation, tips, grade, limit, ref }: 
         <strong>{oneDecimal(grade)}</strong>
       </header>
       <Explain explanation={explanation} meta={meta} champ={candidate.champ} grade={limit ?? grade} />
+      <RuneTips advice={runes} meta={meta} />
       <ItemTips tips={tips} meta={meta} champ={candidate.champ} />
     </article>
   );
 }
 
-export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain, onBack }: {
+export function Result({ headingRef, meta, draft, ranking, runes, champ, pool, onAgain, onBack }: {
   headingRef: Ref<HTMLHeadingElement>;
   meta: Meta;
   draft: Draft;
   ranking: Ranking;
+  runes?: RoleData['runes'];
   champ: ChampId | null; // null: se acabó el tiempo
   pool: ChampId[] | null; // null: no se usa
   onAgain: () => void;
@@ -179,6 +189,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
       pick: pick && full(pick, grade, met),
       best: other && full(other, 5, met),
       gap: gapOf(result, meta),
+      runes: pick && runesFor(pick.champ, draft, meta, runes),
+      bestRunes: other && runesFor(other.champ, draft, meta, runes),
       tips: pick ? tipsFor(pick.champ, draft, meta) : [],
       bestTips: other ? tipsFor(other.champ, draft, meta) : [],
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole, draft[enemySide]),
@@ -202,7 +214,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     const [low, high] = c.value > base.value ? [base, c] : [c, base];
     const nameOf = (x: Candidate) => meta.champions[x.champ]!.name;
     return {
-      candidate: c, grade: own, explanation: full(c, own), tips: tipsFor(c.champ, draft, meta),
+      candidate: c, grade: own, explanation: full(c, own), runes: runesFor(c.champ, draft, meta, runes), tips: tipsFor(c.champ, draft, meta),
       // La nota solo sirve ahí para explicar un 0 de tu pick, que no es lo que se compara.
       gap: gapOf({ ...result, pick: low, reference: high, grade: 5 }, meta) ?? { title: UI.compare.even(nameOf(base), nameOf(c)), reasons: [], zero: null },
     };
@@ -278,20 +290,21 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
           <p className="points-note">{UI.pointsNote}</p>
           {other || compared ? (
             <div className="sides">
-              {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} tips={explained.tips} grade={grade} />}
+              {pick && <Side label={UI.yourPick} meta={meta} candidate={pick} explanation={explained.pick!} runes={explained.runes} tips={explained.tips} grade={grade} />}
               {other && !(pick && compared) && (
-                <Side ref={compared ? undefined : comparedRef} label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
+                <Side ref={compared ? undefined : comparedRef} label={result.poolUsed ? UI.bestInPool : UI.bestPick} meta={meta} candidate={other} explanation={explained.best!} runes={explained.bestRunes} tips={explained.bestTips} grade={gradeOf(other.value, other.value)} limit={5} />
               )}
               {compared && (
                 <Side
                   ref={comparedRef} label={UI.compare.label(!ranking.eligible.some((c) => c.champ === comparedId))} meta={meta}
-                  candidate={compared.candidate} explanation={compared.explanation} tips={compared.tips} grade={compared.grade}
+                  candidate={compared.candidate} explanation={compared.explanation} runes={compared.runes} tips={compared.tips} grade={compared.grade}
                 />
               )}
             </div>
           ) : (
             <>
               <Explain explanation={explained.pick!} meta={meta} champ={pick!.champ} grade={grade} />
+              <RuneTips advice={explained.runes} meta={meta} />
               <ItemTips tips={explained.tips} meta={meta} champ={pick!.champ} />
             </>
           )}

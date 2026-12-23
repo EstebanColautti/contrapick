@@ -25,6 +25,7 @@ interface Round {
   meta: Meta;
   draft: Draft;
   ranking: Ranking;
+  runes: RoleData['runes'];
   pool: ChampId[] | null; // el del inicio del draft; null: no se usa
   custom: boolean; // armado a mano: "otro draft" vuelve al armado
   timed: boolean;
@@ -158,7 +159,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
       if (left()) return null;
       const ranking = scoreDraft(draft, meta, data);
       if (!ranking) throw new NoDataError();
-      return { kind: 'pick', round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: true, timed } };
+      return { kind: 'pick', round: { id: runId.current, meta, draft, ranking, runes: data.runes, pool: usePool ? pool[draft.playerRole] : null, custom: true, timed } };
     });
   };
 
@@ -186,7 +187,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     if (!ranking) throw new NoDataError();
     return {
       kind: 'pick',
-      round: { id: runId.current, meta, draft, ranking, pool: usePool ? pool[draft.playerRole] : null, custom: false, timed: true },
+      round: { id: runId.current, meta, draft, ranking, runes: data.runes, pool: usePool ? pool[draft.playerRole] : null, custom: false, timed: true },
     };
   };
 
@@ -292,6 +293,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
           meta={screen.round.meta}
           draft={screen.round.draft}
           ranking={screen.round.ranking}
+          runes={screen.round.runes}
           champ={screen.champ}
           pool={screen.round.pool}
           onAgain={screen.round.custom ? () => setScreen({ kind: 'custom', meta: screen.round.meta }) : start}

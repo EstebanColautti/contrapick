@@ -34,6 +34,7 @@ export interface Meta {
   damage?: Record<string, [number, number, number, number]>;
   kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
   items?: Record<string, { name: string; cats: ItemCat[] }>; // ítems que se pueden aconsejar
+  runes?: Record<string, { name: string; icon: string; row: string }>; // `row`: árbol y fila, p. ej. '8000-3'; la fila 0 es la runa clave
   K?: Record<'base' | 'lane' | 'vs' | 'syn', number>; // encogimiento de cada tabla; sin él no hay margen de error
   ai?: AiModel; // sin él, la nota no usa la IA
 }
@@ -63,6 +64,13 @@ export interface RoleData {
   syn: Record<ChampId, Partial<Record<Role, Record<ChampId, number>>>>; // aliado por rol
   // Súbditos de ventaja a los 10 minutos contra el rival del rol (en BOTTOM y UTILITY, la del dúo; en JUNGLE, de jungla).
   lead?: Record<ChampId, Record<ChampId, number>>;
+  runes?: Record<ChampId, RunePages>; // campeones con partidas suficientes
+}
+export interface RunePages {
+  // La página más usada con cada runa clave habitual y en qué fracción de partidas lleva esa runa clave, de más a menos.
+  // Página: las 4 runas del árbol principal y las 2 del secundario, unidas con '-'.
+  pages: [page: string, rate: number][];
+  used: Record<string, number>; // fracción de partidas con cada una de las demás runas, desde 0,1
 }
 export interface ChampAttrs {
   ap: number; // 0..1, proporción de daño mágico
