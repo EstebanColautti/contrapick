@@ -29,6 +29,28 @@ test('a bad pair suffers from the rival that dives', () => {
   expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Map())).toContain(SOME_RIVAL);
 });
 
+test('the rival of a scene can do what it tells, and is not one the draft puts on the other side', () => {
+  const list = Object.entries({ 1: 'Lux', 2: 'Jinx', 3: 'Ashe', 4: 'Zed', 5: 'Soraka', 6: 'Leona' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const foes: Team = { TOP: '6', JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: '5' };
+  const why = (team: Team, avoid: string[] = []) => whyOf(syn('2', -0.5), '1', 'MIDDLE', wide, new Map(), team, new Set(avoid));
+  const { noWall } = PAIR_TEXTS;
+  expect(why(foes)).toBe(noWall('Lux', 'Jinx', 'Leona'));
+  expect(why(foes, ['6'])).toBe(noWall('Lux', 'Jinx', 'Zed'));
+  expect(why({ ...foes, TOP: null, MIDDLE: null })).toBe(noWall('Lux', 'Jinx', SOME_RIVAL)); // ni Ashe ni Soraka entran de golpe
+});
+
+test('who starts fights from afar is never said to go in', () => {
+  const list = Object.entries({ 1: 'Sona', 2: 'Jinx', 3: 'Leona' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const why = (champ: string) => {
+    const seen: Seen = new Map(Object.entries(PAIR_TEXTS).filter(([k]) => k !== 'apart').map(([, t]) => [t, undefined]));
+    return whyOf(syn('2', -0.5), champ, 'UTILITY', wide, seen);
+  };
+  expect(why('3')).toBe(PAIR_TEXTS.apart('Leona', 'Jinx', SOME_RIVAL));
+  expect(why('1')).not.toBe(PAIR_TEXTS.apart('Sona', 'Jinx', SOME_RIVAL));
+});
+
 test('a general scene explains a measured pair, but is never guessed without data', () => {
   expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Map(), enemies)).toBe(PAIR_TEXTS.apart('Malphite', 'Jinx', 'Ashe'));
   const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };

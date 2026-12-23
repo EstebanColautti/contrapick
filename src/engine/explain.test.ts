@@ -130,7 +130,7 @@ describe('factors', () => {
     [{ rule: 'enemyShields', points: 1, effect: 'counters' }, 'Rompe los escudos: El rival tiene muchos escudos.'],
     [{ rule: 'enemyTanks', points: 1, effect: 'counters' }, 'Baja a los tanques: Su daño verdadero atraviesa a los tanques rivales.'],
     [{ rule: 'enemyDive', points: 1, effect: 'counters' }, 'Frena sus entradas: El rival vive de llegar a tu retaguardia.'],
-    [{ rule: 'enemyPoke', points: 1, effect: 'counters' }, 'Castiga el poke: Llega rápido sobre quien desgasta de lejos.'],
+    [{ rule: 'enemyPoke', points: 1, effect: 'counters' }, 'Castiga el poke: Puede forzar la pelea sobre quien desgasta de lejos.'],
   ] as const)('rule text %j', (hit, expected) => {
     const out = run([rule(hit)]);
     expect(hit.points > 0 ? out.pros : out.cons).toEqual([expected]);
@@ -510,11 +510,11 @@ describe('range', () => {
   });
 });
 
-test('a tip does not name a rival the measured matchup puts on the other side, unless nobody else is left', () => {
+test('a tip does not name a rival the measured matchup puts on the other side, and is dropped if nobody else is left', () => {
   const guide: Guide = { plan: '', good: [{ when: 'enemySquishy', text: 'Elimina a {who}' }], bad: [] };
   const losing = [stat('vs', -1, '3')];
   expect(run(losing, guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Azir');
-  expect(run(losing, guide, met({ enemySquishy: ['3'] })).pros).toContain('Elimina a Annie');
+  expect(run(losing, guide, met({ enemySquishy: ['3'] })).pros).toEqual([]);
   expect(run([], guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Annie y Azir');
 });
 

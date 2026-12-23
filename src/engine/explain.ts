@@ -184,8 +184,9 @@ export function explain(
   const lanePoints = factors.find((f) => f.kind === 'lane')?.points ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
   let leadTold = false;
+  const measuredAs = (good: boolean, list = factors) => new Set(list.filter((f) => f.champ !== undefined && f.points !== 0 && f.points > 0 === good).map((f) => f.champ!));
   const pairWhy = (f: Factor): string | undefined => {
-    const why = whyOf(f, candidate.champ, role!, meta, seen, enemies);
+    const why = whyOf(f, candidate.champ, role!, meta, seen, enemies, measuredAs(f.points < 0));
     const lead = leadF?.raw ?? 0;
     if (why || f.kind !== 'lane' || Math.abs(lead) < LEAD_MIN) return why;
     leadTold = true;
@@ -209,8 +210,8 @@ export function explain(
       const rivals = met[hit.rule] ?? (enemies ? filled(enemies).filter(([r, c]) => attrsOf(c, meta, r)[level] >= 2).map(([, c]) => c) : []);
       return rivals.length > 0 && other.some((l) => tipWhen.has(l) && rivals.slice(0, MAX_NAMES).every((c) => mentions(textOf([l]), nameOf(meta, c))));
     };
-    // Un consejo no nombra a quien lo medido pone en el otro grupo, si le quedan otros: confunde aunque las dos cosas sean ciertas.
-    const against = new Set(relevant.filter((f) => f.points > 0 !== good).map((f) => f.champ));
+    // Un consejo no nombra a quien lo medido pone en el otro grupo, y sobra si no le quedan otros: confunde aunque las dos cosas sean ciertas.
+    const against = measuredAs(!good, relevant);
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const { line, when } = reason(f);
@@ -232,8 +233,9 @@ export function explain(
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
       if (same) {
         taken.add(same.when);
+        const who = met[same.when]!.filter((c) => !against.has(c));
         // Sin clave: con el consejo del campeón, la razón ya no es genérica.
-        return { line: { ...factorLine(f, meta, met, false), key: undefined, body: tipParts(same, met[same.when]!) }, when: same.when };
+        return { line: { ...factorLine(f, meta, met, false), key: undefined, body: tipParts(same, who.length > 0 ? who : met[same.when]!) }, when: same.when };
       }
       return { line: factorLine(f, meta, met, isSlight(f)) };
     }
@@ -244,9 +246,10 @@ export function explain(
       ? lanePoints === 0 ? twoSided.has(when) : laneClash
       : twoSided.has(when));
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when))
-      .map((t) => {
-        const who = met[t.when]!.filter((c) => !against.has(c));
-        const line: Line = { parts: tipParts(t, who.length > 0 ? who : met[t.when]!) };
+      .map((t) => ({ t, who: met[t.when]!.filter((c) => !against.has(c)) }))
+      .filter(({ t, who }) => who.length > 0 || met[t.when]!.length === 0)
+      .map(({ t, who }) => {
+        const line: Line = { parts: tipParts(t, who) };
         tipWhen.set(line, t.when);
         return line;
       });
