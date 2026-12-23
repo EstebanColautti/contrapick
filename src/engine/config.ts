@@ -6,8 +6,9 @@ import type { RuleId } from './rules';
 // lane: 1,25 por decisión de diseño, para que la línea pese más frente a las reglas de equipo. Con 76 655 partidas
 // no predice ni mejor ni peor que 1.
 export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
-// Cuánto cuenta lo aprendido por la IA (`ai.ts`). Con 0,5 gana 0,00074 ± 0,00005 en 176 647 drafts, cada corrida medida
-// sin haber entrenado con ella; con 1, 0,00106 ± 0,00010, pero aleja los mejores picks de lo que se juega.
+// Cuánto cuenta lo aprendido por la IA (`ai.ts`). Con 0,5 gana 0,00084 ± 0,00006 en 176 647 drafts, cada corrida medida
+// sin haber entrenado con ella, y 0,00112 ± 0,00022 en 13 749 posteriores al entrenamiento. Con 1 predice algo mejor,
+// pero aleja los mejores picks de lo que se juega.
 export const AI_WEIGHT = 0.5;
 // Multiplica los puntos de cada regla; sin entrada vale 1. enemyHeal y enemyShields cuentan si el campeón arma
 // y aplica bien la respuesta, por decisión de diseño. enemyHeal bajó de 0,7 a 0,35 porque armar cortacuras contra quien
