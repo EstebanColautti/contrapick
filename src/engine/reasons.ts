@@ -89,6 +89,9 @@ function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boole
 
 type Scene = (typeof PAIR_TEXTS)[keyof typeof PAIR_TEXTS];
 
+/** Se mete en el equipo rival. Ashe o Sona inician, pero de lejos. */
+const charges = (v: ChampAttrs): boolean => v.dive >= 2 || (v.engage >= 2 && !v.ranged);
+
 /** Escenas en las que la pareja se ayuda (o se estorba), de la más a la menos concreta. */
 function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text: Scene }[] {
   const t = PAIR_TEXTS;
@@ -151,7 +154,7 @@ function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[]
 /** Escenas más generales: solo para explicar una mala pareja que ya está medida. */
 function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
   const { apart, feet, noWall } = PAIR_TEXTS;
-  const leaves = (x: ChampAttrs, y: ChampAttrs) => (x.dive >= 2 || x.engage >= 2) && y.ranged && y.dive <= 1;
+  const leaves = (x: ChampAttrs, y: ChampAttrs) => charges(x) && y.ranged && y.dive <= 1;
   return [
     ...(leaves(a, b) ? [{ id: apart, text: apart }] : []),
     ...(leaves(b, a) ? [{ id: apart, text: flip(apart) }] : []),
@@ -160,18 +163,33 @@ function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[
   ];
 }
 
-/** Rival de la escena: el blanco más frágil o quien más se lanza encima. */
-function rivalOf(enemies: Team | undefined, fragile: boolean, meta: Meta): string {
+// Lo que tiene que saber hacer el rival para que la escena sea creíble; las demás valen con cualquiera.
+const RIVAL_FITS = new Map<Scene, (v: ChampAttrs) => boolean>([
+  [PAIR_TEXTS.guard, charges], [PAIR_TEXTS.mend, charges], [PAIR_TEXTS.leave, charges], [PAIR_TEXTS.noWall, charges],
+  [PAIR_TEXTS.kited, (v) => v.ranged],
+  [PAIR_TEXTS.feet, (v) => v.ranged || v.mobility >= 2],
+  [PAIR_TEXTS.slow, (v) => v.scaling !== 'late'],
+  [PAIR_TEXTS.rush, (v) => v.scaling !== 'early'],
+  [PAIR_TEXTS.wall, (v) => v.style !== 'utility'],
+  [PAIR_TEXTS.blunt, (v) => v.style !== 'utility'],
+]);
+const BY_CHARGE = new Set<Scene>([
+  PAIR_TEXTS.guard, PAIR_TEXTS.mend, PAIR_TEXTS.leave, PAIR_TEXTS.noWall, PAIR_TEXTS.twoTypes,
+  PAIR_TEXTS.sameAD, PAIR_TEXTS.sameAP, PAIR_TEXTS.slow, PAIR_TEXTS.tempo, PAIR_TEXTS.blunt, PAIR_TEXTS.crowd,
+]);
+
+/** Rival de la escena: el que más se lanza o el más frágil, según cuál. `avoid`: los que la explicación pone en el otro grupo. */
+function sceneRival(id: Scene, enemies: Team | undefined, avoid: ReadonlySet<ChampId> | undefined, meta: Meta): string {
   if (!enemies) return SOME_RIVAL;
-  const list = filled(enemies).map(([role, champ]) => ({ champ, a: attrsOf(champ, meta, role) }));
-  const score = (a: ChampAttrs) => (fragile ? (a.frontline === 0 ? 4 : 0) + (a.ranged ? 2 : 0) - a.mobility : a.dive * 2 + a.engage);
-  const best = list.sort((x, y) => score(y.a) - score(x.a))[0];
+  const fits = RIVAL_FITS.get(id) ?? (() => true);
+  const score = (a: ChampAttrs) => (BY_CHARGE.has(id) ? a.dive * 2 + a.engage : (a.frontline === 0 ? 4 : 0) + (a.ranged ? 2 : 0) - a.mobility);
+  const best = filled(enemies)
+    .filter(([, champ]) => !avoid?.has(champ))
+    .map(([role, champ]) => ({ champ, a: attrsOf(champ, meta, role) }))
+    .filter(({ a }) => fits(a))
+    .sort((x, y) => score(y.a) - score(x.a))[0];
   return best ? meta.champions[best.champ]!.name : SOME_RIVAL;
 }
-
-const sceneRival = (id: Scene, good: boolean, enemies: Team | undefined, meta: Meta) => rivalOf(enemies, good
-  ? !([PAIR_TEXTS.guard, PAIR_TEXTS.twoTypes, PAIR_TEXTS.mend] as Scene[]).includes(id)
-  : ([PAIR_TEXTS.kited, PAIR_TEXTS.waiting, PAIR_TEXTS.apart, PAIR_TEXTS.feet] as Scene[]).includes(id), meta);
 
 /** El primer motivo sin contar. Si ya se contaron todos, remite al campeón de su grupo con el que se contó. */
 function tell(reasons: Told[], seen: Seen, who: string, good: boolean): string | undefined {
@@ -185,7 +203,7 @@ function tell(reasons: Told[], seen: Seen, who: string, good: boolean): string |
 }
 
 /** Por qué pesa un matchup o una sinergia, en una o dos frases; undefined si ningún rasgo claro lo explica. */
-export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Seen, enemies?: Team): string | undefined {
+export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Seen, enemies?: Team, avoid?: ReadonlySet<ChampId>): string | undefined {
   const good = f.points > 0;
   if (f.champ === undefined || f.role === undefined) return undefined;
   const [me, other] = [attrsOf(champ, meta, role), attrsOf(f.champ, meta, f.role)];
@@ -199,7 +217,7 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
       ...(helpsMe ? [{ id: reachAll, text: flip(reachAll), key: helpsMe }] : []),
       ...[...scenes(me, other, good), ...(good ? broadScenes(me, other) : broadClashes(me, other))].map((s) => ({ ...s, key: '' })),
     ];
-    return tell(list.map(({ id, text, key }) => ({ id, text: text(mine, theirs, sceneRival(id, good, enemies, meta), key) })), seen, theirs, good);
+    return tell(list.map(({ id, text, key }) => ({ id, text: text(mine, theirs, sceneRival(id, enemies, avoid, meta), key) })), seen, theirs, good);
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
   const [a, b] = good ? [me, other] : [other, me];
@@ -224,6 +242,7 @@ export function traitReasons(
   const name = (other: ChampId) => meta.champions[other]!.name;
   const mine = name(champ);
   const against = (other: ChampId) => factors.find((f) => f.champ === other && f.kind !== 'lead' && f.points !== 0 && f.points > 0 !== good);
+  const avoid = new Set(filled(enemies).map(([, c]) => c).filter(against));
   const out: Line[] = [];
   for (const [r, other] of filled(enemies)) {
     if (seen.has(other) || mentions(said, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
@@ -251,7 +270,7 @@ export function traitReasons(
     const scene = scenes(me, them, good).find(({ id }) => !seen.has(id));
     if (!scene) continue;
     seen.set(scene.id, { who: name(other), good });
-    const why = scene.text(mine, name(other), sceneRival(scene.id, good, enemies, meta), '');
+    const why = scene.text(mine, name(other), sceneRival(scene.id, enemies, avoid, meta), '');
     out.push({ parts: [PAIR_TRAIT(good)], champ: other, ally: true, why: [why] });
     break; // una escena basta
   }

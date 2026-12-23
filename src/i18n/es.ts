@@ -94,7 +94,7 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
     ? `${who ? `${who} viven` : 'El rival vive'} de llegar a tu retaguardia.`
     : `No cubre a los tuyos cuando ${who ? `${who} se lanzan` : 'el rival se lanza'}.`),
   enemyPoke: ({ who, fixes }) => (fixes
-    ? `Llega rápido sobre ${who || 'quien desgasta de lejos'}.`
+    ? `Puede forzar la pelea sobre ${who || 'quien desgasta de lejos'}.`
     : who ? `Le cuesta entrar sobre ${who}, que desgastan de lejos.` : 'Le cuesta entrar sobre quien desgasta de lejos.'),
 };
 
@@ -121,7 +121,7 @@ export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) =
     ? 'Si su entrada no mata, quedan solos en medio de tu equipo.'
     : 'Peleen agrupados y guarden un escape para esa primera entrada.'),
   enemyPoke: (good) => (good
-    ? 'Quieren pelear cuando ya estés a media vida: entrar pronto les quita ese tiempo.'
+    ? 'Quieren pelear cuando ya estés a media vida: empezar pronto les quita ese tiempo.'
     : 'Cada segundo de espera cuesta vida: busca el flanco o deja el objetivo.'),
 };
 export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
@@ -183,7 +183,7 @@ export const PAIR_TEXTS = {
   twoTypes: (a, b, v) => `Si ${v} compra armadura por ${a}, el daño AP de ${b} le entra igual: necesita dos defensas.`,
   noWall: (a, b, v) => `Si ${v} entra de golpe, ni ${a} ni ${b} aguantan: retroceden y nadie cubre al otro.`,
   slow: (a, b, v) => `Si ${v} fuerza el primer dragón, a ${a} y ${b} les faltan ítems: toca ceder o pelear en desventaja.`,
-  tempo: (a, b, v) => `Si ${a} entra pronto sobre ${v}, ${b} todavía no ha desgastado a nadie y la pelea empieza sin ese daño.`,
+  tempo: (a, b, v) => `Si ${a} abre la pelea pronto sobre ${v}, ${b} todavía no ha desgastado a nadie y falta ese daño.`,
   leave: (a, b, v) => `Cuando ${a} se va a la retaguardia rival, nadie queda cerca de ${b} para frenar a ${v}.`,
   blunt: (a, b, v) => `${a} y ${b} aguantan mucho, pero ninguno remata: en una pelea larga, ${v} pega sin presión.`,
   waiting: (a, b, v) => `Si ${v} se coloca mal, ni ${a} ni ${b} pueden entrar con seguridad, y el error no le cuesta nada.`,
@@ -239,7 +239,7 @@ export const GAP_TEXTS = {
     engage: () => 'Ayuda más a abrir peleas',
     peel: (x) => (x ? `Cuida mejor a ${x}` : 'Necesita menos protección'),
     enemyDive: () => 'Ayuda más contra quienes se lanzan encima',
-    enemyPoke: () => 'Llega antes a quienes desgastan de lejos',
+    enemyPoke: () => 'Fuerza mejor la pelea contra el poke',
   } satisfies Partial<Record<RuleId, GapText>> as Partial<Record<RuleId, GapText>>,
 };
 
