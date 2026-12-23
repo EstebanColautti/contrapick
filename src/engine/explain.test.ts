@@ -407,8 +407,8 @@ describe('lead', () => {
   test('the text fits the role', () => {
     expect(run2([lead(6)], 'BOTTOM').pros[0]).toMatch(/^Su línea suele llegar a los 10 minutos con 6 súbditos de ventaja sobre la línea con Jinx\.$/);
     expect(run2([lead(-6)], 'UTILITY').cons[0]).toMatch(/^Su línea .* 6 súbditos menos que la línea con Jinx\.$/);
-    expect(run2([lead(6)], 'JUNGLE').pros[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla más que Jinx.');
-    expect(run2([lead(-6)], 'JUNGLE').cons[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla menos que Jinx.');
+    expect(run2([lead(6)], 'JUNGLE').pros[0]).toBe('Suele llegar a los 10 minutos con 6 de farm más que Jinx.');
+    expect(run2([lead(-6)], 'JUNGLE').cons[0]).toBe('Suele llegar a los 10 minutos con 6 de farm menos que Jinx.');
     for (const role of ['TOP', 'MIDDLE', 'BOTTOM', 'UTILITY', 'JUNGLE'] as const) expect(run2([lead(-6)], role).cons.join()).not.toContain('-');
   });
 

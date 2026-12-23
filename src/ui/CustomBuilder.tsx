@@ -4,7 +4,7 @@ import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Meta, type Role, type Side } from '../shared/types';
 import { ChampionGrid, type Unavailable } from './ChampionGrid';
 import { ChampArt, ChampImage } from './ChampImage';
-import { matches, sortedByName } from './champions';
+import { isBlank, matches, sortedByName } from './champions';
 import { emptyCustom, encode, get, missing, set, slotKey, slotsOf, withPlayer, type Custom, type Slot } from './customDraft';
 
 export function CustomBuilder({ headingRef, meta, value, badLink, onChange, onFill, onPlay }: {
@@ -170,7 +170,7 @@ export function CustomBuilder({ headingRef, meta, value, badLink, onChange, onFi
             <input type="search" aria-label={UI.search} placeholder={UI.search} autoComplete="off" spellCheck={false}
               value={query} onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing || !query) return;
+                if (e.key !== 'Enter' || e.repeat || e.nativeEvent.isComposing || isBlank(query)) return;
                 const first = visible.find((c) => !unavailable.has(c));
                 if (first) choose(first);
               }} />

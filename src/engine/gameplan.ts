@@ -2,7 +2,7 @@ import { PLAN_TEXTS, type Step } from '../i18n/es';
 import type { ChampAttrs, ChampId, Draft, Meta, Role } from '../shared/types';
 import { joinNames, LEAD_MIN } from './explain';
 import { isCarry } from './rules';
-import { attrsOf, filled, isClear } from './score';
+import { attrsOf, filled } from './score';
 
 // Plan de partida: lectura teórica del draft con los atributos y, en jungla, con lo medido.
 // Solo explica; no cambia la nota.
@@ -83,7 +83,6 @@ export function curveOf(meta: Meta, champ: ChampId, role: Role, a: ChampAttrs): 
 const earlyish = (k: Curve) => k[0] - k[2] >= 2;
 const lateish = (k: Curve) => k[2] - k[0] >= 2;
 
-const LANE_CLEAR = 0.12; // ventaja de línea desde la que las razones ya la nombran (0,15 con su peso)
 const PHASE_STEPS = 2; // más pasos por fase cansan de leer
 
 export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, { edge: Edge; lead: number }> {
@@ -97,6 +96,7 @@ export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, { edge: Edg
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
 
 /** Ventaja medida contra el rival directo: `lane` en puntos de winrate y `lead` en súbditos a los 10 minutos. */
+/** `lane`: lo que da `laneMatchup`, para no decir de la línea algo distinto que la explicación. */
 export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lead = 0): GamePlan {
   const role = draft.playerRole;
   const mine = draft.playerSide;
@@ -146,9 +146,10 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
     if (own && other && rival) {
       const often = median(all.map((j) => j.invade)) * 1.15;
       const fmt = (v: number) => v.toLocaleString('es', { maximumFractionDigits: 1 });
+      const wins = own.duels >= other.duels;
       if (other.invade >= often) {
-        add('early', own.duels >= other.duels ? 'good' : 'bad',
-          (own.duels >= other.duels ? T.holdsInvade : T.losesInvade)(name(rival), fmt(other.invade), c));
+        // Los asesinatos en solitario son de cualquier partida: si el matchup medido dice lo contrario, no se afirma quién gana.
+        if (lane === 0 || lane > 0 === wins) add('early', wins ? 'good' : 'bad', (wins ? T.holdsInvade : T.losesInvade)(name(rival), fmt(other.invade), c));
       } else if (own.invade >= often) add('early', 'good', T.invades(c, fmt(own.invade), name(rival), fmt(other.invade)));
     }
     // La línea más fácil de gankear: un rival sin escape y un aliado que lo sujete.
@@ -164,14 +165,14 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
     else if (strong.length === 0) add('early', 'bad', T.jungleNoPrio);
   } else if (rival) {
     const advice = role === 'UTILITY' ? T.duo : T.lane;
-    const matchup = Math.abs(lane) < LANE_CLEAR ? 0 : Math.sign(lane);
+    const matchup = Math.sign(lane);
     const farm = Math.abs(lead) < LEAD_MIN ? 0 : Math.sign(lead);
     const jungler = draft[theirs].JUNGLE;
     const ganker = jungler && attrs(jungler, 'JUNGLE');
     const ownJungler = draft[mine].JUNGLE;
     const lineOf = (): [PlanLine['tone'], (r: string) => Step] => {
       if (farm !== 0 && matchup === -farm) return farm > 0 ? ['good', advice.farmAheadHard] : ['bad', advice.farmBehindFine];
-      if (matchup !== 0 && isClear(lane, 'lane', [role, champ], [role, rival], meta)) return matchup > 0 ? ['good', advice.ahead] : ['bad', advice.behind];
+      if (matchup !== 0) return matchup > 0 ? ['good', advice.ahead] : ['bad', advice.behind];
       if (farm !== 0) return farm > 0 ? ['good', advice.farmAhead] : ['bad', advice.farmBehind];
       return ['good', advice.even];
     };

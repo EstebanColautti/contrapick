@@ -5,6 +5,9 @@ import type { ChampId, Meta } from '../shared/types';
 const normalize = (s: string): string =>
   s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** Sin letras ni números no se busca nada: coincidirían todos. */
+export const isBlank = (query: string): boolean => normalize(query) === '';
+
 export function matches(meta: Meta, champ: ChampId, query: string): boolean {
   return normalize(meta.champions[champ]!.name).includes(normalize(query));
 }

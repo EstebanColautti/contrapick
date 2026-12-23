@@ -14,7 +14,8 @@ const peels: Check = (a) => a.peel >= 2;
 const pokes: Check = (a) => a.poke >= 2;
 // La de sus habilidades e ítems: la medida por minuto cuenta la que da la jungla a cualquiera.
 export const heals: Check = (a) => (a.healing ?? a.sustain) >= 2;
-export const shields: Check = (a) => a.shields >= 2;
+/** Cubre a los demás: el escudo que solo es para sí mismo no cuenta. */
+export const shields: Check = (a) => a.shields >= 2 && a.shieldsAllies === true;
 const bursts: Check = (a) => a.style === 'burst';
 const late: Check = (a) => a.scaling === 'late';
 export const ad: Check = (a) => a.ap < 0.5;

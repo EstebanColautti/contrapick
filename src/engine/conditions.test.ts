@@ -72,7 +72,7 @@ describe('teams', () => {
     ['allyCC', 2, { cc: 2 }, { cc: 1 }],
     ['allyPeel', 1, { peel: 2 }, { peel: 1 }],
     ['allyCarry', 1, { ranged: true, scaling: 'late', style: 'sustained' }, { ranged: true, scaling: 'late', style: 'burst' }],
-    ['allyShields', 1, { shields: 2 }, { shields: 1 }],
+    ['allyShields', 1, { shields: 2, shieldsAllies: true }, { shields: 3, shieldsAllies: false }],
     ['allyDive', 1, { dive: 2 }, { dive: 1 }],
     ['allyPoke', 2, { poke: 2 }, { poke: 1 }],
     ['allyBurst', 2, { style: 'burst' }, { style: 'sustained' }],

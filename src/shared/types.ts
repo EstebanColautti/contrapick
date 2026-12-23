@@ -95,6 +95,7 @@ export interface ChampAttrs {
   percentHp?: number; // fracción de partidas con un ítem de daño por % de vida; también la pone attrsOf
   // Curación y escudos que el rival debe contestar (0..3) y cuánto los contesta este campeón (0..1). Las pone attrsOf.
   healing?: number; attackHealing?: number; shielding?: number;
+  healsAllies?: boolean; shieldsAllies?: boolean; // con su kit; `sustain` y `shields` no distinguen si es solo para sí mismo
   cutsHeal?: number; cutsShields?: number; thorns?: number;
 }
 export type Team = Record<Role, ChampId | null>;
