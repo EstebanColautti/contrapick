@@ -173,10 +173,10 @@ export const PAIR_TEXTS = {
   guard: (a, b, v) => `Si ${v} se lanza sobre ${b}, ${a} corta la entrada y ${b} sigue pegando.`,
   wall: (a, b, v) => `En un pasillo, ${v} gasta sus habilidades en ${a}, que va delante, y ${b} pega con vida completa.`,
   dive: (a, b, v) => `${a} y ${b} entran por dos lados sobre ${v}: el rival frena a uno y el otro llega igual.`,
-  escort: (a, b, v) => `Cuando ${b} salta sobre ${v}, el escudo de ${a} absorbe la respuesta y le da tiempo de matar y salir.`,
+  escort: (a, b, v) => `Cuando ${b} salta sobre ${v}, el escudo de ${a} absorbe la respuesta y le da tiempo de salir.`,
   chain: (a, b, v) => `Si ${a} atrapa a ${v}, ${b} encadena su control antes de que se suelte.`,
   siege: (a, b, v) => `En un asedio, ${a} y ${b} desgastan de lejos a ${v}, que tiene que irse o pelear a media vida.`,
-  rush: (a, b, v) => `En el primer dragón, ${a} y ${b} ya pegan fuerte y ${v} todavía junta oro.`,
+  rush: (a, b, v) => `En el primer dragón, ${a} y ${b} ya son fuertes y ${v} todavía junta oro.`,
   catch: (a, b, v) => `Si ${a} acierta su control sobre ${v}, ${b} le pega mientras no se mueve.`,
   pincer: (a, b, v) => `Si ${v} guarda su defensa para ${a}, ${b} pega de lejos con calma; si la gasta antes, ${a} entra libre.`,
   side: (a, b, v) => `Si ${a} empuja una lateral, alguien tiene que ir a responder, y ${b} pelea contra ${v} con un rival menos.`,
@@ -194,7 +194,8 @@ export const PAIR_TEXTS = {
   // Más generales: solo explican lo medido.
   reachAll: (a, b, v, k) => `Si ${b} se mete a fondo sobre ${v}, ${a} le ayuda desde cualquier parte del mapa con ${k}.`,
   mend: (a, b, v) => `Cuando ${v} busca a ${b}, la vida o los escudos que da ${a} le dejan seguir haciendo daño.`,
-  apart: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} queda lejos y no llega a tiempo para rematar.`,
+  behind: (a, b, v) => `En un pasillo, ${a} va delante y recibe lo de ${v}, y ${b} lo mantiene en pie desde atrás.`,
+  apart: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} queda lejos y no llega a tiempo para acompañar la entrada.`,
   feet: (a, b, v) => `Ni ${a} ni ${b} se mueven rápido: si ${v} retrocede, ninguno lo alcanza.`,
 } satisfies Record<string, Scene>;
 /** El motivo ya se explicó con otro campeón. */
