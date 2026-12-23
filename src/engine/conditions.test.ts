@@ -22,7 +22,7 @@ function met(changes: Record<ChampId, Partial<ChampAttrs>>, d = draft) {
   const ids = Object.keys(meta.champions);
   for (const c of ids) attributes[`test-${c}`] = { ...NEUTRAL, ...changes[c] };
   try {
-    return metConditions(d, meta);
+    return metConditions(d, { ...meta }); // copia: los atributos se recuerdan por `meta`
   } finally {
     for (const c of ids) delete attributes[`test-${c}`];
   }

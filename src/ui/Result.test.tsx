@@ -41,7 +41,7 @@ function show(pick: Candidate, pickValue = 0, bestGrade = 5) {
     eligible: [best, picked], all: new Map([['32', best], [pick.champ, picked]]), best, bestIsFallback: false,
   };
   render(<Result
-    headingRef={createRef()} meta={meta} draft={draft} ranking={ranking} champ={pick.champ} pool={null}
+    headingRef={createRef()} meta={{ ...meta }} draft={draft} ranking={ranking} champ={pick.champ} pool={null}
     onAgain={() => {}} onBack={() => {}}
   />);
 }

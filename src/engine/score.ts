@@ -54,8 +54,20 @@ type Level = ChampAttrs['sustain'];
 const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) => x >= c).length as Level;
 
 export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
-  const hand = attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
-  if (!role) return hand;
+  if (!role) return handOf(champ, meta);
+  let known = measured.get(meta);
+  if (!known) measured.set(meta, (known = new Map()));
+  const key = `${champ}|${role}`;
+  let a = known.get(key);
+  if (!a) known.set(key, (a = measure(champ, meta, role)));
+  return a;
+}
+// Un draft pide los mismos atributos cientos de veces, y `meta` no cambia una vez cargado.
+const measured = new WeakMap<Meta, Map<string, ChampAttrs>>();
+const handOf = (champ: ChampId, meta: Meta): ChampAttrs => attributes[meta.champions[champ]?.id ?? ''] ?? NEUTRAL;
+
+function measure(champ: ChampId, meta: Meta, role: Role): ChampAttrs {
+  const hand = handOf(champ, meta);
   let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand, dmgWeight: DAMAGE_WEIGHT[role] };
   const m = meta.damage?.[`${champ}|${role}`];
   if (m) {
