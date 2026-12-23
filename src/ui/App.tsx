@@ -11,11 +11,16 @@ import { decode, emptyCustom, fill, toDraft, type Custom } from './customDraft';
 import { loadMeta, loadRole, NoDataError } from './loadData';
 import { isEmptyPool, loadPool, loadUsePool, savePool, saveUsePool, type Pool } from './pool';
 import { PoolEditor } from './PoolEditor';
-import { Result } from './Result';
 import { Setup, type RoleChoice, type Seconds } from './Setup';
 import { sound } from './sound';
 import { read, write } from './storage';
 import { TopBar, type Mode } from './TopBar';
+
+// El resultado trae las guías y las explicaciones: se baja aparte, y siempre antes del draft para que no falte al terminar.
+let Result: typeof import('./Result').Result;
+const loadResult = async () => {
+  ({ Result } = await import('./Result'));
+};
 
 const INSIDE = 'inside'; // marca la entrada del historial que se agrega al salir del inicio
 const LOCKED_PAUSE_MS = 900; // para que se vea el campeón fijado
@@ -138,6 +143,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
 
   // Un enlace con ?draft= abre el armado con ese draft.
   useEffect(() => {
+    loadMeta().then(loadResult).catch(() => {}); // mientras se lee el inicio; si falla, se reintenta al empezar
     const link = draftFromUrl();
     if (link) void openCustom(link);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +161,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
     if (!draft) return;
     sound.unlock();
     void load(() => playCustom(meta, timed), async (left) => {
-      const data = await loadRole(draft.playerRole);
+      const [data] = await Promise.all([loadRole(draft.playerRole), loadResult()]);
       if (left()) return null;
       const ranking = scoreDraft(draft, meta, data);
       if (!ranking) throw new NoDataError();
@@ -175,7 +181,7 @@ export function App({ seed, intro = true, ownBan: ownBanDefault = true }: { seed
         ? roles[Math.floor(rng() * roles.length)]
         : roles.find((r) => r === choice);
       if (!role) throw new NoDataError();
-      const data = await loadRole(role);
+      const [data] = await Promise.all([loadRole(role), loadResult()]);
       if (left()) return null;
       if (ownBan) return { kind: 'ban', meta, role, data, side: rng() < 0.5 ? 'blue' : 'red' };
       return toPick(meta, data, generateDraft(meta, rng, role));
