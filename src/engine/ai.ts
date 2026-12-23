@@ -9,6 +9,12 @@ import type { AiModel, ChampId, Meta, Role } from '../shared/types';
 /** Lo que aporta una pareja del candidato, en puntos de winrate. */
 export interface AiHit { champ: ChampId; role: Role; relation: 'ally' | 'enemy' | 'lane'; points: number }
 
+/** Las una o dos parejas que más pesan de las que ya vienen ordenadas, sin los campeones de `skip`. */
+export function topPairs(hits: AiHit[], skip: (champ: ChampId) => boolean): AiHit[] {
+  const free = hits.filter((h) => !skip(h.champ));
+  return free.slice(0, 2).filter((h) => Math.abs(h.points) >= Math.abs(free[0]!.points) / 2);
+}
+
 /** Por cuánto se multiplica cada componente del candidato para dar los puntos de su pareja con `other`. */
 function weightsOf(other: number[] | undefined, relation: 'ally' | 'enemy' | 'lane', { signs }: AiModel): number[] {
   const n = signs.length;

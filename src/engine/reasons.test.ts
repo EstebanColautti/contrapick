@@ -118,6 +118,13 @@ test('the gap says first that the pick is out of its role, and names what the pi
   const both = gapText(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0), meta, joinNames);
   expect(both).toContain(': le cuesta menos jugar fuera de su rol.');
   expect(gapText(result(cand('2', 2.2), cand('1', 2.3), 4), meta, joinNames)).toContain('0,1 puntos');
+  // Lo aprendido por la IA nombra las parejas: las del mejor, o las que le restan al pick.
+  const ai = (points: number): Factor => ({ kind: 'ai', points, ai: [{ champ: '4', role: 'JUNGLE', relation: 'ally', points }] });
+  const gap = (mine: number, theirs: number) => gapText(result(cand('2', 0, [ai(mine)]), cand('1', 1, [ai(theirs)]), 3), meta, joinNames);
+  expect(gap(0.1, 1)).toContain(`rinde más junto a ${meta.champions['4']!.name}`);
+  const two: Factor = { kind: 'ai', points: 2, ai: [{ champ: '4', role: 'JUNGLE', relation: 'ally', points: 1 }, { champ: '5', role: 'MIDDLE', relation: 'enemy', points: 1 }] };
+  expect(gapText(result(cand('2', 0), cand('1', 3, [two, syn('3', 1)]), 3), meta, joinNames)).toContain('rinde más junto a Zed y contra Lux, y combina mejor con Ashe');
+  expect(gap(-1, -0.1)).toContain(`sufre menos junto a ${meta.champions['4']!.name}`);
 });
 
 test('every rule explains itself', () => {

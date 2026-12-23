@@ -1,9 +1,9 @@
 import rawGuides from '../data/guides.json';
-import { AI_TEXT, AI_WHOLE, AI_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, PAIR_UNKNOWN, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { AI_TEXT, AI_WHOLE, AI_WHY, joinList, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, PAIR_UNKNOWN, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
-import type { AiHit } from './ai';
+import { topPairs, type AiHit } from './ai';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
+import { OFF_ROLE_MIN, pairNames, traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
@@ -49,13 +49,9 @@ export function guideOf(champ: ChampId, meta: Meta): Guide | undefined {
 const nameOf = (meta: Meta, champ: ChampId | undefined): string =>
   (champ === undefined ? '' : meta.champions[champ]?.name ?? champ);
 
-/** "A, B y C"; "e" ante sonido i, pero no ante diptongo ("y Hielo"). */
 export function joinNames(names: string[]): string {
   // "Nunu y Willump" en una lista se confunde con dos campeones.
-  const shown = names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n));
-  const last = shown.pop() ?? '';
-  if (shown.length === 0) return last;
-  return `${shown.join(', ')} ${/^h?[ií](?![aeou])/i.test(last) ? 'e' : 'y'} ${last}`;
+  return joinList(names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n)));
 }
 
 export function resolve(text: string, who: string[]): Part[] {
@@ -96,17 +92,11 @@ function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, ro
   return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
 }
 
-/** Las una o dos parejas que más pesan, sin contar a quien salga en `avoid`. */
-function aiPairs(f: Factor, meta: Meta, avoid = ''): AiHit[] {
-  const free = f.ai!.filter((h) => !avoid.includes(nameOf(meta, h.champ)));
-  return free.slice(0, 2).filter((h) => Math.abs(h.points) >= Math.abs(free[0]!.points) / 2);
-}
+const aiPairs = (f: Factor, meta: Meta, avoid = ''): AiHit[] => topPairs(f.ai!, (c) => avoid.includes(nameOf(meta, c)));
 
 /** Nombra las parejas; si no queda ninguna, solo dice el resultado. */
-function aiText(f: Factor, pairs: AiHit[], meta: Meta): string {
-  const names = (ally: boolean) => joinNames(pairs.filter((h) => (h.relation === 'ally') === ally).map((h) => nameOf(meta, h.champ)));
-  return pairs.length > 0 ? AI_TEXT(names(true), names(false), f.points > 0) : AI_WHOLE(f.points > 0);
-}
+const aiText = (f: Factor, pairs: AiHit[], meta: Meta): string =>
+  (pairs.length > 0 ? AI_TEXT(pairNames(pairs, meta, joinNames), f.points > 0) : AI_WHOLE(f.points > 0));
 
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
 function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean): Line {
