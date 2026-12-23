@@ -19,6 +19,13 @@ describe('decodeDraft', () => {
     expect(decodeDraft(encodeDraft(m))).toEqual({ blue: m.blue, red: m.red, blueWin: false });
   });
 
+  it('round-trips how the game ended, only next to the lane lead', () => {
+    const lead = { TOP: 3, JUNGLE: -2, MIDDLE: 0, BOTTOM: 7, UTILITY: 7 };
+    const end = { minutes: 27, gold: { TOP: 1200, JUNGLE: -300, MIDDLE: 0, BOTTOM: 4100, UTILITY: 200 } };
+    expect(decodeDraft(encodeDraft({ ...m, lead, end }))).toEqual({ blue: m.blue, red: m.red, blueWin: false, lead, end });
+    expect(decodeDraft(encodeDraft({ ...m, end }))!.end).toBeUndefined();
+  });
+
   it('round-trips encodeDraft with lead', () => {
     const lead = { TOP: 5, JUNGLE: -2, MIDDLE: 0, BOTTOM: 12, UTILITY: -7 };
     expect(decodeDraft(encodeDraft({ ...m, blueWin: true, lead }))).toEqual({ blue: m.blue, red: m.red, blueWin: true, lead });
