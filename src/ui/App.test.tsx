@@ -9,7 +9,7 @@ import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } 
 
 // Escala fija: la real se ajusta aparte en config.ts.
 vi.mock('../engine/config', async (original) => ({
-  ...await original<typeof import('../engine/config')>(), GRADE_SLOPE: 2, PERFECT_FIT: 1.5, CEILING_SLOPE: 1,
+  ...await original<typeof import('../engine/config')>(), WEIGHTS: { lane: 1.25, vs: 0.5, syn: 0.5, base: 1, lead: 0 }, GRADE_SLOPE: 2, PERFECT_FIT: 1.5, CEILING_SLOPE: 1,
 }));
 
 const SEED = 7;
