@@ -1,4 +1,4 @@
-import { PLAN_TEXTS } from '../i18n/es';
+import { PLAN_TEXTS, type Step } from '../i18n/es';
 import type { ChampAttrs, ChampId, Draft, Meta, Role } from '../shared/types';
 import { joinNames, LEAD_MIN } from './explain';
 import { isCarry } from './rules';
@@ -14,7 +14,7 @@ export type Phase = (typeof PHASES)[number];
 export type Edge = 'ally' | 'enemy' | 'even';
 
 export interface TeamRead { style: Style | null; who: ChampId[] }
-interface PlanLine { text: string; tone: 'good' | 'bad' }
+interface PlanLine { step: Step; tone: 'good' | 'bad' }
 export interface GamePlan {
   ally: TeamRead; // con el candidato
   enemy: TeamRead;
@@ -112,7 +112,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
   const names = (cs: ChampId[]) => joinNames(cs.map(name));
   const T = PLAN_TEXTS;
   const steps: Record<Phase, PlanLine[]> = { early: [], mid: [], late: [] };
-  const add = (phase: Phase, tone: PlanLine['tone'], text: string) => { steps[phase].push({ tone, text }); };
+  const add = (phase: Phase, tone: PlanLine['tone'], step: Step) => { steps[phase].push({ tone, step }); };
 
   const allyRead = readTeam(ally);
   const enemyRead = readTeam(enemy);
@@ -169,7 +169,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
     const jungler = draft[theirs].JUNGLE;
     const ganker = jungler && attrs(jungler, 'JUNGLE');
     const ownJungler = draft[mine].JUNGLE;
-    const lineOf = (): [PlanLine['tone'], (r: string) => string] => {
+    const lineOf = (): [PlanLine['tone'], (r: string) => Step] => {
       if (farm !== 0 && matchup === -farm) return farm > 0 ? ['good', advice.farmAheadHard] : ['bad', advice.farmBehindFine];
       if (matchup !== 0 && isClear(lane, 'lane', [role, champ], [role, rival], meta)) return matchup > 0 ? ['good', advice.ahead] : ['bad', advice.behind];
       if (farm !== 0) return farm > 0 ? ['good', advice.farmAhead] : ['bad', advice.farmBehind];
@@ -222,7 +222,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
   else if (ph.late.edge === 'ally' && allyLate.length > 0) {
     // Dar paso a otro no le toca al tirador, ni sirve si quien escala es un soporte.
     const carries = role === 'BOTTOM' || !earlyish(mine_) ? [] : others.filter(([x, a]) => allyLate.includes(x) && a.style !== 'utility').map(([x]) => x);
-    add('late', 'good', carries.length > 0 ? T.bridgeLate(names(carries), c) : T.waitLate(names(allyLate), c));
+    add('late', 'good', carries.length > 0 ? T.bridgeLate(names(carries), c) : T.waitLate(names(allyLate)));
   }
 
   const plan = (p: Phase): PhasePlan => ({ ...ph[p], steps: steps[p].slice(0, PHASE_STEPS) });

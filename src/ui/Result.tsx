@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { buildTips, type BuildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
-import { explain, explainRanking, guideOf, joinNames, pickLimits, type Explanation } from '../engine/explain';
-import { gapText } from '../engine/reasons';
+import { explain, explainRanking, guideOf, pickLimits, type Explanation } from '../engine/explain';
+import { gapOf, type Gap } from '../engine/reasons';
 import { filled, gradeOf, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
 import { ROLE_NAMES, UI } from '../i18n/es';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type Side } from '../shared/types';
 import { ChampArt, ChampImage } from './ChampImage';
 import { CompareSearch } from './CompareSearch';
-import { Explain } from './Explain';
+import { Explain, signed } from './Explain';
 import { GamePlanView } from './GamePlanView';
 import { ItemTips } from './ItemTips';
 import { JungleDuel } from './JungleDuel';
+import { Rich } from './Rich';
 
 const SHORT = 5;
 const COUNT_MS = 700;
@@ -112,6 +113,23 @@ function DraftStrip({ draft, meta, champ }: { draft: Draft; meta: Meta; champ: C
   );
 }
 
+/** En qué era mejor el otro, de lo que más pesa a lo que menos. */
+function GapView({ gap: { title, reasons, zero }, meta, champ }: { gap: Gap; meta: Meta; champ: ChampId }) {
+  return (
+    <div className="gap">
+      <p className="gap-title">{title}</p>
+      {reasons.length > 0 && (
+        <ul>
+          {reasons.map(({ text, points }) => (
+            <li key={text}><b className="points">{signed(points)}</b> <span><Rich parts={[text]} meta={meta} champ={champ} /></span></li>
+          ))}
+        </ul>
+      )}
+      {zero && <p className="gap-zero">{zero}</p>}
+    </div>
+  );
+}
+
 /** Un campeón explicado; con título propio cuando va junto a otro. */
 function Side({ label, meta, candidate, explanation, tips, grade, limit, ref }: {
   label: string; meta: Meta; candidate: Candidate; explanation: Explanation; tips: BuildTip[]; grade: number; limit?: number; ref?: Ref<HTMLElement>;
@@ -150,19 +168,20 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   const { grade, pick, reference } = result;
   const other = pick?.champ === reference.champ ? null : reference; // el mejor, si no lo fijaste
   const candidates = ranking.bestIsFallback ? [ranking.best] : ranking.eligible;
+  const enemySide = draft.playerSide === 'blue' ? 'red' : 'blue';
   const full = (c: Candidate, g: number, met = metConditions(draft, meta)) => explain({
     candidate: c, guide: guideOf(c.champ, meta), meta, met, role: draft.playerRole,
-    enemies: draft[draft.playerSide === 'blue' ? 'red' : 'blue'], allies: draft[draft.playerSide],
+    enemies: draft[enemySide], allies: draft[draft.playerSide],
   }, pickLimits(g));
   const explained = useMemo(() => {
     const met = metConditions(draft, meta);
     return {
       pick: pick && full(pick, grade, met),
       best: other && full(other, 5, met),
-      gap: gapText(result, meta),
+      gap: gapOf(result, meta),
       tips: pick ? tipsFor(pick.champ, draft, meta) : [],
       bestTips: other ? tipsFor(other.champ, draft, meta) : [],
-      rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
+      rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole, draft[enemySide]),
     };
   }, [draft, meta, ranking, champ, pool]);
 
@@ -185,7 +204,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     return {
       candidate: c, grade: own, explanation: full(c, own), tips: tipsFor(c.champ, draft, meta),
       // La nota solo sirve ahí para explicar un 0 de tu pick, que no es lo que se compara.
-      gap: gapText({ ...result, pick: low, reference: high, grade: 5 }, meta) ?? UI.compare.even(nameOf(base), nameOf(c)),
+      gap: gapOf({ ...result, pick: low, reference: high, grade: 5 }, meta) ?? { title: UI.compare.even(nameOf(base), nameOf(c)), reasons: [], zero: null },
     };
   }, [draft, meta, ranking, champ, pool, comparedId]);
   useEffect(() => {
@@ -196,6 +215,8 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     if (side && side.getBoundingClientRect().top > window.innerHeight * 0.75) side.scrollIntoView({ block: 'start' });
   }, [chosen]);
 
+  const gap = compared ? compared.gap : explained.gap;
+  const colors = { '--ally': `var(--${draft.playerSide})`, '--enemy': `var(--${enemySide})` } as CSSProperties;
   const shownGrade = useCountUp(grade);
   const [meterOn, setMeterOn] = useState(false);
   useEffect(() => {
@@ -206,7 +227,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
   return (
     <>
       <DraftStrip draft={draft} meta={meta} champ={champ} />
-      <main className={`result tier-${tier(grade)}`}>
+      <main className={`result tier-${tier(grade)}`} style={colors}>
         <section className="result-hero">
           {pick && <ChampArt meta={meta} champ={pick.champ} className="hero-art" />}
           <div className="hero-score">
@@ -250,12 +271,10 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
             <CompareSearch meta={meta} ranking={ranking} exclude={base.champ} onSelect={(c) => setChosen({ champ: c })} />
           </div>
           {pool && <PoolVerdict result={result} meta={meta} role={draft.playerRole} />}
-          {compared ? (
-            <p>
-              {compared.gap}{' '}
-              <button type="button" className="quiet" onClick={stopComparing}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
-            </p>
-          ) : explained.gap && <p>{explained.gap}</p>}
+          {gap && <GapView gap={gap} meta={meta} champ={base.champ} />}
+          {compared && (
+            <button type="button" className="quiet" onClick={stopComparing}>{pick && other ? UI.compare.reset : UI.compare.close}</button>
+          )}
           <p className="points-note">{UI.pointsNote}</p>
           {other || compared ? (
             <div className="sides">
@@ -300,7 +319,9 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
                       {meta.champions[c.champ]!.name}
                       {mine && <span className="rank-mine">{UI.yourPick}</span>}
                     </p>
-                    {explanation.winrate !== null && <p className="rank-winrate">{strengthText(explanation.winrate)}</p>}
+                    {explanation.winrate !== null && (
+                      <p className="rank-winrate">{UI.winrateShort(oneDecimal(explanation.winrate), UI.strength(explanation.winrate)).replace(' %', '\u00a0%')}</p>
+                    )}
                   </div>
                   <span className="rank-grade">
                     {oneDecimal(c.grade)}

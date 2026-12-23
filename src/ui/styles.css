@@ -2308,10 +2308,10 @@ button.slot-body:focus-visible::before {
 
 /* Explicación: el plan manda; las razones van con su rótulo en una columna propia. */
 
+/* Cada razón: de quién habla, el título con su número y, debajo, la explicación. */
 .explain {
   display: grid;
   gap: 14px;
-  line-height: 1.8; /* más alto que el ícono de habilidad: las líneas con y sin ícono quedan parejas */
   overflow-wrap: anywhere;
 }
 
@@ -2324,9 +2324,8 @@ button.slot-body:focus-visible::before {
 
 .reasons {
   display: grid;
-  gap: 10px 16px;
+  gap: 18px;
   margin: 0;
-  font-size: var(--t-md);
 }
 
 .reasons dt {
@@ -2337,18 +2336,110 @@ button.slot-body:focus-visible::before {
 
 .reasons dd {
   margin: 0;
-  text-wrap: pretty;
-}
-
-.reasons .why {
-  display: block;
-  color: var(--muted);
-  font-size: var(--t-sm);
-  line-height: 1.5;
 }
 
 .reasons dd + dt {
-  margin-top: 14px;
+  margin-top: 12px;
+}
+
+.reason {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.subject {
+  --bevel: 7px;
+  align-self: start;
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--panel);
+  box-shadow: inset 0 -3px 0 var(--side, transparent);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
+}
+
+.subject img:not(.stat-icon) {
+  display: block;
+  width: 38px;
+  height: 38px;
+  border-bottom: 3px solid var(--side);
+  object-fit: cover;
+}
+
+.subject .stat-icon {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.subject.is-ally {
+  --side: var(--ally);
+}
+
+.subject.is-enemy {
+  --side: var(--enemy);
+}
+
+.reason-title {
+  font-size: var(--t-md);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.reason-text {
+  grid-column: 2 / -1;
+  align-self: start;
+  margin-top: 3px;
+}
+
+.reason-text,
+.tip,
+.plan-lines p,
+.item-sources,
+.item-tips .why {
+  color: #c3d0d5;
+  font-size: var(--t-sm);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.points {
+  color: var(--tone);
+  font-size: var(--t-md);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.gap {
+  display: grid;
+  gap: 10px;
+}
+
+.gap-title {
+  font-size: var(--t-lg);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.gap ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  list-style: none;
+}
+
+.gap .points {
+  --tone: var(--gold);
+  margin-right: 4px;
+}
+
+.gap-zero {
+  color: var(--muted);
+  font-size: var(--t-sm);
 }
 
 .note {
@@ -2525,7 +2616,7 @@ button.slot-body:focus-visible::before {
 }
 
 .item-tips h4 {
-  margin: 22px 0 12px;
+  margin: 30px 0 18px;
   color: var(--muted);
   font-size: var(--t-md);
   font-stretch: 87%;
@@ -2539,14 +2630,14 @@ button.slot-body:focus-visible::before {
 
 .item-tips > ul > li {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 12px;
 }
 
 .item-icon {
-  --bevel: 9px;
-  width: 48px;
-  height: 48px;
+  --bevel: 7px;
+  width: 38px;
+  height: 38px;
   background: var(--line);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--bevel)), calc(100% - var(--bevel)) 100%, 0 100%);
 }
@@ -2557,18 +2648,11 @@ button.slot-body:focus-visible::before {
   height: 100%;
 }
 
-.item-name {
-  font-size: var(--t-lg);
-  font-stretch: 75%;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
 .item-cats {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
-  margin: 4px 0 6px;
+  margin: 3px 0 6px;
   font-size: var(--t-sm);
   font-weight: 600;
 }
@@ -2592,8 +2676,6 @@ button.slot-body:focus-visible::before {
   display: grid;
   gap: 5px;
   margin-bottom: 6px;
-  font-size: var(--t-sm);
-  line-height: 1.6;
 }
 
 .item-sources > li {
@@ -2623,13 +2705,8 @@ button.slot-body:focus-visible::before {
   vertical-align: -0.45em;
 }
 
-.item-tips .why {
-  font-size: var(--t-sm);
-  line-height: 1.55;
-}
-
 .item-rate {
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--muted);
   font-size: var(--t-xs);
 }
@@ -2862,22 +2939,25 @@ button.slot-body:focus-visible::before {
 
 .plan-lines {
   display: grid;
-  gap: 10px;
+  gap: 14px;
+}
+
+.plan-lines strong {
   font-size: var(--t-md);
-  line-height: 1.55;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 .plan-lines li,
-.reasons dd[class] {
+.tip {
   position: relative;
   padding-left: 22px;
-  text-wrap: pretty;
 }
 
 .plan-lines li::before,
-.reasons dd[class]::before {
+.tip::before {
   position: absolute;
-  top: 0.55em;
+  top: 0.45em;
   left: 2px;
   width: 8px;
   height: 8px;
@@ -2886,25 +2966,14 @@ button.slot-body:focus-visible::before {
   transform: rotate(45deg);
 }
 
-/* El número ocupa el lugar del rombo: los textos quedan alineados lleven o no puntos. */
-.reasons dd[class] {
-  padding-left: 48px;
+/* El rombo queda centrado bajo los retratos: todos los textos empiezan a la misma altura. */
+.reasons .tip {
+  padding-left: 50px;
 }
 
-.reasons dd[class]::before {
-  left: 14px;
-}
-
-.reasons dd.scored::before {
-  content: none;
-}
-
-.reasons .points {
-  position: absolute;
-  left: 0;
-  color: var(--tone);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
+.reasons .tip::before {
+  top: 0.55em;
+  left: 15px;
 }
 
 .points-note {
@@ -3101,6 +3170,7 @@ button.slot-body:focus-visible::before {
 
 .rank-winrate,
 .strength-note {
+  margin-top: 6px;
   color: var(--muted);
   font-size: var(--t-sm);
 }
@@ -3115,13 +3185,12 @@ button.slot-body:focus-visible::before {
 }
 
 .ranking .reasons {
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--t-sm);
+  gap: 12px;
 }
 
 .ranking .reasons dt {
   color: var(--text);
+  font-size: var(--t-sm);
 }
 
 .rank-why {

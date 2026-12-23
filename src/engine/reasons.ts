@@ -1,8 +1,9 @@
-import { EDGE_TEXTS, GAP_TEXTS, joinList, PAIR_TEXTS, PAIR_TRAIT, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
 import { heals } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { isCarry } from './rules';
+import type { Line } from './explain';
 import { attrsOf, filled, isClear, type Candidate, type Factor, type PickResult } from './score';
 
 /** Si el texto nombra al campeón: la palabra completa, porque "Vi" está dentro de "Viktor". */
@@ -33,14 +34,24 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
 }
 
 /** Rasgos más generales: solo para explicar una ventaja que ya está medida. */
-function broadEdges(a: ChampAttrs, b: ChampAttrs): Text[] {
+function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boolean): Text[] {
   const t = EDGE_TEXTS;
+  const order = ['early', 'mid', 'late'];
   const checks: Check[] = [
     [a.cc >= 2 && b.engage >= 2, t.stop],
     [a.style === 'sustained' && b.frontline >= 2, t.grind],
     [a.mobility >= 2 && b.style === 'burst', t.dodge],
     [a.engage >= 2 && b.frontline === 0, t.force],
     [a.cc >= 2 && b.mobility === 1, t.hold],
+    [a.frontline === 2 && b.style === 'burst', t.soak],
+    [a.style === 'burst' && b.frontline === 1, t.burst],
+    [a.style !== 'utility' && b.style === 'utility' && b.frontline <= 1, t.melt],
+    [a.cc >= 2 && b.cc === 0, t.halt],
+    [!laning && a.ranged && a.poke >= 2 && !b.ranged, t.kite],
+    [a.mobility >= 2 && a.mobility > b.mobility, t.agile],
+    [!laning && longer, t.reachOut],
+    [laning && a.scaling === 'early' && b.scaling !== 'early', t.early],
+    [!laning && order.indexOf(a.scaling) > order.indexOf(b.scaling), t.later],
   ];
   return checks.filter(([met]) => met).map(([, text]) => text);
 }
@@ -94,9 +105,21 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
   ].filter(({ met }) => met);
 }
 
+/** Escenas más generales: solo para explicar una mala pareja que ya está medida. */
+function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
+  const { apart, feet, noWall } = PAIR_TEXTS;
+  const leaves = (x: ChampAttrs, y: ChampAttrs) => (x.dive >= 2 || x.engage >= 2) && y.ranged && y.dive <= 1;
+  return [
+    ...(leaves(a, b) ? [{ id: apart, text: apart }] : []),
+    ...(leaves(b, a) ? [{ id: apart, text: ((x, y, v) => apart(y, x, v)) as Scene }] : []),
+    ...(a.mobility <= 1 && b.mobility <= 1 ? [{ id: feet, text: feet }] : []),
+    ...(a.frontline <= 1 && b.frontline <= 1 ? [{ id: noWall, text: noWall }] : []),
+  ];
+}
+
 /** Escena que explica la pareja; `seen` evita contar dos veces la misma. */
-function pair(a: ChampAttrs, b: ChampAttrs, good: boolean, seen: Set<unknown>): { id: Scene; text: Scene } | undefined {
-  const hit = scenes(a, b, good).find(({ id }) => !seen.has(id));
+function pair(a: ChampAttrs, b: ChampAttrs, good: boolean, seen: Set<unknown>, measured = false): { id: Scene; text: Scene } | undefined {
+  const hit = [...scenes(a, b, good), ...(measured && !good ? broadClashes(a, b) : [])].find(({ id }) => !seen.has(id));
   if (hit) seen.add(hit.id);
   return hit;
 }
@@ -112,7 +135,7 @@ function rivalOf(enemies: Team | undefined, fragile: boolean, meta: Meta): strin
 
 const sceneRival = (id: Scene, good: boolean, enemies: Team | undefined, meta: Meta) => rivalOf(enemies, good
   ? id !== PAIR_TEXTS.guard && id !== PAIR_TEXTS.twoTypes
-  : id === PAIR_TEXTS.kited || id === PAIR_TEXTS.waiting, meta);
+  : ([PAIR_TEXTS.kited, PAIR_TEXTS.waiting, PAIR_TEXTS.apart, PAIR_TEXTS.feet] as Scene[]).includes(id), meta);
 
 /** Por qué pesa un matchup o una sinergia, en una o dos frases; undefined si ningún rasgo claro lo explica. */
 export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Set<unknown>, enemies?: Team): string | undefined {
@@ -121,12 +144,14 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   const [me, other] = [attrsOf(champ, meta, role), attrsOf(f.champ, meta, f.role)];
   const [mine, theirs] = [meta.champions[champ]!.name, meta.champions[f.champ]!.name];
   if (f.kind === 'syn') {
-    const scene = pair(me, other, good, seen);
+    const scene = pair(me, other, good, seen, true);
     return scene?.text(mine, theirs, sceneRival(scene.id, good, enemies, meta));
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
   const [a, b] = good ? [me, other] : [other, me];
-  const fits = [...edges(a, b, laning), ...broadEdges(a, b)];
+  const range = (c: ChampId) => meta.champions[c]!.range ?? 0;
+  const longer = a.ranged && b.ranged && (range(champ) - range(f.champ)) * (good ? 1 : -1) >= 50;
+  const fits = [...edges(a, b, laning), ...broadEdges(a, b, laning, longer)];
   const text = fits.find((t) => !seen.has(t)); // la misma frase con otros nombres no enseña nada nuevo
   if (text) seen.add(text);
   return good ? text?.(mine, theirs) : text?.(theirs, mine);
@@ -139,12 +164,12 @@ export function traitReasons(
     enemies: Team; allies: Team; said: string; // lo ya escrito en ese grupo: no se vuelve a hablar de los mismos campeones
     opposite: string; // lo escrito en el otro grupo: no se alaba y critica al mismo aliado
   },
-): { text: string; why?: string }[] {
+): Line[] {
   const me = attrsOf(champ, meta, role);
   const name = (other: ChampId) => meta.champions[other]!.name;
   const mine = name(champ);
   const against = (other: ChampId) => factors.find((f) => f.champ === other && f.kind !== 'lead' && f.points !== 0 && f.points > 0 !== good);
-  const out: { text: string; why?: string }[] = [];
+  const out: Line[] = [];
   for (const [r, other] of filled(enemies)) {
     if (seen.has(other) || mentions(said, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
     // Un dato contrario que puede ser azar solo lo calla si el otro grupo ya nombra a ese rival.
@@ -156,7 +181,7 @@ export function traitReasons(
     if (!text) continue;
     seen.add(text).add(other);
     const theirs = name(other);
-    out.push({ text: (good ? text(mine, theirs) : text(theirs, mine)).replace(/\.$/, '') });
+    out.push({ parts: [good ? text(mine, theirs) : text(theirs, mine)] });
   }
   // Casi toda pareja admite escenas en los dos sentidos: primero las de uno solo, y en contra únicamente esas.
   const pairs = filled(allies)
@@ -168,8 +193,7 @@ export function traitReasons(
   for (const { other, them } of pairs) {
     const scene = pair(me, them, good, seen);
     if (!scene) continue;
-    const theirs = name(other);
-    out.push({ text: PAIR_TRAIT(theirs, good), why: scene.text(mine, theirs, sceneRival(scene.id, good, enemies, meta)) });
+    out.push({ parts: [PAIR_TRAIT(good)], champ: other, ally: true, why: scene.text(mine, name(other), sceneRival(scene.id, good, enemies, meta)) });
     break; // una escena basta
   }
   return out;
@@ -179,8 +203,10 @@ export const LEARNED_MIN = 0.3; // puntos aprendidos por la IA desde los que una
 const GAP_MIN = 0.2; // ventaja del mejor en un mismo punto para nombrarla
 export const OFF_ROLE_MIN = 0.3; // lo que tiene que restar jugar fuera del rol para decirlo
 
+export interface Gap { title: string; reasons: { text: string; points: number }[]; zero: string | null }
+
 /** Qué tenía el mejor que el pick no; null si el pick ya era el mejor o casi. */
-export function gapText({ pick, reference, grade }: PickResult, meta: Meta): string | null {
+export function gapOf({ pick, reference, grade }: PickResult, meta: Meta): Gap | null {
   if (!pick || pick.champ === reference.champ) return null;
   const tenth = (n: number) => Math.round(n * 10) / 10;
   const gap = tenth(tenth(reference.value) - tenth(pick.value));
@@ -206,5 +232,9 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta): str
     .filter(({ best, own, more }) => (best ?? own)!.kind !== 'lead' && more >= (off(best ?? own) ? OFF_ROLE_MIN : GAP_MIN))
     .sort((a, b) => off(b.own) - off(a.own) || b.more - a.more)
     .slice(0, 3);
-  return GAP_TEXTS.summary(name(reference.champ), gap, joinList(reasons.map(({ best, own }) => text(best, own))), grade === 0 ? 1 / GRADE_SLOPE : null);
+  return {
+    title: GAP_TEXTS.title(name(reference.champ), gap),
+    reasons: reasons.map(({ best, own, more }) => ({ text: text(best, own), points: more })),
+    zero: grade === 0 ? GAP_TEXTS.zero(1 / GRADE_SLOPE) : null,
+  };
 }

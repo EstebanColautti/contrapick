@@ -3,7 +3,8 @@ import { EDGE_TEXTS, PAIR_TEXTS, RULE_WHY, SOME_RIVAL } from '../i18n/es';
 import attributes from '../data/attributes.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { GRADE_SLOPE } from './config';
-import { gapText, mentions, traitReasons, whyOf } from './reasons';
+import { gapOf, mentions, traitReasons, whyOf } from './reasons';
+import type { Line } from './explain';
 import type { Candidate, Factor, PickResult } from './score';
 
 const IDS: Record<ChampId, string> = { 1: 'Malphite', 2: 'Jinx', 3: 'Ashe', 4: 'Zed', 5: 'Lux' };
@@ -11,6 +12,8 @@ const meta = { champions: Object.fromEntries(Object.entries(IDS).map(([c, id]) =
 const enemies: Team = { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: null };
 const syn = (champ: ChampId, points: number): Factor => ({ kind: 'syn', champ, role: 'BOTTOM', points } as Factor);
 const cand = (champ: ChampId, value: number, factors: Factor[] = []) => ({ champ, value, factors }) as unknown as Candidate;
+/** Título, y entre paréntesis de quién habla. */
+const told = ({ parts, champ }: Line, m = meta) => parts.join('') + (champ ? ` (${m.champions[champ]!.name})` : '');
 const result = (pick: Candidate, reference: Candidate, grade: number) => ({ pick, reference, grade }) as unknown as PickResult;
 
 test('a good pair is told as a play on a fragile rival, and never twice', () => {
@@ -24,8 +27,12 @@ test('a bad pair suffers from the rival that dives', () => {
   expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Set())).toContain(SOME_RIVAL);
 });
 
-test('a pair that no trait explains adds nothing', () => {
-  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Set(), enemies)).toBeUndefined();
+test('a general scene explains a measured pair, but is never guessed without data', () => {
+  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Set(), enemies)).toBe(PAIR_TEXTS.apart('Malphite', 'Jinx', 'Ashe'));
+  const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
+  expect(traitReasons({
+    champ: '1', role: 'TOP', good: false, factors: [], meta, seen: new Set(), said: '', opposite: '', enemies: none, allies: { ...none, BOTTOM: '2' },
+  })).toEqual([]);
 });
 
 test('a pair whose scene was already told adds nothing', () => {
@@ -58,28 +65,28 @@ test('traits complete the reasons without repeating a champion or going against 
     champ: '1', role: 'TOP', good: true, factors, meta, seen: new Set(), said, opposite,
     enemies: { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: null },
     allies: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: '2', UTILITY: null },
-  }).map((r) => r.text);
+  }).map((l) => told(l));
   expect(draftOf([])).toHaveLength(3); // Zed, Ashe y la escena con Jinx
   expect(draftOf([], 'habla de Zed')).toHaveLength(2);
   expect(draftOf([{ kind: 'vs', champ: '3', role: 'BOTTOM', points: -0.1 } as Factor]).join()).not.toContain('Ashe');
-  expect(draftOf([]).at(-1)).toBe('Se complementa con Jinx');
-  expect(draftOf([], '', 'critica a Jinx')).not.toContain('Se complementa con Jinx');
+  expect(draftOf([]).at(-1)).toBe('Se complementan (Jinx)');
+  expect(draftOf([], '', 'critica a Jinx')).not.toContain('Se complementan (Jinx)');
 });
 
 test('nobody is told to walk or to lack healing when its kit says otherwise', () => {
-  const told = (id: string, rival: string) => {
+  const about = (id: string, rival: string) => {
     const two = { champions: { 1: { id, name: id }, 2: { id: rival, name: rival } } } as unknown as Meta;
     const all = new Set<unknown>(Object.values(EDGE_TEXTS).filter((t) => t !== EDGE_TEXTS.kite && t !== EDGE_TEXTS.wear));
     const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
     return traitReasons({
       champ: '1', role: 'MIDDLE', good: true, factors: [], meta: two, seen: all, said: '', opposite: '',
       enemies: { ...none, TOP: '2' }, allies: none,
-    }).map((r) => r.text);
+    }).map((l) => told(l, two));
   };
-  expect(told('Jinx', 'Nasus')).toEqual([EDGE_TEXTS.kite('Jinx', 'Nasus').slice(0, -1)]);
-  for (const id of ['Ornn', 'Maokai', 'Poppy', 'Braum', 'Blitzcrank']) expect(told('Jinx', id)).toEqual([]);
-  expect(told('Seraphine', 'Veigar')).toEqual([EDGE_TEXTS.wear('Seraphine', 'Veigar').slice(0, -1)]);
-  expect(told('Seraphine', 'Garen')).toEqual([]);
+  expect(about('Jinx', 'Nasus')).toEqual([EDGE_TEXTS.kite('Jinx', 'Nasus')]);
+  for (const id of ['Ornn', 'Maokai', 'Poppy', 'Braum', 'Blitzcrank']) expect(about('Jinx', id)).toEqual([]);
+  expect(about('Seraphine', 'Veigar')).toEqual([EDGE_TEXTS.wear('Seraphine', 'Veigar')]);
+  expect(about('Seraphine', 'Garen')).toEqual([]);
 });
 
 test('a pair that also helps each other is never told as a clash', () => {
@@ -89,9 +96,9 @@ test('a pair that also helps each other is never told as a clash', () => {
     return traitReasons({
       champ: '1', role: 'MIDDLE', good: false, factors: [], meta: two, seen: new Set(), said: '', opposite: '',
       enemies: none, allies: { ...none, JUNGLE: '2' },
-    }).map((r) => r.text);
+    }).map((l) => told(l, two));
   };
-  expect(clash('Karthus')).toEqual(['Puede chocar con Karthus']);
+  expect(clash('Karthus')).toEqual(['Pueden chocar (Karthus)']);
   expect(clash('Jinx')).toEqual([]); // sin nadie que aguante, pero Ahri le deja al blanco quieto
 });
 
@@ -101,26 +108,26 @@ test('a name counts only as a whole word', () => {
   expect(mentions('Vi, Zed y Lux', 'Vi')).toBe(true);
 });
 
-test('the gap names what the best had, and a 0 says how it gets there', () => {
+test('the gap lists what the best had, and a 0 says how it gets there', () => {
   const front = { kind: 'rule', points: 0.5, hit: { rule: 'frontline', points: 0.5 } } as Factor;
-  const text = gapText(result(cand('2', -1), cand('1', 1.5, [front]), 0), meta)!;
-  expect(text).toContain('Malphite encajaba 2,5 puntos de winrate mejor en este draft: da primera línea.');
-  expect(text).toContain('queda en 0');
-  expect(text).toContain(`Cada ${(1 / GRADE_SLOPE).toLocaleString('es', { maximumFractionDigits: 1 })} puntos`);
-  expect(gapText(result(cand('1', 1.5), cand('1', 1.5), 5), meta)).toBeNull();
-  expect(gapText(result(cand('2', 1), cand('1', 1.5), 4), meta)).not.toContain('queda en 0');
+  const gap = gapOf(result(cand('2', -1), cand('1', 1.5, [front]), 0), meta)!;
+  expect(gap).toMatchObject({ title: 'Malphite encajaba 2,5 puntos de winrate mejor', reasons: [{ text: 'Da primera línea', points: 0.5 }] });
+  expect(gap.zero).toContain('queda en 0');
+  expect(gap.zero).toContain(`Cada ${(1 / GRADE_SLOPE).toLocaleString('es', { maximumFractionDigits: 1 })} puntos`);
+  expect(gapOf(result(cand('1', 1.5), cand('1', 1.5), 5), meta)).toBeNull();
+  expect(gapOf(result(cand('2', 1), cand('1', 1.5), 4), meta)!.zero).toBeNull();
 });
 
 test('the gap says first that the pick is out of its role, and names what the pick subtracts', () => {
   const base = { kind: 'base', points: -2, raw: -2 } as Factor;
   const skew = { kind: 'rule', points: -3, hit: { rule: 'dmgBalance', points: -3, dmg: 'AD' } } as Factor;
   const own = { kind: 'rule', points: -0.4, hit: { rule: 'peel', points: -0.4, ref: '2' } } as Factor;
-  const text = gapText(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1), meta);
-  expect(text).toContain('sí juega este rol, no carga tanto el daño en AD y necesita menos protección.');
+  const texts = (r: PickResult) => gapOf(r, meta)!.reasons.map((x) => x.text);
+  expect(texts(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1)))
+    .toEqual(['Sí juega este rol', 'No carga tanto el daño en AD', 'Necesita menos protección']);
   // Dos campeones fuera de rol: ninguno lo juega.
-  const both = gapText(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0), meta);
-  expect(both).toContain(': le cuesta menos jugar fuera de su rol.');
-  expect(gapText(result(cand('2', 2.2), cand('1', 2.3), 4), meta)).toContain('0,1 puntos');
+  expect(texts(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0))).toEqual(['Le cuesta menos jugar fuera de su rol']);
+  expect(gapOf(result(cand('2', 2.2), cand('1', 2.3), 4), meta)!.title).toContain('0,1 puntos');
 });
 
 test('every rule explains itself', () => {
