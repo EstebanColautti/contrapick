@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import type { Part } from '../engine/explain';
+import type { Part } from '../engine/kits';
 import type { ChampId, Meta } from '../shared/types';
 import { AbilityIcon } from './AbilityIcon';
 import { ChampImage } from './ChampImage';
@@ -42,7 +42,7 @@ export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ:
   const seen = new Set<Stat>();
   for (const part of parts) {
     if (typeof part !== 'string') {
-      icon(<AbilityIcon key={words.at(-1)!.nodes.length} meta={meta} champ={champ} ability={part.ability} />);
+      icon(<AbilityIcon key={words.at(-1)!.nodes.length} meta={meta} champ={part.champ ?? champ} ability={part.ability} />);
       continue;
     }
     part.replaceAll(' %', '\u00a0%').split(find).forEach((text, i) => {

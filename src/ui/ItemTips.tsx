@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { BuildTip } from '../engine/build';
-import type { Part } from '../engine/explain';
+import type { Part } from '../engine/kits';
 import { UI } from '../i18n/es';
 import type { Source } from '../engine/threats';
 import type { ChampId, Meta } from '../shared/types';
