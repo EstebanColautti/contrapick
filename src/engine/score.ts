@@ -17,7 +17,7 @@ export interface Factor {
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
   hit?: RuleHit;
-  ai?: AiHit[]; // de más a menos peso; nunca vacío
+  ai?: AiHit[]; // las parejas que empujan hacia el resultado, de más a menos
 }
 export interface Candidate {
   champ: ChampId;
@@ -172,7 +172,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
     const learned = ai?.(champ);
-    if (learned?.hits.length) factors.push({ kind: 'ai', points: AI_WEIGHT * learned.points, ai: learned.hits });
+    if (learned?.points) factors.push({ kind: 'ai', points: AI_WEIGHT * learned.points, ai: learned.hits });
     const lowSample = games(champ) < MIN_GAMES;
     return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ), factors, lowSample };
   };

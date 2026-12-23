@@ -1,5 +1,6 @@
-import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, PAIR_UNKNOWN, SOME_RIVAL } from '../i18n/es';
+import { AI_WITH, EDGE_TEXTS, GAP_TEXTS, joinList, PAIR_TEXTS, PAIR_TRAIT, PAIR_UNKNOWN, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
+import { topPairs, type AiHit } from './ai';
 import { heals } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { isCarry } from './rules';
@@ -167,6 +168,12 @@ export function traitReasons(
   return out;
 }
 
+/** "junto a A y contra B" */
+export function pairNames(pairs: AiHit[], meta: Meta, joined: (parts: string[]) => string): string {
+  const names = (ally: boolean) => joined(pairs.filter((h) => (h.relation === 'ally') === ally).map((h) => meta.champions[h.champ]!.name));
+  return AI_WITH(names(true), names(false));
+}
+
 const GAP_MIN = 0.2; // ventaja del mejor en un mismo punto para nombrarla
 export const OFF_ROLE_MIN = 0.3; // lo que tiene que restar jugar fuera del rol para decirlo
 
@@ -179,10 +186,13 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta, join
   const name = (champ: ChampId | undefined) => (champ === undefined ? '' : meta.champions[champ]!.name);
   const twin = (c: Candidate, f: Factor) =>
     c.factors.find((x) => x.kind === f.kind && x.role === f.role && x.hit?.rule === f.hit?.rule);
-  const text = (best: Factor | undefined, own: Factor | undefined): string => {
+  const text = (best: Factor | undefined, own: Factor | undefined, named: Set<ChampId | undefined>): string => {
     const f = (best ?? own)!;
     if (f.kind === 'base') return best && best.points < 0 ? GAP_TEXTS.baseLess : GAP_TEXTS.base;
-    if (f.kind === 'ai') return GAP_TEXTS.ai;
+    if (f.kind === 'ai') {
+      const good = (best?.points ?? 0) > 0; // si no, la distancia es lo que resta el pick
+      return GAP_TEXTS.ai(pairNames(topPairs((good ? best : own)?.ai ?? [], (c) => named.has(c)), meta, joined), good);
+    }
     if (f.kind !== 'rule') return GAP_TEXTS[f.kind as 'lane' | 'vs' | 'syn'](name(f.champ));
     // Si el mejor no aporta en ese punto, la distancia es lo que resta el pick.
     const lost = (best?.points ?? 0) < GAP_MIN / 2 ? own?.hit : undefined;
@@ -197,7 +207,7 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta, join
     .map((p) => ({ ...p, more: (p.best?.points ?? 0) - (p.own?.points ?? 0) }))
     .filter(({ best, own, more }) => (best ?? own)!.kind !== 'lead' && more >= (off(best ?? own) ? OFF_ROLE_MIN : GAP_MIN))
     .sort((a, b) => off(b.own) - off(a.own) || b.more - a.more)
-    .slice(0, 3)
-    .map(({ best, own }) => text(best, own));
-  return GAP_TEXTS.summary(name(reference.champ), gap, joined(reasons), grade === 0 ? 1 / GRADE_SLOPE : null);
+    .slice(0, 3);
+  const named = new Set(reasons.map(({ best, own }) => (best ?? own)!.champ));
+  return GAP_TEXTS.summary(name(reference.champ), gap, joinList(reasons.map(({ best, own }) => text(best, own, named))), grade === 0 ? 1 / GRADE_SLOPE : null);
 }

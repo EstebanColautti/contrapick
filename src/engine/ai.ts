@@ -1,27 +1,36 @@
 import type { AiModel, ChampId, Meta, Role } from '../shared/types';
 
 /**
- * Mini IA: regresión logística sobre pares de rasgos (con cada aliado, contra cada rival y contra el rival de línea),
- * ajustada a lo que el resto del motor no explica. Se entrena fuera del sitio con drafts reales; aquí solo se aplican
- * los pesos de `meta.ai`. Un campeón se describe con sus atributos escritos a mano y con `play`: seis componentes de cómo
- * juega frente a otros de su rol (daño, aguante, control, súbditos, visión...), sin nada que dependa de ganar.
+ * Mini IA: cuánto cambia el winrate cada pareja de campeones (aliados, rivales y rivales de línea) según drafts reales,
+ * en lo que el resto del motor no explica. Es un proceso gaussiano: una pareja con pocas partidas aprende de las parecidas,
+ * por rasgos, forma de jugar e ítems. Se entrena fuera del sitio; aquí solo se aplica `meta.ai`. No incluye la fuerza
+ * general del campeón.
  */
-export type Trait = 'ap' | 'engage' | 'peel' | 'cc' | 'frontline' | 'waveclear' | 'trueDamage' | 'poke' | 'dive' | 'mobility'
-  | 'ranged' | 'early' | 'late' | 'burst' | 'utility';
-/** Una pareja que empuja hacia el resultado: un rasgo del candidato con (o contra) un rasgo de otro campeón. */
-export interface AiHit {
-  trait: Trait; high: boolean; // si al candidato le sobra o le falta
-  champ: ChampId; ally: boolean;
-  otherTrait: Trait; otherHigh: boolean;
+/** Lo que aporta una pareja del candidato, en puntos de winrate. */
+export interface AiHit { champ: ChampId; role: Role; relation: 'ally' | 'enemy' | 'lane'; points: number }
+
+/** Las una o dos parejas que más pesan de las que ya vienen ordenadas, sin los campeones de `skip`. */
+export function topPairs(hits: AiHit[], skip: (champ: ChampId) => boolean): AiHit[] {
+  const free = hits.filter((h) => !skip(h.champ));
+  return free.slice(0, 2).filter((h) => Math.abs(h.points) >= Math.abs(free[0]!.points) / 2);
 }
-const LACK = 0.6; // cuánto cuenta un rasgo que falta al elegir qué nombrar
-/** Rasgos estandarizados como en el entrenamiento; un campeón que el modelo no conoce queda en la media. */
-const traitsOf = (role: Role, champ: ChampId, model: AiModel): number[] => {
-  const levels = model.levels[champ];
-  return model.traits.map((_, i) => (i < model.mean.length
-    ? (levels ? (levels[i]! - model.mean[i]!) / model.std[i]! : 0)
-    : model.play[`${champ}|${role}`]?.[i - model.mean.length] ?? 0));
-};
+
+/** Por cuánto se multiplica cada componente del candidato para dar los puntos de su pareja con `other`. */
+function weightsOf(other: number[] | undefined, relation: 'ally' | 'enemy' | 'lane', { signs }: AiModel): number[] {
+  const n = signs.length;
+  const out = new Array<number>(3 * n).fill(0);
+  if (!other) return out;
+  if (relation === 'ally') signs.forEach((s, k) => { out[k] = s * other[k]!; });
+  else {
+    // Lo que gana uno lo pierde el otro: los componentes van de dos en dos, cruzados.
+    const from = relation === 'enemy' ? n : 2 * n;
+    for (let k = from; k < from + n; k += 2) {
+      out[k] = other[k + 1]!;
+      out[k + 1] = -other[k]!;
+    }
+  }
+  return out;
+}
 
 /** Prepara el draft una vez y devuelve lo que suma o resta cada candidato, en puntos de winrate; null sin modelo. */
 export function aiFor(
@@ -29,34 +38,16 @@ export function aiFor(
 ): ((champ: ChampId) => { points: number; hits: AiHit[] }) | null {
   const model = meta.ai;
   if (!model) return null;
-  const named = model.mean.length;
   const others = [
-    ...allies.map(([r, c]) => ({ role: r, champ: c, ally: true, table: model.ally })),
-    ...enemies.map(([r, c]) => ({ role: r, champ: c, ally: false, table: r === role ? model.lane : model.enemy })),
-  ].map((o) => {
-    const traits = traitsOf(o.role, o.champ, model);
-    // Puntos que da cada rasgo del candidato (por unidad) frente a este campeón.
-    return { ...o, traits, weights: o.table.map((row) => row.reduce((t, w, j) => t + w * traits[j]!, 0)) };
-  });
+    ...allies.map(([r, c]) => ({ role: r, champ: c, relation: 'ally' as const })),
+    ...enemies.map(([r, c]) => ({ role: r, champ: c, relation: r === role ? 'lane' as const : 'enemy' as const })),
+  ].map((o) => ({ ...o, weights: weightsOf(model.pairs[`${o.champ}|${o.role}`], o.relation, model) }));
   return (champ) => {
-    const own = traitsOf(role, champ, model);
-    let points = 0;
-    for (const { weights } of others) own.forEach((v, i) => { points += v * weights[i]!; });
-    const sign = Math.sign(points);
-    // La mejor pareja con cada campeón, de más a menos peso. Solo se nombra lo que tiene nombre, y se prefiere lo que
-    // el candidato tiene a lo que le falta: enseña más.
-    const hits = others.flatMap(({ champ: other, ally, table, traits }) => {
-      const pairs = own.slice(0, named).map((v, i) => {
-        const parts = traits.slice(0, named).map((x, j) => v * table[i]![j]! * x * sign);
-        const j = parts.indexOf(Math.max(...parts));
-        const hit: AiHit = {
-          trait: model.traits[i] as Trait, high: v > 0, champ: other, ally, otherTrait: model.traits[j] as Trait, otherHigh: traits[j]! > 0,
-        };
-        return { hit, weight: parts.reduce((x, y) => x + y, 0) * (v > 0 ? 1 : LACK) };
-      });
-      const best = pairs.reduce((x, y) => (y.weight > x.weight ? y : x));
-      return best.weight > 0 ? [best] : [];
-    }).sort((x, y) => y.weight - x.weight).map(({ hit }) => hit);
+    const own = model.pairs[`${champ}|${role}`] ?? [];
+    const pairs = others.map(({ weights, ...o }): AiHit => ({ ...o, points: own.reduce((t, v, k) => t + v * weights[k]!, 0) }));
+    const points = pairs.reduce((t, p) => t + p.points, 0);
+    // Las parejas que empujan hacia el resultado, de más a menos.
+    const hits = pairs.filter((p) => p.points * points > 0).sort((x, y) => Math.abs(y.points) - Math.abs(x.points));
     return { points, hits };
   };
 }

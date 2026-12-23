@@ -1,8 +1,9 @@
 import rawGuides from '../data/guides.json';
-import { AI_TEXT, AI_WHOLE, AI_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { AI_TEXT, AI_WHOLE, AI_WHY, joinList, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, PAIR_UNKNOWN, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
+import { topPairs, type AiHit } from './ai';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { mentions, OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
+import { mentions, OFF_ROLE_MIN, pairNames, traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
@@ -48,13 +49,9 @@ export function guideOf(champ: ChampId, meta: Meta): Guide | undefined {
 const nameOf = (meta: Meta, champ: ChampId | undefined): string =>
   (champ === undefined ? '' : meta.champions[champ]?.name ?? champ);
 
-/** "A, B y C"; "e" ante sonido i, pero no ante diptongo ("y Hielo"). */
 export function joinNames(names: string[]): string {
   // "Nunu y Willump" en una lista se confunde con dos campeones.
-  const shown = names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n));
-  const last = shown.pop() ?? '';
-  if (shown.length === 0) return last;
-  return `${shown.join(', ')} ${/^h?[ií](?![aeou])/i.test(last) ? 'e' : 'y'} ${last}`;
+  return joinList(names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n)));
 }
 
 export function resolve(text: string, who: string[]): Part[] {
@@ -95,11 +92,11 @@ function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, ro
   return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
 }
 
-/** La pareja que más pesa con alguien que no esté en `avoid`; si no queda nadie, solo el resultado. */
-function aiText(f: Factor, meta: Meta, avoid = ''): string {
-  const hit = f.ai!.find((h) => !mentions(avoid, nameOf(meta, h.champ)));
-  return hit ? AI_TEXT(hit, nameOf(meta, hit.champ), f.points > 0) : AI_WHOLE(f.points > 0);
-}
+const aiPairs = (f: Factor, meta: Meta, avoid = ''): AiHit[] => topPairs(f.ai!, (c) => mentions(avoid, nameOf(meta, c)));
+
+/** Nombra las parejas; si no queda ninguna, solo dice el resultado. */
+const aiText = (f: Factor, pairs: AiHit[], meta: Meta): string =>
+  (pairs.length > 0 ? AI_TEXT(pairNames(pairs, meta, joinNames), f.points > 0) : AI_WHOLE(f.points > 0));
 
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
 function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean): Line {
@@ -110,7 +107,7 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean):
     const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who, hybrid, via });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
-  if (f.ai) return { parts: [aiText(f, meta)], key: `ai-${good ? 'good' : 'bad'}` };
+  if (f.ai) return { parts: [aiText(f, aiPairs(f, meta), meta)], key: `ai-${good ? 'good' : 'bad'}` };
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), slight)] };
 }
@@ -297,10 +294,21 @@ export function explain(
   const cons = side(guide?.bad ?? [], false, limits.cons, pros);
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
-  // La IA no nombra a quien ya sale en alguna otra razón: podría decir lo contrario de él.
+  // La IA no nombra a quien sale en el otro grupo: diría lo contrario de él. A quien ya sale en el suyo, solo si no queda nadie más.
   const learned = factors.find((f) => f.ai);
   const aiLine = [...pros, ...cons].find((l) => l.key?.startsWith('ai-'));
-  if (learned && aiLine) aiLine.parts = [aiText(learned, meta, textOf([...pros, ...cons].filter((l) => l !== aiLine)))];
+  if (learned && aiLine) {
+    const [same, opposite] = learned.points > 0 ? [pros, cons] : [cons, pros];
+    const fresh = aiPairs(learned, meta, textOf([...same, ...opposite].filter((l) => l !== aiLine)));
+    const pairs = fresh.length > 0 ? fresh : aiPairs(learned, meta, textOf(opposite));
+    aiLine.parts = [aiText(learned, pairs, meta)];
+    if (aiLine.why && role) {
+      const kinds = { ally: 'syn', enemy: 'vs', lane: 'lane' } as const;
+      const told = pairs.map((h) => whyOf({ kind: kinds[h.relation], points: h.points, champ: h.champ, role: h.role }, candidate.champ, role, meta, seen, enemies))
+        .find((t) => t && t !== PAIR_UNKNOWN);
+      if (told) aiLine.why = `${told} ${aiLine.why}`;
+    }
+  }
   // De lo que más mueve la nota a lo que menos; los consejos, al final.
   const byPoints = (a: Line, b: Line) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0);
   pros.sort(byPoints);

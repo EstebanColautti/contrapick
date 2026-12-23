@@ -1,5 +1,4 @@
 import type { ItemCat, JungleStat, Role } from '../shared/types';
-import type { AiHit, Trait } from '../engine/ai';
 import type { Effect, How } from '../engine/threats';
 import type { RuleId } from '../engine/rules';
 import type { Phase, Style } from '../engine/gameplan';
@@ -83,8 +82,9 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
 // El porqué de cada razón: una frase que acompaña a la línea, sin repetirla. d: AD/AP, who: como en RULE_TEXTS.
 const resist = (d: string) => (d === 'AD' ? 'armadura' : 'resistencia mágica');
 export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) => string> = {
-  dmgBalance: (good, d) => (good
-    ? 'Con dos tipos de daño, cada ítem defensivo del rival cubre solo a una parte del equipo.'
+  dmgBalance: (good, d, who) => (good
+    ? who ? `Si el rival compra ${resist(d)} por ${who}, tu daño ${d === 'AD' ? 'AP' : 'AD'} le entra igual: necesita dos defensas a la vez.`
+    : 'Con dos tipos de daño, cada ítem defensivo del rival cubre solo a una parte del equipo.'
     : `Cada compra de ${resist(d)} frena a casi todo tu equipo a la vez, y con dos o tres ítems hasta los frágiles aguantan.`),
   frontline: (good) => (good
     ? 'El rival tiene que pasar por ahí o rodearlo, y mientras tanto los demás pegan sin riesgo.'
@@ -157,37 +157,26 @@ export const PAIR_TRAIT = (x: string, good: boolean) => (good ? `Se complementa 
 export const SOME_RIVAL = 'un rival';
 export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo claro de los dos lo explica.';
 
-// Qué tenía el mejor que el pick no.
-type GapText = (x: string, d: string) => string;
-// Lo aprendido por la IA, según si el campeón tiene el rasgo o le falta: como sujeto y como descripción de otro.
-const AI_TRAITS: Record<Trait, { have: [string, string]; lack: [string, string] }> = {
-  ap: { have: ['Su daño mágico', 'hace daño mágico'], lack: ['Su daño físico', 'hace daño físico'] },
-  engage: { have: ['Su iniciación', 'inicia peleas'], lack: ['Su falta de iniciación', 'apenas inicia peleas'] },
-  peel: { have: ['Su protección', 'protege a los suyos'], lack: ['Su poca protección', 'apenas protege a los suyos'] },
-  cc: { have: ['Su control', 'tiene mucho control'], lack: ['Su poco control', 'tiene poco control'] },
-  frontline: { have: ['Su aguante', 'aguanta al frente'], lack: ['Su fragilidad', 'es frágil'] },
-  waveclear: { have: ['Su limpieza de oleadas', 'limpia rápido las oleadas'], lack: ['Su lenta limpieza de oleadas', 'limpia lento las oleadas'] },
-  trueDamage: { have: ['Su daño verdadero', 'hace daño verdadero'], lack: ['Su falta de daño verdadero', 'no hace daño verdadero'] },
-  poke: { have: ['Su poke', 'desgasta de lejos'], lack: ['Su falta de poke', 'no desgasta de lejos'] },
-  dive: { have: ['Su entrada a la línea trasera', 'se lanza a la línea trasera'], lack: ['Su poca entrada a la línea trasera', 'no llega a la línea trasera'] },
-  mobility: { have: ['Su movilidad', 'se mueve mucho'], lack: ['Su poca movilidad', 'se mueve poco'] },
-  ranged: { have: ['Su ataque a distancia', 'ataca a distancia'], lack: ['Su pelea cuerpo a cuerpo', 'pelea cuerpo a cuerpo'] },
-  early: { have: ['Su fuerza temprana', 'es fuerte al principio'], lack: ['Su inicio sin ventaja', 'no destaca al principio'] },
-  late: { have: ['Su fuerza al final', 'es fuerte al final'], lack: ['Su final sin ventaja', 'no destaca al final'] },
-  burst: { have: ['Su daño de golpe', 'hace el daño de golpe'], lack: ['Su daño repartido', 'no hace el daño de golpe'] },
-  utility: { have: ['Su utilidad', 'aporta más utilidad que daño'], lack: ['Su poca utilidad', 'no se centra en la utilidad'] },
-};
-export const AI_TEXT = (h: AiHit, who: string, good: boolean): string => {
-  const own = AI_TRAITS[h.trait][h.high ? 'have' : 'lack'][0];
-  const other = AI_TRAITS[h.otherTrait][h.otherHigh ? 'have' : 'lack'][1];
-  return `${own} rinde ${good ? 'más' : 'menos'} ${h.ally ? 'junto a' : 'contra'} ${who}, que ${other}`;
-};
+/** "A, B y C"; "e" ante sonido i, pero no ante diptongo ("y Hielo"). Si ya hay una "y" dentro, coma antes de la última. */
+export function joinList(items: string[]): string {
+  const last = items.at(-1) ?? '';
+  if (items.length < 2) return last;
+  const comma = items.some((t) => t.includes(' y ')) ? ',' : '';
+  return `${items.slice(0, -1).join(', ')}${comma} ${/^h?[ií](?![aeou])/i.test(last) ? 'e' : 'y'} ${last}`;
+}
+
+// Lo aprendido por la IA: con quién y contra quién.
+export const AI_WITH = (ally: string, rival: string): string =>
+  [ally && `junto a ${ally}`, rival && `contra ${rival}`].filter(Boolean).join(' y ');
+export const AI_TEXT = (who: string, good: boolean): string => `Rinde ${good ? 'más' : 'menos'} ${who}`;
 export const AI_WHOLE = (good: boolean): string => `El conjunto de los diez campeones ${good ? 'le favorece' : 'lo complica'}`;
 export const AI_WHY = (games: number): string =>
-  `La IA comparó ${games.toLocaleString('es')} partidas. Los puntos suman todo lo que aprendió de los diez campeones juntos.`;
+  `Los puntos los midió la IA en ${games.toLocaleString('es')} partidas: suman sus parejas con los otros nueve campeones.`;
 
+// Qué tenía el mejor que el pick no.
+type GapText = (x: string, d: string) => string;
 export const GAP_TEXTS = {
-  ai: 'encaja mejor según lo que la IA aprendió de las partidas',
+  ai: (who: string, good: boolean) => (who ? `${good ? 'rinde más' : 'sufre menos'} ${who}` : 'encaja mejor con el conjunto de los diez campeones'),
   base: 'sí juega este rol',
   baseLess: 'le cuesta menos jugar fuera de su rol',
   summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
