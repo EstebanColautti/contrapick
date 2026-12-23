@@ -66,7 +66,10 @@ function GradeMeter({ grade }: { grade: number }) {
   );
 }
 
-const rawOf = (c: Candidate, kind: 'lane' | 'lead') => c.factors.find((f) => f.kind === kind)?.raw;
+const rawOf = (c: Candidate, kind: 'lane' | 'lead'): number | undefined => {
+  const f = c.factors.find((x) => x.kind === kind);
+  return kind === 'lane' && f && (f.raw ?? 0) * f.points < 0 ? undefined : f?.raw; // el plan no dice de la línea lo contrario que la explicación
+};
 const tier = (grade: number): string => (grade >= 3.5 ? 'high' : grade >= 2 ? 'mid' : 'low');
 
 function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
@@ -156,7 +159,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     return {
       pick: pick && full(pick, grade, met),
       best: other && full(other, 5, met),
-      gap: gapText(result, meta, joinNames),
+      gap: gapText(result, meta),
       tips: pick ? tipsFor(pick.champ, draft, meta) : [],
       bestTips: other ? tipsFor(other.champ, draft, meta) : [],
       rows: explainRanking(candidates.slice(0, LONG), meta, met, guideOf, draft.playerRole),
@@ -182,7 +185,7 @@ export function Result({ headingRef, meta, draft, ranking, champ, pool, onAgain,
     return {
       candidate: c, grade: own, explanation: full(c, own), tips: tipsFor(c.champ, draft, meta),
       // La nota solo sirve ahí para explicar un 0 de tu pick, que no es lo que se compara.
-      gap: gapText({ ...result, pick: low, reference: high, grade: 5 }, meta, joinNames) ?? UI.compare.even(nameOf(base), nameOf(c)),
+      gap: gapText({ ...result, pick: low, reference: high, grade: 5 }, meta) ?? UI.compare.even(nameOf(base), nameOf(c)),
     };
   }, [draft, meta, ranking, champ, pool, comparedId]);
   useEffect(() => {

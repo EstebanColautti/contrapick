@@ -1,6 +1,5 @@
-import { AI_WITH, EDGE_TEXTS, GAP_TEXTS, joinList, PAIR_TEXTS, PAIR_TRAIT, PAIR_UNKNOWN, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, GAP_TEXTS, joinList, PAIR_TEXTS, PAIR_TRAIT, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
-import { topPairs, type AiHit } from './ai';
 import { heals } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { isCarry } from './rules';
@@ -29,6 +28,19 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
     [!laning && a.ranged && a.style !== 'utility' && !b.ranged && b.mobility <= 1 && b.dive <= 1 && b.engage <= 1, t.kite],
     [a.poke >= 2 && (b.healing ?? b.sustain) === 0 && b.frontline < 2 && b.engage < 2 && b.mobility <= 1, t.wear],
     [!laning && a.scaling === 'late' && b.scaling === 'early', t.outscale],
+  ];
+  return checks.filter(([met]) => met).map(([, text]) => text);
+}
+
+/** Rasgos más generales: solo para explicar una ventaja que ya está medida. */
+function broadEdges(a: ChampAttrs, b: ChampAttrs): Text[] {
+  const t = EDGE_TEXTS;
+  const checks: Check[] = [
+    [a.cc >= 2 && b.engage >= 2, t.stop],
+    [a.style === 'sustained' && b.frontline >= 2, t.grind],
+    [a.mobility >= 2 && b.style === 'burst', t.dodge],
+    [a.engage >= 2 && b.frontline === 0, t.force],
+    [a.cc >= 2 && b.mobility === 1, t.hold],
   ];
   return checks.filter(([met]) => met).map(([, text]) => text);
 }
@@ -82,12 +94,11 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
   ].filter(({ met }) => met);
 }
 
-/** Escena que explica la pareja; `seen` evita contar dos veces la misma. null: solo encajan escenas ya contadas. */
-function pair(a: ChampAttrs, b: ChampAttrs, good: boolean, seen: Set<unknown>): { id: Scene; text: Scene } | null | undefined {
-  const fits = scenes(a, b, good);
-  const hit = fits.find(({ id }) => !seen.has(id));
+/** Escena que explica la pareja; `seen` evita contar dos veces la misma. */
+function pair(a: ChampAttrs, b: ChampAttrs, good: boolean, seen: Set<unknown>): { id: Scene; text: Scene } | undefined {
+  const hit = scenes(a, b, good).find(({ id }) => !seen.has(id));
   if (hit) seen.add(hit.id);
-  return hit ?? (fits.length > 0 ? null : undefined);
+  return hit;
 }
 
 /** Rival de la escena: el blanco más frágil o quien más se lanza encima. */
@@ -111,15 +122,11 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   const [mine, theirs] = [meta.champions[champ]!.name, meta.champions[f.champ]!.name];
   if (f.kind === 'syn') {
     const scene = pair(me, other, good, seen);
-    if (scene) {
-      return scene.text(mine, theirs, sceneRival(scene.id, good, enemies, meta));
-    }
-    if (scene === null || seen.has(PAIR_UNKNOWN)) return undefined;
-    seen.add(PAIR_UNKNOWN);
-    return PAIR_UNKNOWN;
+    return scene?.text(mine, theirs, sceneRival(scene.id, good, enemies, meta));
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
-  const fits = good ? edges(me, other, laning) : edges(other, me, laning);
+  const [a, b] = good ? [me, other] : [other, me];
+  const fits = [...edges(a, b, laning), ...broadEdges(a, b)];
   const text = fits.find((t) => !seen.has(t)); // la misma frase con otros nombres no enseña nada nuevo
   if (text) seen.add(text);
   return good ? text?.(mine, theirs) : text?.(theirs, mine);
@@ -142,7 +149,7 @@ export function traitReasons(
     if (seen.has(other) || mentions(said, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
     // Un dato contrario que puede ser azar solo lo calla si el otro grupo ya nombra a ese rival.
     const f = against(other);
-    if (f && (mentions(opposite, name(other)) || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
+    if (f && (mentions(opposite, name(other)) || Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
     const them = attrsOf(other, meta, r);
     const laning = r === role && role !== 'JUNGLE';
     const text = (good ? edges(me, them, laning) : edges(them, me, laning)).find((t) => !seen.has(t));
@@ -168,17 +175,12 @@ export function traitReasons(
   return out;
 }
 
-/** "junto a A y contra B" */
-export function pairNames(pairs: AiHit[], meta: Meta, joined: (parts: string[]) => string): string {
-  const names = (ally: boolean) => joined(pairs.filter((h) => (h.relation === 'ally') === ally).map((h) => meta.champions[h.champ]!.name));
-  return AI_WITH(names(true), names(false));
-}
-
+export const LEARNED_MIN = 0.3; // puntos aprendidos por la IA desde los que una pareja ya no es dudosa
 const GAP_MIN = 0.2; // ventaja del mejor en un mismo punto para nombrarla
 export const OFF_ROLE_MIN = 0.3; // lo que tiene que restar jugar fuera del rol para decirlo
 
 /** Qué tenía el mejor que el pick no; null si el pick ya era el mejor o casi. */
-export function gapText({ pick, reference, grade }: PickResult, meta: Meta, joined: (parts: string[]) => string): string | null {
+export function gapText({ pick, reference, grade }: PickResult, meta: Meta): string | null {
   if (!pick || pick.champ === reference.champ) return null;
   const tenth = (n: number) => Math.round(n * 10) / 10;
   const gap = tenth(tenth(reference.value) - tenth(pick.value));
@@ -186,13 +188,9 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta, join
   const name = (champ: ChampId | undefined) => (champ === undefined ? '' : meta.champions[champ]!.name);
   const twin = (c: Candidate, f: Factor) =>
     c.factors.find((x) => x.kind === f.kind && x.role === f.role && x.hit?.rule === f.hit?.rule);
-  const text = (best: Factor | undefined, own: Factor | undefined, named: Set<ChampId | undefined>): string => {
+  const text = (best: Factor | undefined, own: Factor | undefined): string => {
     const f = (best ?? own)!;
     if (f.kind === 'base') return best && best.points < 0 ? GAP_TEXTS.baseLess : GAP_TEXTS.base;
-    if (f.kind === 'ai') {
-      const good = (best?.points ?? 0) > 0; // si no, la distancia es lo que resta el pick
-      return GAP_TEXTS.ai(pairNames(topPairs((good ? best : own)?.ai ?? [], (c) => named.has(c)), meta, joined), good);
-    }
     if (f.kind !== 'rule') return GAP_TEXTS[f.kind as 'lane' | 'vs' | 'syn'](name(f.champ));
     // Si el mejor no aporta en ese punto, la distancia es lo que resta el pick.
     const lost = (best?.points ?? 0) < GAP_MIN / 2 ? own?.hit : undefined;
@@ -208,6 +206,5 @@ export function gapText({ pick, reference, grade }: PickResult, meta: Meta, join
     .filter(({ best, own, more }) => (best ?? own)!.kind !== 'lead' && more >= (off(best ?? own) ? OFF_ROLE_MIN : GAP_MIN))
     .sort((a, b) => off(b.own) - off(a.own) || b.more - a.more)
     .slice(0, 3);
-  const named = new Set(reasons.map(({ best, own }) => (best ?? own)!.champ));
-  return GAP_TEXTS.summary(name(reference.champ), gap, joinList(reasons.map(({ best, own }) => text(best, own, named))), grade === 0 ? 1 / GRADE_SLOPE : null);
+  return GAP_TEXTS.summary(name(reference.champ), gap, joinList(reasons.map(({ best, own }) => text(best, own))), grade === 0 ? 1 / GRADE_SLOPE : null);
 }

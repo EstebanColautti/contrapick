@@ -125,6 +125,12 @@ export const EDGE_TEXTS = {
   kite: (a, b) => `${a} pega de lejos y ${b} tiene que acercarse para pegar: recibe varios golpes antes de dar el primero.`,
   wear: (a, b) => `${a} desgasta de lejos y ${b} tiene poco con que recuperarse: llega a la pelea con menos margen de error.`,
   outscale: (a, b) => `${a} crece con el tiempo y ${b} rinde más al principio: si la partida se alarga, el tiempo juega para ${a}.`,
+  // Más generales: solo explican lo medido, cuando nada de lo anterior lo hace.
+  stop: (a, b) => `${b} aporta sobre todo al entrar, y ${a} tiene control para frenarlo en cuanto lo hace.`,
+  grind: (a, b) => `${a} pega de forma constante, y ${b} aguanta golpes sueltos, pero no una pelea larga sin poder apartarlo.`,
+  dodge: (a, b) => `${a} se mueve lo suficiente para salir del combo de ${b}, que si falla tiene que esperar para volver a intentarlo.`,
+  force: (a, b) => `${a} decide cuándo empieza la pelea, y ${b} aguanta poco si lo pilla mal colocado.`,
+  hold: (a, b) => `${a} tiene control y ${b} pocas salidas: si las gasta antes de tiempo, queda a su alcance.`,
 } satisfies Record<string, Duo>;
 
 // Una jugada imaginada que muestra por qué dos aliados se ayudan o se estorban. v: un rival de este draft.
@@ -155,7 +161,6 @@ export const PAIR_TEXTS = {
 } satisfies Record<string, Scene>;
 export const PAIR_TRAIT = (x: string, good: boolean) => (good ? `Se complementa con ${x}` : `Puede chocar con ${x}`);
 export const SOME_RIVAL = 'un rival';
-export const PAIR_UNKNOWN = 'Lo muestran las partidas, aunque ningún rasgo claro de los dos lo explica.';
 
 /** "A, B y C"; "e" ante sonido i, pero no ante diptongo ("y Hielo"). Si ya hay una "y" dentro, coma antes de la última. */
 export function joinList(items: string[]): string {
@@ -165,18 +170,9 @@ export function joinList(items: string[]): string {
   return `${items.slice(0, -1).join(', ')}${comma} ${/^h?[ií](?![aeou])/i.test(last) ? 'e' : 'y'} ${last}`;
 }
 
-// Lo aprendido por la IA: con quién y contra quién.
-export const AI_WITH = (ally: string, rival: string): string =>
-  [ally && `junto a ${ally}`, rival && `contra ${rival}`].filter(Boolean).join(' y ');
-export const AI_TEXT = (who: string, good: boolean): string => `Rinde ${good ? 'más' : 'menos'} ${who}`;
-export const AI_WHOLE = (good: boolean): string => `El conjunto de los diez campeones ${good ? 'le favorece' : 'lo complica'}`;
-export const AI_WHY = (games: number): string =>
-  `Los puntos los midió la IA en ${games.toLocaleString('es')} partidas: suman sus parejas con los otros nueve campeones.`;
-
 // Qué tenía el mejor que el pick no.
 type GapText = (x: string, d: string) => string;
 export const GAP_TEXTS = {
-  ai: (who: string, good: boolean) => (who ? `${good ? 'rinde más' : 'sufre menos'} ${who}` : 'encaja mejor con el conjunto de los diez campeones'),
   base: 'sí juega este rol',
   baseLess: 'le cuesta menos jugar fuera de su rol',
   summary: (best: string, gap: number, reasons: string, perGrade: number | null) => { // puntos por nota; null si no quedó en 0
