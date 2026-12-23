@@ -44,11 +44,6 @@ export interface AiModel {
   // Los puntos de winrate de una pareja salen de multiplicar los tramos de los dos.
   pairs: Record<string, number[]>;
   signs: number[]; // signo de cada componente de aliados
-  // Solo para explicar los puntos con palabras: rasgos de cada campeón (con su media y desviación) y cuánto de lo
-  // aprendido se debe al rasgo de la fila junto al (ally), contra el (enemy) o en línea contra el (lane) de la columna.
-  traits: string[]; mean: number[]; std: number[];
-  levels: Record<ChampId, number[]>;
-  ally: number[][]; enemy: number[][]; lane: number[][];
 }
 /** Lo que un campeón hace de verdad en partidas. Percentiles entre todos los campeones-rol medidos. */
 export interface Kit {

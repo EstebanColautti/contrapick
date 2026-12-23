@@ -17,7 +17,7 @@ export interface Factor {
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
   hit?: RuleHit;
-  ai?: AiHit[]; // de más a menos peso; vacío si ningún rasgo lo explica
+  ai?: AiHit[]; // las parejas que empujan hacia el resultado, de más a menos
 }
 export interface Candidate {
   champ: ChampId;
