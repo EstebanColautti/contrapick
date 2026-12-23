@@ -4,7 +4,7 @@ import attributes from '../data/attributes.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { joinNames } from './explain';
 import { GRADE_SLOPE } from './config';
-import { gapText, traitReasons, whyOf } from './reasons';
+import { gapText, mentions, traitReasons, whyOf } from './reasons';
 import type { Candidate, Factor, PickResult } from './score';
 
 const IDS: Record<ChampId, string> = { 1: 'Malphite', 2: 'Jinx', 3: 'Ashe', 4: 'Zed', 5: 'Lux' };
@@ -96,6 +96,12 @@ test('a pair that also helps each other is never told as a clash', () => {
   };
   expect(clash('Karthus')).toEqual(['Puede chocar con Karthus']);
   expect(clash('Jinx')).toEqual([]); // sin nadie que aguante, pero Ahri le deja al blanco quieto
+});
+
+test('a name counts only as a whole word', () => {
+  expect(mentions('Rinde más contra Viktor y Viego', 'Vi')).toBe(false);
+  expect(mentions('Rinde más contra Viktor y Vi', 'Vi')).toBe(true);
+  expect(mentions('Vi, Zed y Lux', 'Vi')).toBe(true);
 });
 
 test('the gap names what the best had, and a 0 says how it gets there', () => {

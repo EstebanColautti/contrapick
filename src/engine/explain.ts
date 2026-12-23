@@ -2,7 +2,7 @@ import rawGuides from '../data/guides.json';
 import { AI_TEXT, AI_WHOLE, AI_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
+import { mentions, OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
@@ -97,7 +97,7 @@ function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, ro
 
 /** La pareja que más pesa con alguien que no esté en `avoid`; si no queda nadie, solo el resultado. */
 function aiText(f: Factor, meta: Meta, avoid = ''): string {
-  const hit = f.ai!.find((h) => !avoid.includes(nameOf(meta, h.champ)));
+  const hit = f.ai!.find((h) => !mentions(avoid, nameOf(meta, h.champ)));
   return hit ? AI_TEXT(hit, nameOf(meta, hit.champ), f.points > 0) : AI_WHOLE(f.points > 0);
 }
 
@@ -188,7 +188,7 @@ export function explain(
   const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
   const tipWhen = new Map<Line, Condition>(); // condición de cada línea que viene de un consejo
-  const textOf = (lines: Line[]) => lines.flatMap((l) => l.parts).filter((p) => typeof p === 'string').join('');
+  const textOf = (lines: Line[]) => lines.map((l) => l.parts.filter((p) => typeof p === 'string').join('')).join('\n');
   let own = false; // hay algo propio de este draft, medido o de su guía
   const side = (tips: Tip[], good: boolean, limit: number, other: Line[] = []): Line[] => {
     const met_ = [...tips]
@@ -205,7 +205,7 @@ export function explain(
       const level = hit.rule === 'enemyDive' ? 'dive' : 'poke';
       // La regla también salta con un solo rival fuerte, que la condición no nombra.
       const rivals = met[hit.rule] ?? (enemies ? filled(enemies).filter(([r, c]) => attrsOf(c, meta, r)[level] >= 2).map(([, c]) => c) : []);
-      return rivals.length > 0 && other.some((l) => tipWhen.has(l) && rivals.slice(0, MAX_NAMES).every((c) => textOf([l]).includes(nameOf(meta, c))));
+      return rivals.length > 0 && other.some((l) => tipWhen.has(l) && rivals.slice(0, MAX_NAMES).every((c) => mentions(textOf([l]), nameOf(meta, c))));
     };
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
@@ -286,7 +286,7 @@ export function explain(
     // Si aún falta, lo medido que mueve poco la nota, sin volver a hablar de los mismos campeones.
     if (lines.length >= goal) return;
     const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.raw ?? 0) >= 0.1 && f.points > 0 === good
-      && !textOf([...lines, ...other]).includes(nameOf(meta, f.champ)));
+      && !mentions(textOf([...lines, ...other]), nameOf(meta, f.champ)));
     if (minor) lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor) });
   };
 
