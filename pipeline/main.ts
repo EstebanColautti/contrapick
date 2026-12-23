@@ -13,7 +13,7 @@ import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
 import { fetchRunes } from './runes';
-import { bucketOf, encodeDraft, hasExpired, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
+import { bucketOf, draftOf, encodeDraft, hasExpired, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
 import { backtest, backtestLines, learnedLines } from './backtest';
 
@@ -230,7 +230,7 @@ async function collectGames(
         const b = (fresh[bucketOf(m)] ??= { counts: emptyCounts(), seen: [], drafts: [] });
         addMatch(b.counts, m, cats, finished);
         b.seen.push(id);
-        b.drafts.push(encodeDraft(m));
+        b.drafts.push(encodeDraft(draftOf(m)));
         filed.add(id);
         games++;
         if (m.players) withItems++;

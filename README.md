@@ -18,7 +18,7 @@ The grade rates a draft decision inside the exercise. There are no player profil
 
 ## How it works
 
-- `pipeline/` collects games in GitHub Actions, daily once the real site is on. It uses two Riot API endpoints: league-v4, to find Emerald+ ranked solo/duo players, and match-v5, to read their finished queue 420 games. Each game is reduced to aggregated, anonymous counts, plus anonymous drafts (ten champions, the winner and lane leads at 10 minutes) for model training.
+- `pipeline/` collects games in GitHub Actions, daily once the real site is on. It uses two Riot API endpoints: league-v4, to find Emerald+ ranked solo/duo players, and match-v5, to read their finished queue 420 games. Each game is reduced to aggregated, anonymous counts, plus anonymous drafts (ten champions, the winner, lane leads at 10 minutes, and the length and final gold difference by role) for model training.
 - `src/engine/` grades every candidate from those counts and hand-written champion traits. All of it is pure TypeScript, with no server or AI at runtime.
 - `src/ui/` is a static React site that reads the published JSON.
 

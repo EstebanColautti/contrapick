@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ROLES, type Role } from '../src/shared/types';
 import { emptyCounts, type Counts } from './counts';
-import { bucketOf, emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
+import { ECON_STATS } from './parse';
+import { bucketOf, draftOf, emptyState, encodeDraft, loadState, pruneState, saveState, seenIds, windowCounts, type State } from './state';
 
 const day = (games: number, seen: string[]): { counts: Counts; seen: string[] } => ({
   counts: { ...emptyCounts(), games, champ: { '1|TOP': [games, 1] } },
@@ -207,5 +209,14 @@ describe('encodeDraft', () => {
     expect(encodeDraft({ blue, red, blueWin: true })).toBe('1,2,3,4,5,6,7,8,9,10,1');
     expect(encodeDraft({ blue, red, blueWin: false, lead: { TOP: 3.4, JUNGLE: -2, MIDDLE: 0, BOTTOM: 7, UTILITY: 7 } }))
       .toBe('1,2,3,4,5,6,7,8,9,10,0,3,-2,0,7,7');
+  });
+
+  it('adds how the game ended: minutes and gold difference by role, in hundreds', () => {
+    const lead = { TOP: 1, JUNGLE: 0, MIDDLE: 0, BOTTOM: 0, UTILITY: 0 };
+    const econ = (gold: number) => Object.fromEntries(ROLES.map((r, i) => [r, ECON_STATS.map((k) => (k === 'goldEarned' ? gold + 1000 * i : 7))])) as Record<Role, number[]>;
+    const m = { date: '2026-12-18', patch: '16.24', blue, red, blueWin: true, minutes: 26.6, bans: [], lead };
+    const row = draftOf({ ...m, econ: { blue: econ(11_000), red: { ...econ(9_800), TOP: econ(13_000).TOP } } });
+    expect(encodeDraft(row)).toBe('1,2,3,4,5,6,7,8,9,10,1,1,0,0,0,0,27,-20,12,12,12,12');
+    expect(encodeDraft(draftOf(m))).toBe('1,2,3,4,5,6,7,8,9,10,1,1,0,0,0,0');
   });
 });

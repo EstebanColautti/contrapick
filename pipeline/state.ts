@@ -3,10 +3,10 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { StringDecoder } from 'node:string_decoder';
 import { createGunzip, createGzip } from 'node:zlib';
-import { ROLES, type Meta } from '../src/shared/types';
+import { ROLES, type Meta, type Role } from '../src/shared/types';
 import { bump, comparePatch, mergeCounts, type Counts } from './counts';
 import { emptyLearned, learnCounts, learnDrafts, type Learned } from './learn';
-import { utcDate, type ParsedMatch } from './parse';
+import { ECON_STATS, utcDate, type ParsedMatch } from './parse';
 
 export interface DayState {
   counts: Counts;
@@ -34,20 +34,32 @@ const HEAVY = ['answer', 'build', 'choice'] as const; // casi todo el archivo
 const DAY_MS = 86_400_000;
 
 /** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
-// 10 campeones (azul y rojo por rol), 1 si ganó azul y, si la partida la trae, la ventaja de línea por rol (lead).
-export function encodeDraft({ blue, red, blueWin, lead }: Pick<ParsedMatch, 'blue' | 'red' | 'blueWin' | 'lead'>): string {
+// 10 campeones (azul y rojo por rol), 1 si ganó azul y, si la partida los trae, la ventaja de línea por rol (lead) y cómo terminó.
+export function encodeDraft({ blue, red, blueWin, lead, end }: DraftRow): string {
   const fields = [...ROLES.map((r) => blue[r]), ...ROLES.map((r) => red[r]), blueWin ? 1 : 0];
-  return [...fields, ...(lead ? ROLES.map((r) => Math.round(lead[r])) : [])].join(',');
+  if (lead) fields.push(...ROLES.map((r) => Math.round(lead[r])));
+  if (lead && end) fields.push(Math.round(end.minutes), ...ROLES.map((r) => Math.round(end.gold[r] / 100)));
+  return fields.join(',');
 }
 
-export type DraftRow = Pick<ParsedMatch, 'blue' | 'red' | 'blueWin' | 'lead'>;
+export type DraftRow = Pick<ParsedMatch, 'blue' | 'red' | 'blueWin' | 'lead'> & {
+  end?: { minutes: number; gold: Record<Role, number> }; // oro final, azul menos rojo: una paliza enseña más que una victoria justa
+};
+
+const GOLD = ECON_STATS.indexOf('goldEarned');
+export function draftOf({ blue, red, blueWin, lead, minutes, econ }: ParsedMatch): DraftRow {
+  const gold = econ && Object.fromEntries(ROLES.map((r) => [r, econ.blue[r][GOLD]! - econ.red[r][GOLD]!])) as Record<Role, number>;
+  return { blue, red, blueWin, ...(lead && { lead }), ...(gold && { end: { minutes, gold } }) };
+}
 
 export function decodeDraft(s: string): DraftRow | null {
   const f = s.split(',');
   if (f.length < 11) return null;
   const team = (from: number) => Object.fromEntries(ROLES.map((r, i) => [r, f[from + i]!])) as DraftRow['blue'];
+  const numbers = (from: number, unit = 1) => Object.fromEntries(ROLES.map((r, i) => [r, Number(f[from + i]) * unit])) as Record<Role, number>;
   const row: DraftRow = { blue: team(0), red: team(5), blueWin: f[10] === '1' };
-  if (f.length >= 16) row.lead = Object.fromEntries(ROLES.map((r, i) => [r, Number(f[11 + i])])) as DraftRow['lead'];
+  if (f.length >= 16) row.lead = numbers(11);
+  if (f.length >= 22) row.end = { minutes: Number(f[16]), gold: numbers(17, 100) };
   return row;
 }
 
