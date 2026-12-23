@@ -3,7 +3,9 @@ import rawAttributes from '../data/attributes.json';
 import { ROLES, type ChampAttrs, type ChampId, type Draft, type JungleProfile, type Meta, type Team } from '../shared/types';
 import { NEUTRAL } from './config';
 import { PLAN_TEXTS } from '../i18n/es';
+import { laneMatchup } from './explain';
 import { curveOf, gamePlan, phases, readTeam } from './gameplan';
+import type { Candidate } from './score';
 
 // Atributos propios de la prueba, para no depender de los valores del archivo.
 const attributes = rawAttributes as unknown as Record<string, ChampAttrs>;
@@ -95,6 +97,14 @@ describe('lines', () => {
     expect(texts()).toContain('bad Pide ayuda antes de responder: e2 roba 15 monstruos por partida, y me pierde el duelo');
   });
 
+  test('the jungle duel is not told against the measured matchup', () => {
+    setAttrs({});
+    meta.jungle = { me: jungle(9, 0.8), e2: jungle(15, 1.5), x: jungle(10, 1), y: jungle(10, 1) };
+    const early = (lane: number) => gamePlan(draft, meta, 'me', lane).phases.early.steps.map(({ step }) => step[0]);
+    expect(early(-1)).toContain('Pide ayuda antes de responder');
+    expect(early(1)).not.toContain('Pide ayuda antes de responder');
+  });
+
   test('a split pusher can pressure a side lane', () => {
     setAttrs({ me: { split: 2 } });
     expect(texts()).toContain('good Presiona un costado: me obliga a un rival a responder, y tu equipo pelea contra uno menos');
@@ -122,7 +132,6 @@ describe('lines', () => {
     const d: Draft = { ...draft, playerRole: 'TOP', blue: { ...draft.blue, TOP: null, JUNGLE: 'a1' } };
     const first = (lane: number) => gamePlan(d, meta, 'me', lane).phases.early.steps[0]!.step.join(': ');
     expect(first(1)).toContain('Juega agresivo: El matchup contra e1');
-    expect(first(0.13)).toContain('Juega agresivo: El matchup contra e1'); // igual que las razones, que ya la llaman buena
     expect(first(-1)).toContain('Ten paciencia: El matchup contra e1');
     expect(first(0)).toContain('contra e1 es pareja');
   });
@@ -143,13 +152,15 @@ describe('lines', () => {
     }
   });
 
-  test('a matchup that may be chance does not give orders', () => {
-    setAttrs({});
-    const d: Draft = { ...draft, playerRole: 'TOP', blue: { ...draft.blue, TOP: null, JUNGLE: 'a1' } };
+  test('the plan calls the lane what the explanation calls it: by its points, and even if it may be chance', () => {
     const few = { ...meta, K: { base: 1, lane: 100, vs: 1, syn: 1 }, games_in_role: { TOP: {} } } as unknown as Meta; // error: 5 puntos
-    const first = (lane: number) => gamePlan(d, few, 'me', lane).phases.early.steps[0]!.step.join(': ');
-    expect(first(2)).toContain('es pareja');
-    expect(first(3)).toContain('Juega agresivo');
+    const lane = (raw: number, points: number, learned?: number) =>
+      laneMatchup({ champ: 'me', factors: [{ kind: 'lane', champ: 'e1', role: 'TOP', raw, points, learned }] } as unknown as Candidate, 'TOP', few);
+    expect(lane(2, 1.25)).toBe(0);
+    expect(lane(3, 1.9)).toBe(1.9);
+    expect(lane(-1, 0.6, 1.2)).toBe(0.6); // lo aprendido pesa más que lo medido
+    expect(lane(3, 0.1, -1.8)).toBe(0);
+    expect(laneMatchup({ champ: 'me', factors: [] } as unknown as Candidate, 'TOP', few)).toBe(0);
   });
 
   test('early allies and the pick are named in a single list', () => {

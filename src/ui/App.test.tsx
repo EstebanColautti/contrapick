@@ -625,7 +625,10 @@ test('custom mode: typing a name and Enter fills each place and clears the searc
   fireEvent.click(screen.getByRole('button', { name: UI.nav.custom }));
   await advance(0);
   const search = screen.getByRole<HTMLInputElement>('searchbox', { name: UI.search });
-  fireEvent.keyDown(search, { key: 'Enter' }); // sin texto no elige
+  for (const blank of ['', ' ', '.']) { // sin letras no elige
+    fireEvent.change(search, { target: { value: blank } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+  }
   expect(screen.getByText(UI.custom.left(19))).toBeTruthy();
   for (const n of [3, 4]) {
     fireEvent.change(search, { target: { value: `campeon ${n}` } });

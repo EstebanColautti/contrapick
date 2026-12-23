@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { buildTips, type BuildTip } from '../engine/build';
 import { metConditions } from '../engine/conditions';
-import { explain, explainRanking, guideOf, pickLimits, type Explanation } from '../engine/explain';
+import { explain, explainRanking, guideOf, laneMatchup, pickLimits, type Explanation } from '../engine/explain';
 import { gapOf, type Gap } from '../engine/reasons';
 import { runeAdvice, type RuneAdvice } from '../engine/runes';
 import { filled, gradeOf, gradePick, type Candidate, type PickResult, type Ranking } from '../engine/score';
@@ -75,10 +75,6 @@ function GradeMeter({ grade }: { grade: number }) {
   );
 }
 
-const rawOf = (c: Candidate, kind: 'lane' | 'lead'): number | undefined => {
-  const f = c.factors.find((x) => x.kind === kind);
-  return kind === 'lane' && f && (f.raw ?? 0) * f.points < 0 ? undefined : f?.raw; // el plan no dice de la línea lo contrario que la explicación
-};
 const tier = (grade: number): string => (grade >= 3.5 ? 'high' : grade >= 2 ? 'mid' : 'low');
 
 function PoolVerdict({ result, meta, role }: { result: PickResult; meta: Meta; role: Role }) {
@@ -308,7 +304,7 @@ export function Result({ headingRef, meta, draft, ranking, runes, champ, pool, o
               <ItemTips tips={explained.tips} meta={meta} champ={pick!.champ} />
             </>
           )}
-          {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={rawOf(pick, 'lane')} lead={rawOf(pick, 'lead')} />}
+          {pick && <GamePlanView draft={draft} meta={meta} champ={pick.champ} lane={laneMatchup(pick, draft.playerRole, meta)} lead={pick.factors.find((f) => f.kind === 'lead')?.raw} />}
           {pick && <JungleDuel draft={draft} meta={meta} champ={pick.champ} />}
         </section>
 

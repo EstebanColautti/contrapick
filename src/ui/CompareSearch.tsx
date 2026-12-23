@@ -3,7 +3,7 @@ import type { Ranking } from '../engine/score';
 import { UI } from '../i18n/es';
 import type { ChampId, Meta } from '../shared/types';
 import { ChampImage } from './ChampImage';
-import { matches, matchRank } from './champions';
+import { isBlank, matches, matchRank } from './champions';
 
 const MAX = 6;
 
@@ -15,7 +15,7 @@ export function CompareSearch({ meta, ranking, exclude, onSelect }: {
   const [open, setOpen] = useState(false); // al salir se cierra la lista, pero lo escrito se conserva
   const list = useId();
   const inRole = new Set(ranking.eligible.map((c) => c.champ));
-  const typed = open && query.trim() !== '';
+  const typed = open && !isBlank(query);
   const found = typed
     ? [...ranking.all.keys()].filter((c) => c !== exclude && matches(meta, c, query))
       .sort((a, b) => matchRank(meta, b, query) - matchRank(meta, a, query)).slice(0, MAX)

@@ -31,11 +31,11 @@ export const STAT_TEXTS: Record<'lane' | 'vs' | 'syn', { good: StatText; bad: St
   },
 };
 
-// Ventaja a los 10 minutos: súbditos de línea (top y mid), del dúo (ADC y soporte) o monstruos de jungla.
+// Ventaja a los 10 minutos: súbditos de línea (top y mid), del dúo (ADC y soporte) o farm de la jungla.
 // `n` es un entero de 4 o más, así que el plural siempre aplica.
 export const LEAD_TEXTS = (role: Role, ahead: boolean, n: number, who: string): string => {
   const more = ahead ? `${n} súbditos de ventaja sobre` : `${n} súbditos menos que`;
-  if (role === 'JUNGLE') return `Suele llegar a los 10 minutos con ${n} monstruos de jungla ${ahead ? 'más' : 'menos'} que ${who}.`;
+  if (role === 'JUNGLE') return `Suele llegar a los 10 minutos con ${n} de farm ${ahead ? 'más' : 'menos'} que ${who}.`;
   if (role === 'BOTTOM' || role === 'UTILITY') return `Su línea suele llegar a los 10 minutos con ${more} la línea con ${who}.`;
   return `Suele llegar a los 10 minutos con ${more} ${who}.`;
 };
@@ -43,7 +43,7 @@ export const LEAD_TEXTS = (role: Role, ahead: boolean, n: number, who: string): 
 // Por qué pesa el rival de línea cuando ningún rasgo lo explica: lo que muestra la ventaja a los 10 minutos.
 export const LANE_WHY = (role: Role, good: boolean, ahead: boolean, n: number): string => {
   const who = role === 'BOTTOM' || role === 'UTILITY' ? 'su línea suele' : 'suele';
-  const lead = `A los 10 minutos ${who} ir ${n} ${role === 'JUNGLE' ? 'monstruos de jungla' : 'súbditos'} por ${ahead ? 'delante' : 'detrás'}`;
+  const lead = `A los 10 minutos ${who} ir ${n} ${role === 'JUNGLE' ? 'de farm' : 'súbditos'} por ${ahead ? 'delante' : 'detrás'}`;
   if (good === ahead) return `${lead}: la diferencia se hace pronto.`;
   return good ? `${lead}, y aun así gana más: su ventaja sale de las peleas.` : `${lead}, y aun así gana menos: en las peleas pierde esa ventaja.`;
 };
@@ -75,7 +75,7 @@ export const RULE_TITLES: Record<RuleId, (good: boolean, d: string) => string> =
 // `x`: a quién protege. `hybrid`: el candidato pega físico y mágico a la vez.
 export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boolean; who: string; hybrid?: boolean; via?: 'true' | 'percent' }) => string> = {
   dmgBalance: ({ d, fixes, who, hybrid }) => (fixes
-    ? `${who ? `${who} pegan ${d}` : `Tu equipo pegaba sobre todo ${d}`}${hybrid ? ', y su daño mixto lo compensa' : ''}.`
+    ? `${who ? `${who} pegan ${d}` : `Tu equipo pegaba sobre todo ${d}`}${hybrid ? ', y tu daño mixto lo compensa' : ''}.`
     : who ? `Con ${who}, casi todo el daño queda ${d}.` : `Casi todo el daño del equipo queda ${d}.`),
   frontline: ({ fixes, who }) => (fixes
     ? `Es la primera línea que le faltaba a${who ? ` ${who}` : 'l equipo'}.`
@@ -350,7 +350,7 @@ export const SAMPLE_TEXT = 'Muestra baja: pocos datos de este campeón en este r
 export const NEUTRAL_TEXT = 'Pick neutro: ningún factor pesa mucho a favor ni en contra';
 
 export const JUNGLE_TEXTS: Record<JungleStat, { name: string; detail: string }> = {
-  clear: { name: 'Clear', detail: 'súbditos de jungla al minuto 10' },
+  clear: { name: 'Clear', detail: 'farm de la jungla al minuto 10' },
   ganks: { name: 'Gankeo', detail: 'asesinatos tempranos a otras líneas' },
   duels: { name: 'Pelea', detail: 'asesinatos en solitario' },
   presence: { name: 'Presencia', detail: 'participación en asesinatos' },

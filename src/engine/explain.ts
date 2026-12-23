@@ -36,13 +36,24 @@ export interface Limits {
 }
 
 export const EXPLAIN_MIN = 0.3; // |points| mínimo para mencionar un factor
+const PICK_MIN = 0.15; // en la explicación completa del pick
 const DECISIVE = 0.5; // |points| desde el que un factor le gana el lugar a un consejo en el pick
+/** Una diferencia chica, medida con pocas partidas, se cuenta como leve. */
+const isSlightPair = (f: Factor, champ: ChampId, role: Role, meta: Meta): boolean => f.champ !== undefined && f.role !== undefined
+  && Math.abs(f.learned ?? 0) < LEARNED_MIN && !isClear(f.raw ?? 0, f.kind as 'lane' | 'vs' | 'syn', [role, champ], [f.role, f.champ], meta);
+
+/** Puntos del rival de línea si la explicación lo llama bueno o malo; 0 si es pareja o leve. */
+export function laneMatchup({ champ, factors }: Candidate, role: Role, meta: Meta): number {
+  const f = factors.find((x) => x.kind === 'lane');
+  return !f || Math.abs(f.points) < PICK_MIN || isSlightPair(f, champ, role, meta) ? 0 : f.points;
+}
+
 export const LEAD_MIN = 4; // súbditos de ventaja que vale la pena nombrar
 /** Con nota baja se explica sobre todo lo que restó, también lo mediano. */
 export const pickLimits = (grade: number): Limits =>
   (grade < 2.5
-    ? { pros: 3, cons: 4, min: 0.15, why: true, fill: [2, 4] }
-    : { pros: 4, cons: 3, min: 0.15, why: true, fill: [4, 2] });
+    ? { pros: 3, cons: 4, min: PICK_MIN, why: true, fill: [2, 4] }
+    : { pros: 4, cons: 3, min: PICK_MIN, why: true, fill: [4, 2] });
 export const ROW_LIMITS: Limits = { pros: 2, cons: 1 };
 const MAX_NAMES = 3;
 
@@ -175,9 +186,7 @@ export function explain(
   const relevant = tellable.filter(isBig);
   const ruleWhy = (f: Factor) => RULE_WHY[f.hit!.rule](f.points > 0, f.hit!.dmg ?? '', ruleNames(f.hit!, meta, met));
 
-  // Una diferencia chica, medida con pocas partidas, se cuenta como leve.
-  const isSlight = (f: Factor) => role !== undefined && f.champ !== undefined && f.role !== undefined
-    && Math.abs(f.learned ?? 0) < LEARNED_MIN && !isClear(f.raw ?? 0, f.kind as 'lane' | 'vs' | 'syn', [role, candidate.champ], [f.role, f.champ], meta);
+  const isSlight = (f: Factor) => role !== undefined && isSlightPair(f, candidate.champ, role, meta);
 
   // Una condición con consejo a favor y en contra (p. ej. contra rango) solo la decide el factor medido.
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));

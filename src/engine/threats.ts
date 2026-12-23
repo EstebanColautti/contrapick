@@ -83,11 +83,16 @@ const FULL_RATE = 0.25; // armarlo en 1 de cada 4 partidas ya es saber armarlo c
 export const usual = (rate = 0) => Math.min(1, rate / FULL_RATE);
 
 /** Lo mismo en números, para la nota. */
+/** Si su kit cura o escuda a otros, no solo a sí mismo. */
+const aids = (champ: ChampId, meta: Meta, effect: Effect): boolean => KITS[effect][idOf(champ, meta)]?.[1] === 'team';
+
 export function itemAttrs(champ: ChampId, role: Role, meta: Meta) {
   return {
     healing: levelOf(sourcesOf(champ, role, meta, 'heal')),
     attackHealing: attackHealing(champ, role, meta),
     shielding: levelOf(sourcesOf(champ, role, meta, 'shield')),
+    healsAllies: aids(champ, meta, 'heal'),
+    shieldsAllies: aids(champ, meta, 'shield'),
     cutsHeal: usual(answerTo(champ, role, meta, 'antiHeal')?.rate),
     cutsShields: usual(answerTo(champ, role, meta, 'shieldBreak')?.rate),
     thorns: usual(thornsOf(champ, role, meta)?.rate),

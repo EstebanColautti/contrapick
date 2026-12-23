@@ -1,6 +1,6 @@
 import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SAME_REASON, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
-import { heals } from './conditions';
+import { heals, shields } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { attacks, trickOf, withAbilities, type Trick } from './kits';
 import { isCarry } from './rules';
@@ -67,7 +67,7 @@ function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boole
   const duelist = !b.ranged && b.style === 'sustained' && b.frontline <= 1;
   const checks: Check[] = [
     [a.cc >= 2 && b.mobility === 0, t.lock],
-    [a.cc >= 2 && b.engage >= 2, t.stop],
+    [a.cc >= 2 && charges(b), t.stop],
     [a.style === 'sustained' && b.frontline >= 2, t.grind],
     [a.mobility >= 2 && b.style === 'burst', t.evade],
     [a.engage >= 2 && b.frontline === 0, t.force],
@@ -100,7 +100,7 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
   const oneWay = (x: ChampAttrs, y: ChampAttrs): SceneCheck[] => (good ? [
     [x.engage >= 2 && x.cc >= 2 && y.engage < 2 && damage(y) && (y.style === 'burst' || y.ranged), t.setup],
     [x.peel >= 2 && isCarry(y), t.guard],
-    [x.shields >= 2 && y.dive >= 2, t.escort],
+    [shields(x) && y.dive >= 2, t.escort],
     [x.frontline >= 2 && y.ranged && y.frontline === 0 && damage(y), t.wall],
   ] : [
     [x.dive >= 2 && x.peel === 0 && isCarry(y), t.leave],
@@ -141,7 +141,7 @@ const flip = (text: Scene): Scene => (x, y, v, k) => text(y, x, v, k);
 /** Escenas más generales: solo para explicar una buena pareja que ya está medida. */
 function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
   const { dive, chain, mend, behind } = PAIR_TEXTS;
-  const cares = (x: ChampAttrs) => x.style === 'utility' && ((x.healing ?? x.sustain) >= 2 || x.shields >= 2);
+  const cares = (x: ChampAttrs) => x.style === 'utility' && ((heals(x) && x.healsAllies === true) || shields(x));
   const mends = (x: ChampAttrs, y: ChampAttrs) => cares(x) && y.style !== 'utility' && y.frontline <= 1;
   const backs = (x: ChampAttrs, y: ChampAttrs) => x.frontline >= 2 && cares(y) && y.ranged;
   return [
