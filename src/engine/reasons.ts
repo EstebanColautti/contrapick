@@ -6,6 +6,10 @@ import { GRADE_SLOPE } from './config';
 import { isCarry } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor, type PickResult } from './score';
 
+/** Si el texto nombra al campeón: la palabra completa, porque "Vi" está dentro de "Viktor". */
+export const mentions = (text: string, name: string): boolean =>
+  text.split(name).some((before, i, all) => i < all.length - 1 && !/\p{L}$/u.test(before) && !/^\p{L}/u.test(all[i + 1]!));
+
 type Text = (a: string, b: string) => string;
 type Check = [boolean, Text];
 
@@ -135,10 +139,10 @@ export function traitReasons(
   const against = (other: ChampId) => factors.find((f) => f.champ === other && f.kind !== 'lead' && f.points !== 0 && f.points > 0 !== good);
   const out: { text: string; why?: string }[] = [];
   for (const [r, other] of filled(enemies)) {
-    if (seen.has(other) || said.includes(name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
+    if (seen.has(other) || mentions(said, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
     // Un dato contrario que puede ser azar solo lo calla si el otro grupo ya nombra a ese rival.
     const f = against(other);
-    if (f && (opposite.includes(name(other)) || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
+    if (f && (mentions(opposite, name(other)) || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
     const them = attrsOf(other, meta, r);
     const laning = r === role && role !== 'JUNGLE';
     const text = (good ? edges(me, them, laning) : edges(them, me, laning)).find((t) => !seen.has(t));
@@ -149,7 +153,7 @@ export function traitReasons(
   }
   // Casi toda pareja admite escenas en los dos sentidos: primero las de uno solo, y en contra únicamente esas.
   const pairs = filled(allies)
-    .filter(([r, other]) => other !== champ && r !== role && !against(other) && !(said + opposite).includes(name(other)))
+    .filter(([r, other]) => other !== champ && r !== role && !against(other) && !mentions(`${said}\n${opposite}`, name(other)))
     .map(([r, other]) => ({ other, them: attrsOf(other, meta, r) }))
     .map((p) => ({ ...p, oneSided: scenes(me, p.them, !good).length === 0 }))
     .filter((p) => good || p.oneSided)
