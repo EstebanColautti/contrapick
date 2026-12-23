@@ -63,8 +63,11 @@ describe('counts', () => {
     expect(c.team['122|TOP|dragon']).toEqual([2, 2, 0]);
     expect(c.page['122|TOP|1-2-3-4-5-6']).toEqual([2, 0]);
     expect(c.shard['122|TOP|7-8-9']).toEqual([2, 0]);
+    expect(c.choice['122|TOP|266|4-12']).toEqual([2, 0]);
+    expect(c.choice['266|TOP|122|6']).toEqual([2, 2]);
+    expect(Object.keys(c.choice)).toHaveLength(10 * 7); // seis runas y los hechizos, solo contra el rival de su rol
     const old: Partial<typeof c> = emptyCounts();
-    for (const k of ['page', 'shard', 'build', 'econ', 'objective', 'team'] as const) delete old[k];
+    for (const k of ['choice', 'page', 'shard', 'build', 'econ', 'objective', 'team'] as const) delete old[k];
     expect(mergeCounts([c, old as typeof c])).toEqual(c);
   });
 

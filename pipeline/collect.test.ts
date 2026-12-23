@@ -52,7 +52,7 @@ describe('collect', () => {
     const oc1 = s.requests.filter((x) => x.startsWith(host('oc1')));
     expect(oc1).toHaveLength(11);
     expect(oc1).toContain(`${host('oc1')}/lol/league/v4/masterleagues/by-queue/RANKED_SOLO_5x5`);
-    expect(oc1).toContain(`${host('oc1')}/lol/league/v4/entries/RANKED_SOLO_5x5/EMERALD/IV?page=1`);
+    expect(oc1.filter((x) => /\/EMERALD\/IV\?page=([1-9]|1[0-6])$/.test(x))).toHaveLength(1);
     expect(s.requests).toContain(
       `${host('sea')}/lol/match/v5/matches/by-puuid/p1/ids?queue=420&startTime=100&endTime=200&count=100`,
     );
@@ -179,7 +179,7 @@ describe('collect', () => {
     });
     await s.run();
     expect(s.requests.filter((x) => x.startsWith(host('oc1')))).toHaveLength(4);
-    expect(s.requests.filter((x) => x.startsWith(host('sg2')))).toHaveLength(11);
+    expect(new Set(s.requests.filter((x) => x.startsWith(host('sg2'))).map((x) => x.replace(/page=\d+/, '')))).toHaveProperty('size', 11);
     expect(s.matches).toHaveLength(1);
   });
 
@@ -225,6 +225,47 @@ describe('collect', () => {
     expect(await order(1)).toEqual(a);
     expect(await order(2)).not.toEqual(a);
     expect([...a].sort()).toEqual(many(30, 'p').sort());
+  });
+
+  it('a page past the end falls back to an earlier one', async () => {
+    const s = setup({ seeds: (_h, path) => (/page=1$/.test(path) ? [{ puuid: path }] : []) });
+    await s.run();
+    const pages = (h: string) => s.requests.filter((x) => x.startsWith(host(h)) && x.includes('/DIAMOND/II?')).map((x) => Number(x.split('=')[1]));
+    const asked = ['oc1', 'sg2', 'tw2', 'vn2'].map(pages);
+    for (const p of asked) expect(p).toEqual(p.map((_, i) => p[0]! >> i));
+    expect(asked.every((p) => p.at(-1) === 1)).toBe(true);
+    expect(asked.some((p) => p.length > 1)).toBe(true);
+  });
+
+  it('asks first the players who play more, and never the inactive', async () => {
+    const asked: string[] = [];
+    const s = setup({
+      seeds: (_h, path) => (path.includes('challenger')
+        ? many(200, 'p').map((puuid, i) => ({ puuid, wins: i < 100 ? 400 : 5, losses: i < 100 ? 400 : 5, inactive: i === 0 }))
+        : []),
+      ids: (_h, p) => (asked.push(p), []),
+    });
+    await s.run();
+    expect(asked).toHaveLength(199);
+    expect(asked).not.toContain('p0');
+    expect(asked.slice(0, 90).filter((p) => Number(p.slice(1)) < 100).length).toBeGreaterThan(80);
+  });
+
+  it('gives more turns to the tier with more new games per request', async () => {
+    const asked = { d: 0, m: 0 };
+    let n = 0;
+    const s = setup({
+      seeds: (h, path) => many(400, `${h}-${path}`).map((puuid) => ({ puuid: `${/DIAMOND/.test(path) ? 'd' : /EMERALD/.test(path) ? 'e' : 'm'}${puuid.replace(/\W/g, '')}` })),
+      ids: (_h, p) => {
+        if (p.startsWith('d')) asked.d++;
+        else if (p.startsWith('m')) asked.m++;
+        return p.startsWith('m') ? ['old'] : many(10, p);
+      },
+      match: () => (++n > 3000 ? new DeadlineError('x') : structuredClone(fixture)),
+    }, { seen: new Set(['old']) });
+    await s.run();
+    expect(asked.d).toBeGreaterThan(3 * asked.m);
+    expect(asked.m).toBeGreaterThan(0); // no se abandona ninguna
   });
 
   it('never throws, even if onMatch does', async () => {

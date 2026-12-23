@@ -20,6 +20,7 @@ export interface Counts {
   // Para modos futuros; no entran en la nota. Faltan en estados anteriores al 2026-12-22.
   page: Record<string, WL>; // `${a}|${role}|${página de runas}`
   shard: Record<string, WL>; // `${a}|${role}|${fragmentos}`
+  choice: Record<string, WL>; // `${a}|${role}|${b}|${runa o hechizos}`, b = rival del mismo rol; falta antes del 2026-12-23
   build: Record<string, WL>; // `${a}|${role}|${ítems terminados}`, de menor a mayor id y al menos BUILD_MIN_ITEMS
   econ: Record<string, number[]>; // `${a}|${role}`: partidas, victorias, minutos y la suma de cada ECON_STATS
   objective: Record<string, WL>; // `${objetivo}|${cuántos hizo el equipo}` y `${objetivo}|first`
@@ -28,7 +29,7 @@ export interface Counts {
 }
 
 export function emptyCounts(): Counts {
-  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {}, phase: {}, rune: {}, spell: {}, page: {}, shard: {}, build: {}, econ: {}, objective: {}, team: {} };
+  return { games: 0, patch: '', champ: {}, lane: {}, vs: {}, syn: {}, ban: {}, jungle: {}, perf: {}, item: {}, answer: {}, phase: {}, rune: {}, spell: {}, page: {}, shard: {}, choice: {}, build: {}, econ: {}, objective: {}, team: {} };
 }
 
 export function comparePatch(a: string, b: string): number {
@@ -116,6 +117,8 @@ export function addMatch(c: Counts, m: Omit<ParsedMatch, 'date'>, cats: Record<s
         const { runes, spells, page, shards } = m.setup[side][r];
         bump(c.rune, `${m[side][r]}|${r}|${runes}`, 1, w);
         bump(c.spell, `${m[side][r]}|${r}|${spells}`, 1, w);
+        const rival = m[side === 'blue' ? 'red' : 'blue'][r];
+        for (const what of [spells.replace('|', '-'), ...(page?.split('-') ?? [])]) bump(c.choice, `${m[side][r]}|${r}|${rival}|${what}`, 1, w);
         if (page) bump(c.page, `${m[side][r]}|${r}|${page}`, 1, w);
         if (shards) bump(c.shard, `${m[side][r]}|${r}|${shards}`, 1, w);
       }
@@ -149,7 +152,7 @@ export function mergeCounts(list: Counts[]): Counts {
   for (const c of list) {
     out.games += c.games;
     if (c.patch !== '' && (out.patch === '' || comparePatch(c.patch, out.patch) > 0)) out.patch = c.patch;
-    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer', 'phase', 'rune', 'spell', 'page', 'shard', 'build', 'objective'] as const) {
+    for (const k of ['champ', 'lane', 'vs', 'syn', 'item', 'answer', 'phase', 'rune', 'spell', 'page', 'shard', 'choice', 'build', 'objective'] as const) {
       for (const [key, [g, w]] of Object.entries(c[k] ?? {})) bump(out[k], key, g, w); // de item en adelante faltan en estados viejos
     }
     for (const [id, v] of Object.entries(c.jungle ?? {})) addTo(out.jungle, id, v); // falta en estados viejos

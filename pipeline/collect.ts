@@ -9,14 +9,17 @@ export const MAX_NEW_PER_PLAYER = 10; // por corrida: que nadie muy activo pese 
 
 const QUEUE = 'RANKED_SOLO_5x5';
 export const CHALLENGER_PATH = `/lol/league/v4/challengerleagues/by-queue/${QUEUE}`;
+const APEX = ['CHALLENGER', 'GRANDMASTER', 'MASTER'];
 const SEED_PATHS: [tier: string, path: string][] = [
   ['CHALLENGER', CHALLENGER_PATH],
   ['GRANDMASTER', `/lol/league/v4/grandmasterleagues/by-queue/${QUEUE}`],
   ['MASTER', `/lol/league/v4/masterleagues/by-queue/${QUEUE}`],
   ...['EMERALD', 'DIAMOND'].flatMap((tier) =>
-    ['I', 'II', 'III', 'IV'].map((division): [string, string] => [tier, `/lol/league/v4/entries/${QUEUE}/${tier}/${division}?page=1`]),
+    ['I', 'II', 'III', 'IV'].map((division): [string, string] => [tier, `/lol/league/v4/entries/${QUEUE}/${tier}/${division}?page=`]),
   ),
 ];
+// De Diamante y Esmeralda se pide una página al azar entre estas; si la región no llega, la mitad, hasta la 1.
+const MAX_PAGE = 16;
 
 export interface CollectOptions {
   client: Pick<RiotClient, 'get'>;
@@ -37,7 +40,8 @@ export interface CollectResult {
   aborted: null | 'auth' | 'deadline';
 }
 
-type Entry = { puuid?: unknown };
+type Entry = { puuid?: unknown; wins?: unknown; losses?: unknown; inactive?: unknown };
+type Seed = [puuid: string, tier: string];
 interface Yield { ids: number; details: number; seen: number; games: number }
 class Stop extends Error {}
 
@@ -61,15 +65,25 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
     }
   };
 
-  const seedPlayers = async (cluster: Cluster): Promise<[puuid: string, tier: string][]> => {
-    const tiers = new Map<string, string>(); // por puuid
+  // Maestro y superiores, Diamante y Esmeralda, cada uno en orden al azar según cuánto juega cada quien:
+  // así cada partida tiene la misma probabilidad de salir, y no la del jugador que casi no juega.
+  const seedPlayers = async (cluster: Cluster, rng: () => number): Promise<Seed[][]> => {
+    const players = new Map<string, { tier: string; order: number }>(); // por puuid
     for (const platform of PLATFORMS[cluster]) {
       let failures = 0;
       for (const [tier, path] of SEED_PATHS) {
         try {
-          const data = await request<Entry[] | { entries?: Entry[] }>(platform, path);
-          const entries = Array.isArray(data) ? data : (data?.entries ?? []);
-          for (const { puuid } of entries) if (typeof puuid === 'string') tiers.set(puuid, tier);
+          let entries: Entry[] = [];
+          const paged = path.endsWith('=');
+          for (let page = paged ? 1 + Math.floor(rng() * MAX_PAGE) : 1; page >= 1 && entries.length === 0; page = paged ? page >> 1 : 0) {
+            const data = await request<Entry[] | { entries?: Entry[] }>(platform, paged ? path + page : path);
+            entries = Array.isArray(data) ? data : (data?.entries ?? []);
+          }
+          for (const { puuid, wins, losses, inactive } of entries) {
+            if (typeof puuid !== 'string' || inactive === true) continue;
+            const games = Number(wins) + Number(losses);
+            players.set(puuid, { tier, order: Math.log(1 - rng()) / (games > 0 ? games : 1) });
+          }
         } catch (e) {
           if (e instanceof Stop) throw e;
           log(`Semillas de ${platform}: ${message(e)}`);
@@ -77,7 +91,8 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         }
       }
     }
-    return shuffle([...tiers], mulberry32(o.seed));
+    const sorted = [...players].sort(([, a], [, b]) => b.order - a.order).map(([puuid, { tier }]): Seed => [puuid, tier]);
+    return [APEX, ['DIAMOND'], ['EMERALD']].map((tiers) => sorted.filter(([, tier]) => tiers.includes(tier)));
   };
 
   const runCluster = async (cluster: Cluster, yields: Record<string, Yield>): Promise<void> => {
@@ -95,8 +110,17 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
       }
     };
 
-    for (const [puuid, tier] of await seedPlayers(cluster)) {
+    const rng = mulberry32(o.seed);
+    const queues = (await seedPlayers(cluster, rng)).map((players) => ({ players, at: 0, asked: 10, games: 5 }));
+    for (;;) {
+      // Más turnos para la liga que da más partidas nuevas por pedido: las más vistas se van agotando.
+      const open = queues.filter((q) => q.at < q.players.length);
+      if (open.length === 0) return;
+      let turn = rng() * open.reduce((s, q) => s + q.games / q.asked, 0);
+      const queue = open.find((q) => (turn -= q.games / q.asked) < 0) ?? open.at(-1)!;
+      const [puuid, tier] = queue.players[queue.at++]!;
       const y = (yields[tier] ??= { ids: 0, details: 0, seen: 0, games: 0 });
+      queue.asked++;
       const ids = await attempt<string[]>(
         'ids',
         `/lol/match/v5/matches/by-puuid/${puuid}/ids?queue=420&startTime=${o.since}&endTime=${o.until}&count=100`,
@@ -111,6 +135,7 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         if (asked++ >= MAX_NEW_PER_PLAYER) break;
         const dto = await attempt<unknown>('detail', `/lol/match/v5/matches/${id}`);
         y.details++;
+        queue.asked++;
         if (dto === undefined) continue;
         if (dto === null) {
           result.skipped++;
@@ -121,6 +146,7 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         const m = parseMatch(dto);
         if (!m) continue;
         y.games++;
+        queue.games++;
         o.onMatch(id, m);
       }
     }
@@ -141,11 +167,3 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-function shuffle<T>(list: T[], rng: () => number): T[] {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [list[i], list[j]] = [list[j]!, list[i]!];
-  }
-  return list;
-}
