@@ -150,7 +150,7 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
       if (other.invade >= often) {
         // Los asesinatos en solitario son de cualquier partida: si el matchup medido dice lo contrario, no se afirma quién gana.
         if (lane === 0 || lane > 0 === wins) add('early', wins ? 'good' : 'bad', (wins ? T.holdsInvade : T.losesInvade)(name(rival), fmt(other.invade), c));
-      } else if (own.invade >= often) add('early', 'good', T.invades(c, fmt(own.invade), name(rival), fmt(other.invade)));
+      } else if (own.invade >= often && lane >= 0) add('early', 'good', T.invades(c, fmt(own.invade), name(rival), fmt(other.invade)));
     }
     // La línea más fácil de gankear: un rival sin escape y un aliado que lo sujete.
     const lanes = (['TOP', 'MIDDLE', 'BOTTOM'] as const).flatMap((r) => {
@@ -161,7 +161,8 @@ export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lea
     }).sort((x, y) => y.ease - x.ease);
     if (lanes[0]) add('early', 'good', T.gank(T.lanes[lanes[0].r], name(lanes[0].a), name(lanes[0].b)));
     const strong = allySlots.filter(([r, x]) => r !== 'JUNGLE' && r !== 'UTILITY' && prio(attrs(x, r))).map(([, x]) => x);
-    if (strong.length >= 2) add('early', 'good', T.junglePrio(names(strong)));
+    // Con las líneas ganadas pero el duelo perdido, la prioridad sirve para los objetivos y no para invadir.
+    if (strong.length >= 2) add('early', 'good', rival && lane < 0 ? T.junglePrioHard(names(strong), name(rival)) : T.junglePrio(names(strong)));
     else if (strong.length === 0) add('early', 'bad', T.jungleNoPrio);
   } else if (rival) {
     const advice = role === 'UTILITY' ? T.duo : T.lane;

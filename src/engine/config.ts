@@ -30,8 +30,9 @@ export const DAMAGE_WEIGHT: Partial<Record<Role, number>> = { UTILITY: 0.5 };
 // pasan de 3,5.
 export const GRADE_SLOPE = 0.7;
 // Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. En partidas posteriores a los
-// datos, quienes jugaron con 4,5 o más ganaron 4,3 ± 1,9 puntos más que ese campeón de costumbre (660 jugadores). Lo alcanza
-// el mejor de ~1 de cada 4 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
+// datos, quienes jugaron con 4,5 o más ganaron 4,3 ± 1,9 puntos más que ese campeón de costumbre (660 jugadores) y, en otra
+// tanda, 5,1 ± 1,1 (1907). Lo alcanza el mejor de ~3 de cada 10 drafts. Por debajo, el tope del draft baja CEILING_SLOPE
+// notas por punto.
 // Con más datos o reglas más fuertes los encajes se separan más: volver a medir los tres.
 export const PERFECT_FIT = 4.5;
 export const CEILING_SLOPE = 0.5;

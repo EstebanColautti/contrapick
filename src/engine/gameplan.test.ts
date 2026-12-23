@@ -105,6 +105,15 @@ describe('lines', () => {
     expect(early(1)).not.toContain('Pide ayuda antes de responder');
   });
 
+  test('a lost duel turns the advice to invade into fighting for objectives', () => {
+    setAttrs(some(['a1', 'a2'], { waveclear: 2 }));
+    meta.jungle = { me: jungle(15, 1), e2: jungle(10, 1), x: jungle(10, 1), y: jungle(10, 1) };
+    const early = (lane: number) => gamePlan(draft, meta, 'me', lane).phases.early.steps.map(({ step }) => step[0]);
+    expect(early(1)).toEqual(expect.arrayContaining(['Roba monstruos']));
+    expect(early(-1)).toContain('Pelea los objetivos sin invadir');
+    expect(early(-1)).not.toContain('Roba monstruos');
+  });
+
   test('a split pusher can pressure a side lane', () => {
     setAttrs({ me: { split: 2 } });
     expect(texts()).toContain('good Presiona un costado: me obliga a un rival a responder, y tu equipo pelea contra uno menos');

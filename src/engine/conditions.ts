@@ -20,6 +20,9 @@ const bursts: Check = (a) => a.style === 'burst';
 const late: Check = (a) => a.scaling === 'late';
 export const ad: Check = (a) => a.ap < 0.5;
 export const ap: Check = (a) => a.ap >= 0.5;
+// Quién carga el daño, para nombrarlo en las reglas: un soporte de apoyo no.
+const carriesAD: Check = (a) => ad(a) && a.style !== 'utility';
+const carriesAP: Check = (a) => ap(a) && a.style !== 'utility';
 
 /** Sobre el rival de línea. */
 const LANE = {
@@ -56,8 +59,8 @@ const ENEMY = {
   enemyPeel: [2, peels],
   enemyAD: [4, ad],
   enemyAP: [4, ap],
-  enemyADMost: [3, ad], // para nombrar a quienes cargan el daño en las reglas
-  enemyAPMost: [3, ap],
+  enemyADMost: [3, carriesAD],
+  enemyAPMost: [3, carriesAP],
   enemyLate: [3, late],
 } satisfies Record<string, [number, Check]>;
 
@@ -73,8 +76,8 @@ const ALLY = {
   allyTank: [1, tank],
   allyAD: [4, ad],
   allyAP: [4, ap],
-  allyADMost: [2, ad],
-  allyAPMost: [2, ap],
+  allyADMost: [2, carriesAD],
+  allyAPMost: [2, carriesAP],
 } satisfies Record<string, [number, Check]>;
 
 /** Se cumplen si ningún aliado lo tiene. */

@@ -175,6 +175,7 @@ const RIVAL_FITS = new Map<Scene, (v: ChampAttrs) => boolean>([
   [PAIR_TEXTS.rush, (v) => v.scaling !== 'early'],
   [PAIR_TEXTS.wall, (v) => v.style !== 'utility'],
   [PAIR_TEXTS.blunt, (v) => v.style !== 'utility'],
+  ...[PAIR_TEXTS.twoTypes, PAIR_TEXTS.sameAD, PAIR_TEXTS.sameAP].map((id) => [id, (v: ChampAttrs) => v.frontline >= 1] as const), // un frágil no compra defensas
 ]);
 const BY_CHARGE = new Set<Scene>([
   PAIR_TEXTS.guard, PAIR_TEXTS.mend, PAIR_TEXTS.leave, PAIR_TEXTS.noWall, PAIR_TEXTS.twoTypes,
@@ -238,7 +239,7 @@ export function traitReasons(
   { champ, role, good, factors, meta, seen, enemies, allies, said, opposite }: {
     champ: ChampId; role: Role; good: boolean; factors: Factor[]; meta: Meta; seen: Seen;
     enemies: Team; allies: Team; said: string; // lo ya escrito en ese grupo: no se vuelve a hablar de los mismos campeones
-    opposite: string; // lo escrito en el otro grupo: no se alaba y critica al mismo aliado
+    opposite: string; // lo escrito en el otro grupo: no se alaba y critica al mismo campeón
   },
 ): Line[] {
   const me = attrsOf(champ, meta, role);
@@ -248,10 +249,10 @@ export function traitReasons(
   const avoid = new Set(filled(enemies).map(([, c]) => c).filter(against));
   const out: Line[] = [];
   for (const [r, other] of filled(enemies)) {
-    if (seen.has(other) || mentions(said, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
-    // Un dato contrario que puede ser azar solo lo calla si el otro grupo ya nombra a ese rival.
+    if (seen.has(other) || mentions(`${said}\n${opposite}`, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
+    // Un dato contrario que puede ser azar no lo calla.
     const f = against(other);
-    if (f && (mentions(opposite, name(other)) || Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
+    if (f && (Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
     const them = attrsOf(other, meta, r);
     const laning = r === role && role !== 'JUNGLE';
     const theirs = name(other);
