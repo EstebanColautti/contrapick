@@ -2606,6 +2606,161 @@ button.slot-body:focus-visible::before {
   vertical-align: -0.15em; /* centrado con las mayúsculas */
 }
 
+/* Un icono que abre su ficha. El área llega a 24 px aunque el icono sea menor. */
+.info button {
+  position: relative;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: help;
+}
+
+.info button::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 26px);
+  height: 30px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.info button:hover img,
+.info button[aria-expanded='true'] img {
+  filter: brightness(1.25);
+}
+
+.info-card {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 12px;
+  width: min(330px, calc(100vw - 24px));
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--raised);
+  border: 1px solid #456577;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
+  color: #d5dfe3;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+  animation: info-in 0.12s ease-out;
+}
+
+@keyframes info-in {
+  from { opacity: 0; }
+}
+
+.info-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.info-head > div {
+  display: grid;
+  line-height: 1.25;
+}
+
+.info-head strong {
+  color: var(--text);
+  font-size: var(--t-md);
+}
+
+.info-head span:not([class]) {
+  color: var(--muted);
+}
+
+.info-head .ability {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  flex: none;
+}
+
+.info-head .item-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.info-stats {
+  display: grid;
+  gap: 2px;
+}
+
+.info-stats:empty {
+  display: none;
+}
+
+.info-card b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.info-card p strong {
+  display: block;
+  color: var(--gold);
+}
+
+.info-card h5 {
+  margin: 0 0 -6px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.info-pieces {
+  display: grid;
+  gap: 5px;
+}
+
+.info-pieces li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.25;
+}
+
+.info-pieces .item-icon {
+  --bevel: 4px;
+  width: 24px;
+  height: 24px;
+}
+
+.info-pieces b,
+.info-facts dd {
+  color: var(--gold);
+}
+
+.info-recipe {
+  grid-column: 1 / 3;
+  padding-left: 32px;
+}
+
+.info-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.info-facts dt {
+  color: var(--muted);
+}
+
+.info-facts dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+
 .stat-icon {
   display: inline-block;
   width: 1.1em;
@@ -2636,6 +2791,7 @@ button.slot-body:focus-visible::before {
 
 .item-icon {
   --bevel: 7px;
+  display: block;
   width: 38px;
   height: 38px;
   background: var(--line);

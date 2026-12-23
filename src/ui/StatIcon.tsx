@@ -1,6 +1,6 @@
 import type { ItemCat } from '../shared/types';
 
-export type Stat = 'ad' | 'ap' | 'armor' | 'mr' | 'apen' | 'mpen' | 'heal' | 'shield' | 'health' | 'as' | 'engage' | 'dive' | 'poke' | 'alert';
+export type Stat = 'ad' | 'ap' | 'armor' | 'mr' | 'apen' | 'mpen' | 'heal' | 'shield' | 'health' | 'as' | 'haste' | 'crit' | 'speed' | 'mana' | 'tenacity' | 'engage' | 'dive' | 'poke' | 'alert';
 
 export const CAT_STAT: Record<ItemCat, Stat> = {
   antiHeal: 'heal', shieldBreak: 'shield', armorPen: 'apen', magicPen: 'mpen', percentHp: 'health', armor: 'armor', magicResist: 'mr',
@@ -10,7 +10,7 @@ export const CAT_STAT: Record<ItemCat, Stat> = {
 // Solo en dev local con VITE_REAL_ICONS=true: los iconos originales del cliente, leídos en vivo de CommunityDragon.
 // En el build es false y no queda rastro: ese arte no se puede publicar.
 const REAL: Partial<Record<Stat, string>> | null = import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta.env.VITE_REAL_ICONS === 'true'
-  ? { ad: 'scalead', ap: 'scaleap', armor: 'scalearmor', mr: 'scalemr', apen: 'scaleapen', mpen: 'scalempen', heal: 'scalehpregen', shield: 'scalehealshield', health: 'scalehealth', as: 'scaleas' }
+  ? { ad: 'scalead', ap: 'scaleap', armor: 'scalearmor', mr: 'scalemr', apen: 'scaleapen', mpen: 'scalempen', heal: 'scalehpregen', shield: 'scalehealshield', health: 'scalehealth', as: 'scaleas', haste: 'scaleah', crit: 'scalecrit', speed: 'scalems', mana: 'scalemana', tenacity: 'scaletenacity' }
   : null;
 
 const SHIELD = 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z';
@@ -28,6 +28,11 @@ const OWN: Record<Stat, [color: string, path: string]> = {
   shield: ['#C9D8DE', `${SHIELD}M12 5L7 7v4c0 3.5 2 6 5 7.7 3-1.7 5-4.2 5-7.7V7z`],
   health: ['#3DB36B', HEART],
   as: ['#F2DA6B', 'M21 3l-1.5 5.5-9 9-4-4 9-9zM2 4h9L9 6H2zM2 9h5L5 11H2z'],
+  haste: ['#EEF3F4', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM11 7h2v4.6l3 1.8-1 1.7-4-2.4z'],
+  crit: ['#F0705A', 'M12 1l2.2 6.4L20 4l-3.4 5.8L23 12l-6.4 2.2L20 20l-5.8-3.4L12 23l-2.2-6.4L4 20l3.4-5.8L1 12l6.4-2.2L4 4l5.8 3.4z'],
+  speed: ['#C9D8DE', 'M8 3h6v8l6 3.5V19H8zM1 6h5v2H1zM2 11h4v2H2zM3 16h3v2H3z'],
+  mana: ['#5AA5F0', 'M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z'],
+  tenacity: ['#B08DF0', 'M12 2l9 5v10l-9 5-9-5V7zm0 3.4L6 8.8v6.4l6 3.4 6-3.4V8.8z'],
   // Ideas, no estadísticas: abrir la pelea, entrar a la retaguardia, desgastar de lejos y un aviso.
   engage: ['#F2DA6B', 'M3 4l8 8-8 8V15l3-3-3-3zM12 4l9 8-9 8v-5l3-3-3-3z'],
   dive: ['#F0705A', 'M9 2h6v9h5l-8 9-8-9h5zM4 21h16v2H4z'],
