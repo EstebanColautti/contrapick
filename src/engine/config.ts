@@ -3,13 +3,13 @@ import type { RuleId } from './rules';
 
 // lead: puntos de winrate por súbdito de ventaja a los 10 minutos. En 0 solo alimenta las explicaciones;
 // pasa a la pendiente medida solo si el banco de pruebas por tiempo mejora más de 2 errores estándar con él.
-// lane: 1,25 por decisión de diseño, para que la línea pese más frente a las reglas de equipo. Con 76 655 partidas
-// no predice ni mejor ni peor que 1.
-export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
-// Cuánto cuenta lo aprendido por la IA (`ai.ts`). Con 0,5 gana 0,00084 ± 0,00006 en 176 647 drafts, cada corrida medida
-// sin haber entrenado con ella, y 0,00112 ± 0,00022 en 13 749 posteriores al entrenamiento. Con 1 predice algo mejor,
-// pero aleja los mejores picks de lo que se juega.
-export const AI_WEIGHT = 0.5;
+// lane: la mitad de 1,25 porque la IA ya cuenta buena parte de la línea: con ella delante vale 0,50 ± 0,06 de lo que pesaba,
+// y bajarla gana 0,00009 ± 0,00003 en 190 396 drafts.
+export const WEIGHTS = { lane: 0.625, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
+// Cuánto cuenta lo aprendido por la IA (`ai.ts`). Con la línea a la mitad y peso 1 gana 0,00042 ± 0,00009 frente a la
+// línea entera y peso 0,5 en 90 224 drafts posteriores al entrenamiento. A cambio, los mejores picks se alejan más de lo
+// que se juega.
+export const AI_WEIGHT = 1;
 // Multiplica los puntos de cada regla; sin entrada vale 1. enemyHeal y enemyShields cuentan si el campeón arma
 // y aplica bien la respuesta, por decisión de diseño. enemyHeal bajó de 0,7 a 0,35 porque armar cortacuras contra quien
 // cura no predice ganar (pendiente −0,4 ± 0,15 en 176 647 drafts); con la mitad gana 0,00008 ± 0,00004 en 41 324 nuevos.
