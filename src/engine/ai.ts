@@ -1,5 +1,4 @@
-import rawAttributes from '../data/attributes.json';
-import type { AiModel, ChampAttrs, ChampId, Meta, Role } from '../shared/types';
+import type { AiModel, ChampId, Meta, Role } from '../shared/types';
 
 /**
  * Mini IA: regresión logística sobre pares de rasgos (con cada aliado, contra cada rival y contra el rival de línea),
@@ -16,24 +15,11 @@ export interface AiHit {
   otherTrait: Trait; otherHigh: boolean;
 }
 const LACK = 0.6; // cuánto cuenta un rasgo que falta al elegir qué nombrar
-const attributes = rawAttributes as Record<string, ChampAttrs>;
-
-function value(a: ChampAttrs | undefined, t: Trait): number {
-  if (!a) return 0;
-  switch (t) {
-    case 'ap': return a.ap;
-    case 'ranged': return +a.ranged;
-    case 'early': case 'late': return +(a.scaling === t);
-    case 'burst': case 'utility': return +(a.style === t);
-    default: return a[t];
-  }
-}
-
-/** Rasgos estandarizados como en el entrenamiento. */
-const traitsOf = (role: Role, champ: ChampId, meta: Meta, model: AiModel): number[] => {
-  const a = attributes[meta.champions[champ]?.id ?? ''];
-  return model.traits.map((t, i) => (i < model.mean.length
-    ? (value(a, t as Trait) - model.mean[i]!) / model.std[i]!
+/** Rasgos estandarizados como en el entrenamiento; un campeón que el modelo no conoce queda en la media. */
+const traitsOf = (role: Role, champ: ChampId, model: AiModel): number[] => {
+  const levels = model.levels[champ];
+  return model.traits.map((_, i) => (i < model.mean.length
+    ? (levels ? (levels[i]! - model.mean[i]!) / model.std[i]! : 0)
     : model.play[`${champ}|${role}`]?.[i - model.mean.length] ?? 0));
 };
 
@@ -48,12 +34,12 @@ export function aiFor(
     ...allies.map(([r, c]) => ({ role: r, champ: c, ally: true, table: model.ally })),
     ...enemies.map(([r, c]) => ({ role: r, champ: c, ally: false, table: r === role ? model.lane : model.enemy })),
   ].map((o) => {
-    const traits = traitsOf(o.role, o.champ, meta, model);
+    const traits = traitsOf(o.role, o.champ, model);
     // Puntos que da cada rasgo del candidato (por unidad) frente a este campeón.
     return { ...o, traits, weights: o.table.map((row) => row.reduce((t, w, j) => t + w * traits[j]!, 0)) };
   });
   return (champ) => {
-    const own = traitsOf(role, champ, meta, model);
+    const own = traitsOf(role, champ, model);
     let points = 0;
     for (const { weights } of others) own.forEach((v, i) => { points += v * weights[i]!; });
     const sign = Math.sign(points);

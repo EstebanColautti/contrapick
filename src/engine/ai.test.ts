@@ -8,6 +8,7 @@ import type { Factor } from './score';
 // Annie: ap 1, engage 2. Malphite: ap 1, engage 3. Zed: ap 0, engage 0.
 const ai: AiModel = {
   games: 1000, traits: ['ap', 'engage', 'play1'], mean: [0.5, 1], std: [0.5, 2],
+  levels: { 1: [1, 2], 2: [1, 3], 3: [0, 0] },
   play: { '1|TOP': [2], '3|TOP': [-1] },
   ally: [[0, 1, 0], [1, 0, 0], [0, 0, 0]],
   enemy: [[0, 2, 0], [-2, 0, 0], [0, 0, 0]],

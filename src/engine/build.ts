@@ -67,7 +67,8 @@ export function buildTips(champ: ChampId, role: Role, enemies: [Role, ChampId][]
   threats.push({ strength: blockable(damage) / NEEDS.damage, cat: resist, answer: most(resist)?.[0] ?? null, who: plain(physical ? ad : ap) });
 
   // Dos respuestas que no caben juntas: queda una sola.
-  const [heal, giants] = [threats.find((t) => t.cat === 'antiHeal')!, threats.find((t) => t.cat === 'armorPen')];
+  const heal = threats.find((t) => t.cat === 'antiHeal')!;
+  const giants = threats.find((t) => t !== heal && has(t.answer?.item ?? '', 'armorPen')); // Terminus llega también como mágica
   const cutItem = heal.answer?.item;
   const penItem = giants?.answer?.item;
   let instead: BuildTip['instead'];
@@ -85,6 +86,7 @@ export function buildTips(champ: ChampId, role: Role, enemies: [Role, ChampId][]
       instead = { item: cutItem, ally };
     } else {
       giants!.answer = heal.answer; // también penetra
+      giants!.cat = 'armorPen';
       instead = { item: penItem };
     }
   }

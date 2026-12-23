@@ -105,3 +105,11 @@ it('marks the items that heal or shield whoever carries them', () => {
     '3172': item('45% Attack Speed 5% Life Steal'),
   } })).toEqual({ '3072': ['lifesteal', 'shield'], '6673': ['shield'], '3040': ['shield'] });
 });
+
+it('does not count Knight\'s Vow as an answer to physical damage', () => {
+  const item = (description: string) => ({ description, tags: ['Armor'], maps: { 11: true }, gold: { purchasable: true }, from: ['1'] });
+  expect(buildItems({ data: {
+    '3109': item('40 Armor While near your Worthy ally, take 14% of the damage they receive.'),
+    '3742': item('55 Armor 300 Health'),
+  } })).toEqual({ '3742': ['armor'] });
+});

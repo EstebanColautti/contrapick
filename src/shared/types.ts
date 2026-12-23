@@ -42,6 +42,7 @@ export interface AiModel {
   games: number; // partidas del entrenamiento
   traits: string[]; // primero los que tienen nombre, en el orden de `mean`; después, los de `play`
   mean: number[]; std: number[];
+  levels: Record<ChampId, number[]>; // los rasgos con nombre tal como eran al entrenar
   play: Record<string, number[]>; // `${champ}|${role}`: cómo juega frente a otros de su rol, en componentes
   // Puntos de winrate del rasgo de la fila junto al (ally), contra el (enemy) o en línea contra el (lane) de la columna.
   ally: number[][]; enemy: number[][]; lane: number[][];

@@ -10,13 +10,12 @@ export const WEIGHTS = { lane: 1.25, vs: 0.5, syn: 0.5, base: 1.0, lead: 0 };
 // entrenarla ni elegirla; con 1, 0,00042 ± 0,00014, pero aleja los mejores picks de lo que se juega.
 export const AI_WEIGHT = 0.5;
 // Multiplica los puntos de cada regla; sin entrada vale 1. enemyHeal y enemyShields cuentan si el campeón arma
-// y aplica bien la respuesta, por decisión de diseño: con ellos la predicción no cambia (−0,00003 ± 0,00008, emparejada, en 35 383 drafts).
-// Con 0,7 y 0,5 suman 0,4 notas de media y el mejor pick cambia en el 16 % de los drafts; con 1 o más, el ítem mandaba.
-// enemyShields pesa menos porque por sí sola no mejoró la predicción (−0,00005 ± 0,00004).
+// y aplica bien la respuesta, por decisión de diseño. enemyHeal bajó de 0,7 a 0,35 porque armar cortacuras contra quien
+// cura no predice ganar (pendiente −0,4 ± 0,15 en 176 647 drafts); con la mitad gana 0,00008 ± 0,00004 en 41 324 nuevos.
 // Los de 0,2 y 0,5 acercan la clase del mejor pick a lo que se juega en cada rol en 16.24, dentro del margen de lo
 // medido salvo engage (medido negativo). Son una decisión de diseño: predicen igual que con 1. Revisar en cada parche.
 export const RULE_WEIGHTS: Partial<Record<RuleId, number>> = {
-  frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.7, enemyShields: 0.5, enemyTanks: 0.5,
+  frontline: 0.2, engage: 0.5, enemyDmg: 0.5, enemyHeal: 0.35, enemyShields: 0.5, enemyTanks: 0.5,
 };
 // Puntos de winrate que cuesta (`cost`) cada unidad de daño de un solo tipo por encima de `from`. Medido con el soporte
 // a la mitad (27 ± 2 y 38 ± 6). Contra empezar los dos en 0,6, gana 0,00017 ± 0,00007 en 43 974 drafts que no se usaron
