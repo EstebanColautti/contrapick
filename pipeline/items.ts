@@ -69,6 +69,8 @@ export function buildItems(file: ItemFile): Record<string, ItemCat[]> {
       if (cat === 'magicPen') return MAGIC_PEN.test(text);
       // Fuera Redemption (de soporte) y Cyclosword (letalidad, con un solo golpe por % de vida).
       if (cat === 'percentHp') return !/Heal and Shield Power|Lethality/i.test(text);
+      // La Promesa del Caballero se arma para cuidar a un aliado, no contra el daño físico.
+      if (cat === 'armor' && /Worthy ally/i.test(text)) return false;
       // Lo que da las dos resistencias se arma igual contra cualquier daño: no responde a uno solo.
       return cat !== 'armor' && cat !== 'magicResist' || !(all.includes('armor') && all.includes('magicResist'));
     });

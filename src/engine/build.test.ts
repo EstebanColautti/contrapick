@@ -15,7 +15,7 @@ const CHAMPS: Record<ChampId, Partial<ChampAttrs>> = {
   tank: { frontline: 3 },
   ad: { ap: 0 }, ap: { ap: 1 }, neutral: {},
 };
-const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Diana', 'Alistar', 'Katarina', 'Yone'];
+const REAL = ['Warwick', 'Olaf', 'Soraka', 'Vladimir', 'Nami', 'Sett', 'Diana', 'Alistar', 'Katarina', 'Mordekaiser', 'Nautilus'];
 beforeAll(() => {
   for (const [c, a] of Object.entries(CHAMPS)) attributes[`test-${c}`] = { ...NEUTRAL, ...a };
   applies['test-marksman'] = ['QR', 'area'];
@@ -88,7 +88,7 @@ test('against tanks, % health or the penetration of its own damage, whichever it
 });
 
 test('the strongest threat decides, and the next one if there is no item for it', () => {
-  // Escudos 7 de 4; curación 3 de 3.
+  // Escudos 6 de 4; curación 3 de 3.
   const enemies = team('Sett', 'Soraka', 'Diana', 'neutral', 'Diana');
   expect(tip('marksman', enemies, { wounds: 0.5, reaver: 0.1 })).toMatchObject({ item: 'reaver', cats: ['shieldBreak'] });
   expect(tip('marksman', enemies, { wounds: 0.5 })).toMatchObject({ item: 'wounds', cats: ['antiHeal', 'armorPen'] });
@@ -104,6 +104,18 @@ test('only one armor penetration item: the one that adds most against this team'
   expect(pick(['Soraka', 'neutral', 'Vladimir', 'neutral', 'neutral'])).toMatchObject([{ item: '3033', cats: ['antiHeal', 'armorPen'], instead: { item: '3036' } }]);
   // Tanques sin curación: no hay nada que explicar.
   expect(pick(['tank', 'tank', 'neutral', 'neutral', 'neutral'])[0]!.instead).toBeUndefined();
+});
+
+test('Terminus and Mortal Reminder do not fit together either, even when Terminus answers with magic penetration', () => {
+  const cats: Record<string, ItemCat[]> = { 3033: ['antiHeal', 'armorPen'], 3302: ['armorPen', 'magicPen'] };
+  const meta = {
+    champions: Object.fromEntries([['a', 'test-marksman'], ['t', 'test-tank'], ['s', 'Soraka'], ['v', 'Vladimir']].map(([c, id]) => [c, { id, name: id }])),
+    items: Object.fromEntries(Object.entries(cats).map(([id, c]) => [id, { name: id, cats: c }])),
+    kit: { 'a|BOTTOM': { games: 0, build: {}, builds: { 3302: 0.5, 3033: 0.2 } } },
+    damage: { 'a|BOTTOM': [0.3, 0.7, 0, 1e6] }, // escrito como físico, pero en partidas hace más daño mágico
+  } as unknown as Meta;
+  const found = buildTips('a', 'BOTTOM', [['TOP', 't'], ['JUNGLE', 't'], ['MIDDLE', 'v'], ['UTILITY', 's']], meta);
+  expect(found).toMatchObject([{ item: '3033', cats: ['antiHeal', 'armorPen'], instead: { item: '3302' } }]);
 });
 
 test('an ally who already cuts healing leaves the slot to the penetration item', () => {
@@ -162,7 +174,7 @@ test('every champion in applies.json exists', () => {
 
 test('a shield breaker names only those who really shield', () => {
   const broken = (...c: ChampId[]) => tips('marksman', team(...c, 'neutral', 'neutral', 'neutral'), { reaver: 0.5 });
-  expect(broken('Alistar', 'Sett').map(names)).toEqual([['Sett']]);
+  expect(broken('Alistar', 'Mordekaiser').map(names)).toEqual([['Mordekaiser']]);
   expect(broken('Alistar', 'Diana')).toEqual([]); // un escudo normal solo no lo justifica
 });
 
@@ -172,15 +184,16 @@ test('a champion that breaks it with its own kit needs no item', () => {
 });
 
 test('the items an enemy usually builds count as its shields', () => {
-  const items: Record<string, ItemCat[]> = { ...ITEMS, 6673: ['shield'] };
+  const items: Record<string, ItemCat[]> = { ...ITEMS, 6673: ['shield'], 3190: ['shield'] };
   const meta = {
-    champions: { a: { id: 'test-marksman', name: 'a' }, y: { id: 'Yone', name: 'Yone' }, n: { id: 'test-neutral', name: 'n' } },
+    champions: { a: { id: 'test-marksman', name: 'a' }, d: { id: 'Diana', name: 'Diana' }, n: { id: 'test-neutral', name: 'n' }, t: { id: 'Nautilus', name: 'Nautilus' } },
     items: Object.fromEntries(Object.entries(items).map(([id, cats]) => [id, { name: id, cats }])),
-    kit: { 'a|BOTTOM': { games: 0, build: {}, builds: { reaver: 0.3 } }, 'y|MIDDLE': { games: 0, build: {}, builds: { 6673: 0.8 } } },
+    kit: { 'a|BOTTOM': { games: 0, build: {}, builds: { reaver: 0.3 } }, 'n|MIDDLE': { games: 0, build: {}, builds: { 6673: 0.8 } }, 't|UTILITY': { games: 0, build: {}, builds: { 3190: 0.8 } } },
   } as unknown as Meta;
-  const foes = (role: Role): [Role, ChampId][] => [[role, 'y'], ['TOP', 'n']];
-  expect(buildTips('a', 'BOTTOM', foes('MIDDLE'), meta)[0]!.who[0]!.sources.at(-1)).toEqual({ effect: 'shield', level: 2, item: '6673' });
-  expect(buildTips('a', 'BOTTOM', foes('UTILITY'), meta)).toEqual([]); // en ese rol no lo arma: solo la W
+  const foes = (role: Role, champ: ChampId): [Role, ChampId][] => [['JUNGLE', 'd'], [role, champ]];
+  expect(buildTips('a', 'BOTTOM', foes('MIDDLE', 'n'), meta)[0]!.who[1]!.sources).toEqual([{ effect: 'shield', level: 2, item: '6673' }]);
+  expect(buildTips('a', 'BOTTOM', foes('TOP', 'n'), meta)).toEqual([]); // en ese rol no lo arma
+  expect(buildTips('a', 'BOTTOM', foes('UTILITY', 't'), meta)).toEqual([]); // escudo flojo e ítem que escuda poco: no se suman
 });
 
 test('every champion and key in threats.json exists', () => {

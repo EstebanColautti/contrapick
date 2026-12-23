@@ -5,10 +5,12 @@ import type { AbilityKey, ChampId, ItemCat, Meta, Role } from '../shared/types';
 
 export type Effect = 'heal' | 'shield';
 export type How = 'area' | 'far' | 'repeat' | 'attacks';
-/** De dónde sale la curación o el escudo de un campeón. Nivel: 1 algo, 2 bastante, 3 es la base de su kit. */
+/** De dónde sale la curación o el escudo de un campeón. Nivel: 1 algo, 2 bastante, 3 pide respuesta por sí solo. */
 export type Source = { effect: Effect; level: number } & ({ keys: AbilityKey[]; to: 'self' | 'team' } | { item: string });
 
 // Los tres archivos de datos salen de leer las habilidades del parche 16.24: revisarlos en cada parche.
+// El nivel lo confirman las partidas: contra los de nivel 3 se compra al menos 1,5 veces más el ítem que los responde;
+// contra los de nivel 2, 1,15.
 const KITS = threatsData as unknown as Record<Effect, Record<string, [string, 'self' | 'team', number] | undefined>>;
 // Con qué aplica cada campeón un cortacuras o cortaescudos. Quien no está no lo aplica bien, aunque lo arme.
 const APPLIES = appliesData as unknown as Record<string, [string, How] | undefined>;
@@ -23,8 +25,8 @@ const THORNS = new Set(['3075', '3076']);
 // El Orbe del Olvido y el Morellonomicón solo cortan con daño mágico; los demás, con daño físico.
 const MAGIC_CUTS = new Set(['3916', '3165']);
 const ATTACK_HEALERS = new Set([
-  'Belveth', 'Briar', 'Fiora', 'Gwen', 'Irelia', 'MasterYi', 'Nasus', 'Nilah', 'Olaf', 'Renekton', 'Trundle', 'Udyr', 'Viego', 'Volibear',
-  'Warwick', 'XinZhao', 'Yorick', 'Zaahen',
+  'Aatrox', 'Belveth', 'Briar', 'Fiora', 'Gwen', 'Illaoi', 'Irelia', 'MasterYi', 'Nasus', 'Nilah', 'Olaf', 'Renekton', 'Trundle', 'Viego',
+  'Volibear', 'Warwick', 'XinZhao', 'Yorick', 'Zaahen',
 ]);
 
 // Traerlo en el kit no ocupa un ítem, pero depende de acertar una sola habilidad: cuenta algo más que medio ítem.
@@ -47,7 +49,8 @@ export function sourcesOf(champ: ChampId, role: Role, meta: Meta, effect: Effect
     ...(item ? [{ effect, level: BIG_SHIELDS.has(item[0]) && item[1] >= 2 * OFTEN ? 2 : 1, item: item[0] }] : []),
   ];
 }
-export const levelOf = (sources: Source[]): number => Math.min(3, sources.reduce((t, s) => t + s.level, 0));
+/** La fuente más fuerte: un ítem que también cura o escuda no hace de un kit flojo una amenaza. */
+export const levelOf = (sources: Source[]): number => Math.max(0, ...sources.map((s) => s.level));
 /** Nivel de curación que la Cota de Espinas sí corta. */
 export const attackHealing = (champ: ChampId, role: Role, meta: Meta): number =>
   levelOf(sourcesOf(champ, role, meta, 'heal').filter((s) => 'item' in s || ATTACK_HEALERS.has(idOf(champ, meta))));
