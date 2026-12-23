@@ -6,6 +6,7 @@ import { addMatch, emptyCounts } from './counts';
 import { fetchChampions } from './ddragon';
 import { fetchBuildItems } from './items';
 import { writePublished } from './main';
+import { fetchRunes } from './runes';
 import { buildPublished } from './stats';
 
 const GAMES = 20_000;
@@ -26,6 +27,16 @@ const TAG_ITEMS: Record<string, string[]> = {
   Marksman: ['3033', '3036', '3153', '3139'],
   Support: ['3109'],
 };
+// Páginas de cada clase, y las runas que puede cambiar según el draft.
+const TAG_RUNES: Record<string, string[]> = {
+  Fighter: ['8010-9111-9105-8299-8444-8451', '8437-8446-8473-8451-8304-8345'],
+  Tank: ['8439-8446-8473-8451-8345-8347', '8437-8446-8444-8451-8345-8347'],
+  Mage: ['8229-8226-8210-8237-8345-8347', '8112-8139-8140-8106-8226-8210'],
+  Assassin: ['8112-8143-8140-8105-8304-8347', '8010-9111-9105-8014-8143-8105'],
+  Marksman: ['8008-8009-9103-8014-8304-8345', '8021-8009-9103-8014-8304-8345'],
+  Support: ['8214-8226-8210-8237-8453-8473', '8465-8463-8473-8453-8345-8347'],
+};
+const SWAPS = ['8014', '8017', '8444', '8473', '8242', '8237', '8236'];
 
 const { version, champions, tags } = await fetchChampions();
 const rng = mulberry32(1);
@@ -90,12 +101,19 @@ for (let i = 0; i < GAMES; i++) {
 const published = buildPublished(counts, champions, version, new Date().toISOString());
 const items = await fetchBuildItems();
 published.meta.items = items;
+published.meta.runes = await fetchRunes();
 for (const r of ROLES) {
   for (const id of pools[r]) {
     const own = new Set(tags[id]!.flatMap((t) => TAG_ITEMS[t] ?? []).filter((item) => items[item]));
     const builds = Object.fromEntries([...own].map((item) => [item, Math.round((0.1 + rng() * 0.4) * 100) / 100]));
     // Sin partidas medidas: el resto del kit no cambia los atributos.
     published.meta.kit![`${id}|${r}`] = { games: 0, sustain: 0, shields: 0, build: {}, builds };
+    const [first, second] = tags[id]!.map((t) => TAG_RUNES[t]!);
+    const pages = [...first!, second?.[0] ?? first![0]!].filter((p, i, all) => all.findIndex((x) => x.split('-')[0] === p.split('-')[0]) === i);
+    (published.roles[r].runes ??= {})[id] = {
+      pages: pages.map((p, i) => [p, [0.55, 0.25, 0.2][i]!]),
+      used: Object.fromEntries(SWAPS.map((rune) => [rune, Math.round((0.1 + rng() * 0.3) * 100) / 100])),
+    };
   }
 }
 const out = fileURLToPath(new URL('../public/data', import.meta.url));

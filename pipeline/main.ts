@@ -12,6 +12,7 @@ import { utcDate } from './parse';
 import { realSleep } from './rateLimiter';
 import { host, PLATFORMS, type Cluster } from './regions';
 import { RiotAuthError, RiotClient } from './riot';
+import { fetchRunes } from './runes';
 import { bucketOf, encodeDraft, hasExpired, loadState, pruneState, saveState, seenIds, windowCounts, type DayState, type State } from './state';
 import { buildPublished, MIN_PUBLISH_GAMES, type PublishReport } from './stats';
 import { backtest, backtestLines, learnedLines } from './backtest';
@@ -36,6 +37,7 @@ export interface Deps {
   items?: typeof fetchItemCats;
   buildItems?: typeof fetchBuildItems;
   finished?: typeof fetchFinishedItems;
+  runes?: typeof fetchRunes;
 }
 
 interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean; ai?: string } // ai: pesos de la IA que se publican con los datos
@@ -52,6 +54,7 @@ interface Context extends Args {
   items: typeof fetchItemCats;
   buildItems: typeof fetchBuildItems;
   finished: typeof fetchFinishedItems;
+  runes: typeof fetchRunes;
 }
 
 export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<number> {
@@ -71,6 +74,7 @@ export async function run(argv: string[], env: Env, deps: Deps = {}): Promise<nu
       items: deps.items ?? fetchItemCats,
       buildItems: deps.buildItems ?? fetchBuildItems,
       finished: deps.finished ?? fetchFinishedItems,
+      runes: deps.runes ?? fetchRunes,
     };
     return ctx.publishOnly ? await publishOnly(ctx) : await collectAndPublish(ctx);
   } catch (e) {
@@ -263,7 +267,11 @@ async function publishWindow(ctx: Context, state: State): Promise<string[] | nul
     ctx.log(`Sin ítems para aconsejar: ${message(e)}`);
     return {};
   });
-  const published = buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items);
+  const runes = await ctx.runes().catch((e: unknown) => {
+    ctx.log(`Sin runas para aconsejar: ${message(e)}`);
+    return {};
+  });
+  const published = buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items, runes);
   if (ctx.ai) published.meta.ai = JSON.parse(await readFile(ctx.ai, 'utf8')) as AiModel;
   return writePublished(ctx.out, published);
 }
