@@ -1,19 +1,14 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import type { BuildTip } from '../engine/build';
 import type { Part } from '../engine/explain';
 import { UI } from '../i18n/es';
 import type { Source } from '../engine/threats';
 import type { ChampId, Meta } from '../shared/types';
 import { ChampImage } from './ChampImage';
-import { itemUrl } from './portrait';
 import { AbilityIcon } from './AbilityIcon';
+import { ItemIcon } from './ItemIcon';
 import { Rich } from './Rich';
 import { CAT_STAT, StatIcon } from './StatIcon';
-
-function ItemIcon({ meta, item }: { meta: Meta; item: string }) {
-  const [failed, setFailed] = useState(false);
-  return <span className="item-icon">{!failed && <img src={itemUrl(meta, item)} alt="" width={64} height={64} onError={() => setFailed(true)} />}</span>;
-}
 
 /** El icono y el nombre; en un renglón corto se parte el nombre, no se separa del icono. */
 function ItemName({ meta, item }: { meta: Meta; item: string }) {

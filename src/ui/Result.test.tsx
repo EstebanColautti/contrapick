@@ -140,7 +140,7 @@ test('low sample has no winrate, and a neutral pick says so without empty groups
 
 test('the passive uses its own folder, and a failed image leaves the letter', () => {
   render(<Explain meta={meta} champ="32" explanation={explained({ plan: [{ ability: 'P' }] })} />);
-  const icon = screen.getByRole('img', { name: 'P, Habilidad P' });
+  const icon = screen.getByRole('button', { name: 'P, Habilidad P' });
   const img = icon.querySelector('img')!;
   expect(img.src).toBe('https://ddragon.leagueoflegends.com/cdn/16.24.1/img/passive/ImgP.png');
   expect(icon.textContent).toBe('P');
