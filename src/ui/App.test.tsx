@@ -59,7 +59,11 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const advance = (ms: number) => act(async () => {
+  await vi.advanceTimersByTimeAsync(ms);
+  await vi.dynamicImportSettled(); // la pantalla de resultado se baja aparte
+  await vi.advanceTimersByTimeAsync(0);
+});
 // Los de la página, no los de la barra superior.
 const button = (name: string) => {
   const found = screen.getAllByRole('button', { name }).filter((b) => !b.closest('nav'));
@@ -90,6 +94,12 @@ async function expire(ms = 30_000) {
   await advance(ms);
   await advance(900);
 }
+
+test('the data starts downloading while the player reads the home screen', async () => {
+  render(<App seed={SEED} />);
+  await advance(0);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([expect.stringMatching(/meta\.json$/)]);
+});
 
 test('full flow with seed: start, lock the top candidate, result shows 5,0', async () => {
   const { ranking } = expected(mulberry32(SEED));
