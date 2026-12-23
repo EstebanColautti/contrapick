@@ -32,7 +32,8 @@ const strengthText = (winrate: number): string =>
   `${UI.strength(winrate)}: ${UI.winrate(oneDecimal(winrate))}`.replace(' %', '\u00a0%');
 
 const tipsFor = (champ: ChampId, { playerRole, playerSide, ...teams }: Draft, meta: Meta): BuildTip[] =>
-  buildTips(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta);
+  buildTips(champ, playerRole, filled(teams[playerSide === 'blue' ? 'red' : 'blue']), meta,
+    filled(teams[playerSide]).filter(([role]) => role !== playerRole));
 
 // Cuenta hasta la nota una sola vez; sin animación si el sistema pide menos movimiento.
 function useCountUp(target: number): number {
