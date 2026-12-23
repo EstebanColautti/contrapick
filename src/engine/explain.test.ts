@@ -193,6 +193,9 @@ describe('factors', () => {
     expect(told('lane', -0.9)).toEqual(['Leve desventaja contra Jinx']);
     expect(told('vs', 0.5)).toEqual(['Le va algo mejor contra Jinx']);
     expect(told('syn', -0.5)).toEqual(['Combina algo peor con Jinx']);
+    // Lo aprendido por la IA también cuenta como dato claro.
+    const learned = { ...stat('lane', 0.1, '2'), points: 0.8, learned: 0.7, role: 'TOP' as const };
+    expect(texts(explain({ candidate: cand([learned]), meta: few, met: met(), role: 'TOP' }, pickLimits(5)).pros)).toEqual(['Buen matchup contra Jinx']);
   });
 
   test('other negative counters and weak factors are skipped', () => {

@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
-import { EDGE_TEXTS, PAIR_TEXTS, PAIR_UNKNOWN, RULE_WHY, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, PAIR_TEXTS, RULE_WHY, SOME_RIVAL } from '../i18n/es';
 import attributes from '../data/attributes.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
-import { joinNames } from './explain';
 import { GRADE_SLOPE } from './config';
 import { gapText, mentions, traitReasons, whyOf } from './reasons';
 import type { Candidate, Factor, PickResult } from './score';
@@ -25,13 +24,11 @@ test('a bad pair suffers from the rival that dives', () => {
   expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Set())).toContain(SOME_RIVAL);
 });
 
-test('a pair that no trait explains says so only once', () => {
-  const seen = new Set<unknown>();
-  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, seen, enemies)).toBe(PAIR_UNKNOWN);
-  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, seen, enemies)).toBeUndefined();
+test('a pair that no trait explains adds nothing', () => {
+  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Set(), enemies)).toBeUndefined();
 });
 
-test('a pair whose scene was already told adds nothing, instead of claiming that no trait explains it', () => {
+test('a pair whose scene was already told adds nothing', () => {
   const seen = new Set<unknown>(Object.values(PAIR_TEXTS));
   expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).toBeUndefined();
 });
@@ -52,7 +49,7 @@ test('few pairs are left without an explanation', () => {
   const ids = Object.keys(attributes as Record<string, ChampAttrs>);
   const all = { champions: Object.fromEntries(ids.map((id) => [id, { id, name: id }])) } as unknown as Meta;
   let unknown = 0;
-  for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Set()) === PAIR_UNKNOWN) unknown++;
+  for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Set()) === undefined) unknown++;
   expect(unknown / (ids.length * (ids.length - 1))).toBeLessThan(0.1);
 });
 
@@ -106,31 +103,24 @@ test('a name counts only as a whole word', () => {
 
 test('the gap names what the best had, and a 0 says how it gets there', () => {
   const front = { kind: 'rule', points: 0.5, hit: { rule: 'frontline', points: 0.5 } } as Factor;
-  const text = gapText(result(cand('2', -1), cand('1', 1.5, [front]), 0), meta, joinNames)!;
+  const text = gapText(result(cand('2', -1), cand('1', 1.5, [front]), 0), meta)!;
   expect(text).toContain('Malphite encajaba 2,5 puntos de winrate mejor en este draft: da primera línea.');
   expect(text).toContain('queda en 0');
   expect(text).toContain(`Cada ${(1 / GRADE_SLOPE).toLocaleString('es', { maximumFractionDigits: 1 })} puntos`);
-  expect(gapText(result(cand('1', 1.5), cand('1', 1.5), 5), meta, joinNames)).toBeNull();
-  expect(gapText(result(cand('2', 1), cand('1', 1.5), 4), meta, joinNames)).not.toContain('queda en 0');
+  expect(gapText(result(cand('1', 1.5), cand('1', 1.5), 5), meta)).toBeNull();
+  expect(gapText(result(cand('2', 1), cand('1', 1.5), 4), meta)).not.toContain('queda en 0');
 });
 
 test('the gap says first that the pick is out of its role, and names what the pick subtracts', () => {
   const base = { kind: 'base', points: -2, raw: -2 } as Factor;
   const skew = { kind: 'rule', points: -3, hit: { rule: 'dmgBalance', points: -3, dmg: 'AD' } } as Factor;
   const own = { kind: 'rule', points: -0.4, hit: { rule: 'peel', points: -0.4, ref: '2' } } as Factor;
-  const text = gapText(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1), meta, joinNames);
+  const text = gapText(result(cand('2', -5, [skew, base, own]), cand('1', 1, [{ ...base, points: 0 }]), 1), meta);
   expect(text).toContain('sí juega este rol, no carga tanto el daño en AD y necesita menos protección.');
   // Dos campeones fuera de rol: ninguno lo juega.
-  const both = gapText(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0), meta, joinNames);
+  const both = gapText(result(cand('2', -5, [{ ...base, points: -4 }]), cand('1', -2, [base]), 0), meta);
   expect(both).toContain(': le cuesta menos jugar fuera de su rol.');
-  expect(gapText(result(cand('2', 2.2), cand('1', 2.3), 4), meta, joinNames)).toContain('0,1 puntos');
-  // Lo aprendido por la IA nombra las parejas: las del mejor, o las que le restan al pick.
-  const ai = (points: number): Factor => ({ kind: 'ai', points, ai: [{ champ: '4', role: 'JUNGLE', relation: 'ally', points }] });
-  const gap = (mine: number, theirs: number) => gapText(result(cand('2', 0, [ai(mine)]), cand('1', 1, [ai(theirs)]), 3), meta, joinNames);
-  expect(gap(0.1, 1)).toContain(`rinde más junto a ${meta.champions['4']!.name}`);
-  const two: Factor = { kind: 'ai', points: 2, ai: [{ champ: '4', role: 'JUNGLE', relation: 'ally', points: 1 }, { champ: '5', role: 'MIDDLE', relation: 'enemy', points: 1 }] };
-  expect(gapText(result(cand('2', 0), cand('1', 3, [two, syn('3', 1)]), 3), meta, joinNames)).toContain('rinde más junto a Zed y contra Lux, y combina mejor con Ashe');
-  expect(gap(-1, -0.1)).toContain(`sufre menos junto a ${meta.champions['4']!.name}`);
+  expect(gapText(result(cand('2', 2.2), cand('1', 2.3), 4), meta)).toContain('0,1 puntos');
 });
 
 test('every rule explains itself', () => {

@@ -1,5 +1,5 @@
 import rawAttributes from '../data/attributes.json';
-import { aiFor, type AiHit } from './ai';
+import { aiFor } from './ai';
 import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
@@ -11,13 +11,13 @@ import { compositionRules, type RuleHit } from './rules';
 import { itemAttrs } from './threats';
 
 export interface Factor {
-  kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule' | 'ai';
+  kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule';
   points: number; // aporte ponderado a la nota; la suma de todos es `value`
   raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base) o súbditos de ventaja (lead)
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
   hit?: RuleHit;
-  ai?: AiHit[]; // las parejas que empujan hacia el resultado, de más a menos
+  learned?: number; // de `points`, lo que la IA aprendió de esa pareja
 }
 export interface Candidate {
   champ: ChampId;
@@ -171,8 +171,13 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta, playerRole)], enemyAttrs)) {
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
-    const learned = ai?.(champ);
-    if (learned?.points) factors.push({ kind: 'ai', points: AI_WEIGHT * learned.points, ai: learned.hits });
+    // Lo medido y lo aprendido de una pareja van juntos: por separado podrían contarse como dos razones opuestas.
+    for (const { points, ...pair } of ai?.(champ) ?? []) {
+      const learned = AI_WEIGHT * points;
+      const same = factors.find((f) => f.kind === pair.kind && f.role === pair.role);
+      if (same) Object.assign(same, { points: same.points + learned, learned });
+      else factors.push({ ...pair, points: learned, learned });
+    }
     const lowSample = games(champ) < MIN_GAMES;
     return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ), factors, lowSample };
   };

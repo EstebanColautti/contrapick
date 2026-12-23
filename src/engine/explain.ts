@@ -1,9 +1,8 @@
 import rawGuides from '../data/guides.json';
-import { AI_TEXT, AI_WHOLE, AI_WHY, joinList, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, PAIR_UNKNOWN, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { joinList, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
-import { topPairs, type AiHit } from './ai';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { mentions, OFF_ROLE_MIN, pairNames, traitReasons, whyOf } from './reasons';
+import { LEARNED_MIN, mentions, OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
@@ -92,12 +91,6 @@ function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, ro
   return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
 }
 
-const aiPairs = (f: Factor, meta: Meta, avoid = ''): AiHit[] => topPairs(f.ai!, (c) => mentions(avoid, nameOf(meta, c)));
-
-/** Nombra las parejas; si no queda ninguna, solo dice el resultado. */
-const aiText = (f: Factor, pairs: AiHit[], meta: Meta): string =>
-  (pairs.length > 0 ? AI_TEXT(pairNames(pairs, meta, joinNames), f.points > 0) : AI_WHOLE(f.points > 0));
-
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
 function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean): Line {
   const good = f.points > 0;
@@ -107,7 +100,6 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean):
     const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who, hybrid, via });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
-  if (f.ai) return { parts: [aiText(f, aiPairs(f, meta), meta)], key: `ai-${good ? 'good' : 'bad'}` };
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), slight)] };
 }
@@ -170,8 +162,7 @@ export function explain(
   const { factors, lowSample } = candidate;
   const seen = new Set<unknown>(); // escenas ya contadas
   const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
-  // La IA dice un patrón, no una causa: solo se cuenta si pesa.
-  const isBig = (f: Factor) => Math.abs(f.points) >= (f.ai ? EXPLAIN_MIN : limits.min ?? EXPLAIN_MIN);
+  const isBig = (f: Factor) => Math.abs(f.points) >= (limits.min ?? EXPLAIN_MIN);
   const tellable = factors
     // 'counters' negativo: el candidato sufre una amenaza. Solo hay texto para el dive y el poke.
     .filter((f) => f.kind !== 'base' && f.kind !== 'lead'
@@ -182,7 +173,7 @@ export function explain(
 
   // Una condición con consejo a favor y en contra (p. ej. contra rango) solo la decide el factor medido.
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
-  const laneRaw = factors.find((f) => f.kind === 'lane')?.raw ?? 0;
+  const lanePoints = factors.find((f) => f.kind === 'lane')?.points ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
   const tipWhen = new Map<Line, Condition>(); // condición de cada línea que viene de un consejo
   const textOf = (lines: Line[]) => lines.map((l) => l.parts.filter((p) => typeof p === 'string').join('')).join('\n');
@@ -206,7 +197,7 @@ export function explain(
     };
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
-      const why = limits.why && role ? (f.ai ? AI_WHY(meta.ai!.games) : f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
+      const why = limits.why && role ? (f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
       const { line: told, when } = reason(f);
       const line = { ...told, ...pointsOf(f) };
       // Un consejo del campeón contra ese rival ya trae su propio porqué.
@@ -232,14 +223,14 @@ export function explain(
         return { line: tipLine(same, met[same.when]!), when: same.when };
       }
       const slight = role !== undefined && f.champ !== undefined && f.role !== undefined
-        && !isClear(f.raw ?? 0, f.kind as 'lane' | 'vs' | 'syn', [role, candidate.champ], [f.role, f.champ], meta);
+        && Math.abs(f.learned ?? 0) < LEARNED_MIN && !isClear(f.raw ?? 0, f.kind as 'lane' | 'vs' | 'syn', [role, candidate.champ], [f.role, f.champ], meta);
       return { line: factorLine(f, meta, met, slight) };
     }
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
-    const laneClash = laneRaw !== 0 && laneRaw > 0 !== good;
+    const laneClash = lanePoints !== 0 && lanePoints > 0 !== good;
     const contradicts = (when: Condition) => (when.startsWith('lane')
-      ? laneRaw === 0 ? twoSided.has(when) : laneClash
+      ? lanePoints === 0 ? twoSided.has(when) : laneClash
       : twoSided.has(when));
     // Un consejo no nombra a quien lo medido pone en el otro grupo, si le quedan otros: confunde aunque las dos cosas sean ciertas.
     const against = new Set(relevant.filter((f) => f.points > 0 !== good).map((f) => f.champ));
@@ -255,7 +246,7 @@ export function explain(
     // contrario es tan grande como para nombrarlo.
     const raw = leadF?.raw ?? 0;
     if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good
-      && !(laneClash && Math.abs(laneRaw) >= EXPLAIN_MIN)) {
+      && !(laneClash && Math.abs(lanePoints) >= EXPLAIN_MIN)) {
       rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
     }
     // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo, y la ventaja medida no dice lo contrario.
@@ -285,7 +276,7 @@ export function explain(
     lines.push(...extra.slice(0, missing).map(({ text, why }) => ({ parts: [text], ...(why && { why }) })));
     // Si aún falta, lo medido que mueve poco la nota, sin volver a hablar de los mismos campeones.
     if (lines.length >= goal) return;
-    const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.raw ?? 0) >= 0.1 && f.points > 0 === good
+    const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.points) >= 0.05 && f.points > 0 === good
       && !mentions(textOf([...lines, ...other]), nameOf(meta, f.champ)));
     if (minor) lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor) });
   };
@@ -294,21 +285,6 @@ export function explain(
   const cons = side(guide?.bad ?? [], false, limits.cons, pros);
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
-  // La IA no nombra a quien sale en el otro grupo: diría lo contrario de él. A quien ya sale en el suyo, solo si no queda nadie más.
-  const learned = factors.find((f) => f.ai);
-  const aiLine = [...pros, ...cons].find((l) => l.key?.startsWith('ai-'));
-  if (learned && aiLine) {
-    const [same, opposite] = learned.points > 0 ? [pros, cons] : [cons, pros];
-    const fresh = aiPairs(learned, meta, textOf([...same, ...opposite].filter((l) => l !== aiLine)));
-    const pairs = fresh.length > 0 ? fresh : aiPairs(learned, meta, textOf(opposite));
-    aiLine.parts = [aiText(learned, pairs, meta)];
-    if (aiLine.why && role) {
-      const kinds = { ally: 'syn', enemy: 'vs', lane: 'lane' } as const;
-      const told = pairs.map((h) => whyOf({ kind: kinds[h.relation], points: h.points, champ: h.champ, role: h.role }, candidate.champ, role, meta, seen, enemies))
-        .find((t) => t && t !== PAIR_UNKNOWN);
-      if (told) aiLine.why = `${told} ${aiLine.why}`;
-    }
-  }
   // De lo que más mueve la nota a lo que menos; los consejos, al final.
   const byPoints = (a: Line, b: Line) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0);
   pros.sort(byPoints);

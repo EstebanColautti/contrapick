@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { ROLES, type ChampId, type Draft, type Meta, type Role, type RoleData } from '../shared/types';
-import { NEUTRAL } from './config';
+import { AI_WEIGHT, NEUTRAL } from './config';
 import { mix } from './rules';
 import { attrsOf, available, gradeOf, gradePick, scoreDraft } from './score';
 
@@ -111,6 +111,15 @@ describe('scoreDraft', () => {
     ]);
     expect(c.value).toBeCloseTo(1.8, 9);
     expect(c.value).toBe(c.factors.reduce((t, f) => t + f.points, 0));
+  });
+
+  test('what the AI learned of a pair joins what was measured, in one factor', () => {
+    const m = { ...meta({ '20': 500 }), ai: { games: 1, signs: [1, 1], pairs: { '20|MIDDLE': [1, 0, 0, 0, 2, 0], '1|TOP': [1, 0, 0, 0, 0, 0], '7|MIDDLE': [0, 0, 0, 0, 0, 1] } } };
+    const c = scoreDraft(draft(), m, data({ base: { '20': 0 }, lane: { '20': { '7': -0.5 } } }))!.best;
+    expect(c.factors).toEqual([
+      { kind: 'lane', points: -0.5 + 2 * AI_WEIGHT, raw: -0.5, learned: 2 * AI_WEIGHT, champ: '7', role: 'MIDDLE' },
+      { kind: 'syn', points: AI_WEIGHT, learned: AI_WEIGHT, champ: '1', role: 'TOP' },
+    ]);
   });
 
   test('general strength does not move the grade of a champion that plays the role', () => {
