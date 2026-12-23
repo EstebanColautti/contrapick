@@ -498,6 +498,14 @@ describe('range', () => {
   });
 });
 
+test('a tip does not name a rival the measured matchup puts on the other side, unless nobody else is left', () => {
+  const guide: Guide = { plan: '', good: [{ when: 'enemySquishy', text: 'Elimina a {who}' }], bad: [] };
+  const losing = [stat('vs', -1, '3')];
+  expect(run(losing, guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Azir');
+  expect(run(losing, guide, met({ enemySquishy: ['3'] })).pros).toContain('Elimina a Annie');
+  expect(run([], guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Annie y Azir');
+});
+
 test('guideOf looks up by Data Dragon id', () => {
   const m = { champions: { 32: { id: 'Amumu', name: 'Amumu' }, 999: { id: 'Nadie', name: 'Nadie' } } } as unknown as Meta;
   expect(guideOf('32', m)?.plan).toEqual(expect.any(String));
