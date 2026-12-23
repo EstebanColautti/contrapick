@@ -269,7 +269,7 @@ async function publishWindow(ctx: Context, state: State): Promise<string[] | nul
   });
   const runes = await ctx.runes().catch((e: unknown) => {
     ctx.log(`Sin runas para aconsejar: ${message(e)}`);
-    return {};
+    return undefined;
   });
   const published = buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items, runes);
   if (ctx.ai) published.meta.ai = JSON.parse(await readFile(ctx.ai, 'utf8')) as AiModel;

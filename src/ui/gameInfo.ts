@@ -18,6 +18,7 @@ interface RawItem {
   gold: { base: number; total: number; sell: number; purchasable: boolean };
 }
 interface RawSpell { description: string; cooldownBurn: string; costBurn: string; resource?: string }
+interface RawSummoner { key: string; description: string; cooldownBurn: string }
 interface RawTree { slots: { runes: { id: number; shortDesc: string; longDesc: string }[] }[] }
 interface RawChampion { partype: string; passive: { description: string }; spells: RawSpell[] }
 
@@ -116,4 +117,10 @@ export async function runeInfo(meta: Meta, id: string): Promise<string> {
   const rune = trees.flatMap((t) => t.slots.flatMap((s) => s.runes)).find((r) => String(r.id) === id);
   if (!rune) throw new Error(id);
   return parseRune(rune);
+}
+
+export async function spellInfo(meta: Meta, key: string): Promise<AbilityInfo> {
+  const spell = Object.values(await load<Record<string, RawSummoner>>(meta, 'summoner')).find((s) => s.key === key);
+  if (!spell) throw new Error(key);
+  return { text: plain(spell.description), cooldown: burn(spell.cooldownBurn), cost: null };
 }

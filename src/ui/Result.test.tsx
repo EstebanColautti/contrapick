@@ -279,14 +279,18 @@ test('the rune page shows its icons, who asks for each change and what it replac
     const [id, row] = x.split('-');
     return [id, { name: `Runa ${id}`, icon: 'x.png', row: `8000-${row}` }];
   }));
-  render(<RuneTips meta={{ ...meta, runes }} advice={{
+  const spells = { 4: { name: 'Destello', img: 'x.png' }, 12: { name: 'Teleportación', img: 'x.png' }, 14: { name: 'Ignición', img: 'x.png' } };
+  render(<RuneTips meta={{ ...meta, runes, spells }} advice={{
     page: ['8010', '9111', '9105', '8017', '8444', '8451'], rate: 0.82,
-    tips: [{ rune: '8010', who: [] }, { rune: '8017', from: '8299', who: ['5', '6'], side: 'enemies' }],
+    tips: [{ rune: '8010', who: [] }, { rune: '8017', from: '8299', who: ['5', '6'], side: 'enemies' }, { rune: '9111', from: '9105', gain: 1.4, who: [] }],
+    spells: { pair: ['4', '14'], rate: 0.2, from: ['4', '12'], gain: 1.6 },
   }} />);
   expect(document.querySelectorAll('.rune-page li')).toHaveLength(6);
-  const [key, cut] = [...document.querySelectorAll<HTMLElement>('.rune-tips > ul:last-child > li')];
+  const [key, cut, win, cast] = [...document.querySelectorAll<HTMLElement>('.rune-tips > ul:last-child > li')];
   expect(key!.textContent).toContain('Lleva esta runa clave en el 82\u00a0% de sus partidas');
   expect(key!.textContent).not.toContain(UI.items.against);
   expect(within(cut!).getByAltText('Campeón 5')).toBeTruthy();
   expect(cut!.textContent).toContain('En lugar de Runa 8299');
+  expect(win!.textContent).toContain('Con ella gana 1,4 puntos más de winrate que con Runa 9105');
+  expect(cast!.textContent).toContain('Destello e IgniciónCon ellos gana 1,6 puntos más de winrate que con Destello y Teleportación');
 });

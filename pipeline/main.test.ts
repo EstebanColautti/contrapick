@@ -60,7 +60,7 @@ describe('run', () => {
       items: async () => ({ '3075': ['antiHeal'] }),
       finished: async () => new Set(['3075']),
       buildItems: async () => ({ '3075': { name: 'Cota de espinas', cats: ['antiHeal', 'armor'] } }),
-      runes: async () => ({}),
+      runes: async () => ({ runes: {}, spells: {} }),
       createClient: () => ({
         async get<T>(h: string, path: string): Promise<T | null> {
           calls.push(`${h}${path}`);

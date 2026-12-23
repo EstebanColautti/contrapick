@@ -36,6 +36,9 @@ const TAG_RUNES: Record<string, string[]> = {
   Marksman: ['8008-8009-9103-8014-8304-8345', '8021-8009-9103-8014-8304-8345'],
   Support: ['8214-8226-8210-8237-8453-8473', '8465-8463-8473-8453-8345-8347'],
 };
+const ROLE_SPELLS: Record<Role, string[]> = {
+  TOP: ['4-12', '4-14'], JUNGLE: ['4-11', '6-11'], MIDDLE: ['4-12', '4-14'], BOTTOM: ['4-21', '4-7'], UTILITY: ['4-14', '3-4'],
+};
 const SWAPS = ['8014', '8017', '8444', '8473', '8242', '8237', '8236'];
 
 const { version, champions, tags } = await fetchChampions();
@@ -101,7 +104,8 @@ for (let i = 0; i < GAMES; i++) {
 const published = buildPublished(counts, champions, version, new Date().toISOString());
 const items = await fetchBuildItems();
 published.meta.items = items;
-published.meta.runes = await fetchRunes();
+const setup = await fetchRunes();
+Object.assign(published.meta, setup);
 for (const r of ROLES) {
   for (const id of pools[r]) {
     const own = new Set(tags[id]!.flatMap((t) => TAG_ITEMS[t] ?? []).filter((item) => items[item]));
@@ -111,8 +115,14 @@ for (const r of ROLES) {
     const [first, second] = tags[id]!.map((t) => TAG_RUNES[t]!);
     const pages = [...first!, second?.[0] ?? first![0]!].filter((p, i, all) => all.findIndex((x) => x.split('-')[0] === p.split('-')[0]) === i);
     (published.roles[r].runes ??= {})[id] = {
-      pages: pages.map((p, i) => [p, [0.55, 0.25, 0.2][i]!]),
-      used: Object.fromEntries(SWAPS.map((rune) => [rune, Math.round((0.1 + rng() * 0.3) * 100) / 100])),
+      pages: pages.map((p, i) => {
+        const own = p.split('-').slice(1);
+        const rows = own.map((rune) => setup.runes[rune]!.row);
+        const options = [...own, ...SWAPS.filter((rune) => !own.includes(rune) && rows.includes(setup.runes[rune]!.row))];
+        return [p, [0.55, 0.25, 0.2][i]!, Object.fromEntries(options.map((rune) =>
+          [rune, [own.includes(rune) ? 0.6 : 0.2, Math.round((rng() * 1.6 - 0.8) * 10) / 10]]))];
+      }),
+      spells: ROLE_SPELLS[r].map((pair, i) => [pair, [0.7, 0.2][i]!, Math.round((rng() * 1.6 - 0.8) * 10) / 10]),
     };
   }
 }
