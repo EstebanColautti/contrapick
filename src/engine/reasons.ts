@@ -96,17 +96,17 @@ const charges = (v: ChampAttrs): boolean => v.dive >= 2 || (v.engage >= 2 && !v.
 function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text: Scene }[] {
   const t = PAIR_TEXTS;
   type SceneCheck = [boolean, Scene];
+  const damage = (x: ChampAttrs) => x.style !== 'utility';
   const oneWay = (x: ChampAttrs, y: ChampAttrs): SceneCheck[] => (good ? [
-    [x.engage >= 2 && x.cc >= 2 && y.engage < 2 && (y.style === 'burst' || y.ranged), t.setup],
+    [x.engage >= 2 && x.cc >= 2 && y.engage < 2 && damage(y) && (y.style === 'burst' || y.ranged), t.setup],
     [x.peel >= 2 && isCarry(y), t.guard],
     [x.shields >= 2 && y.dive >= 2, t.escort],
-    [x.frontline >= 2 && y.ranged && y.frontline === 0, t.wall],
+    [x.frontline >= 2 && y.ranged && y.frontline === 0 && damage(y), t.wall],
   ] : [
     [x.dive >= 2 && x.peel === 0 && isCarry(y), t.leave],
     [x.engage >= 2 && y.poke >= 2 && y.engage < 2, t.tempo],
   ]);
   // Más generales: solo si ninguna de las otras escenas cuenta la pareja.
-  const damage = (x: ChampAttrs) => x.style !== 'utility';
   const general = (x: ChampAttrs, y: ChampAttrs): SceneCheck[] => (good ? [
     [x.cc >= 2 && y.cc <= 1 && damage(y), t.catch],
     [x.dive >= 2 && y.ranged && y.dive <= 1 && damage(y), t.pincer],
@@ -140,14 +140,17 @@ const flip = (text: Scene): Scene => (x, y, v, k) => text(y, x, v, k);
 
 /** Escenas más generales: solo para explicar una buena pareja que ya está medida. */
 function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
-  const { dive, chain, mend } = PAIR_TEXTS;
-  const mends = (x: ChampAttrs, y: ChampAttrs) => x.style === 'utility' && ((x.healing ?? x.sustain) >= 2 || x.shields >= 2)
-    && y.style !== 'utility' && y.frontline <= 1;
+  const { dive, chain, mend, behind } = PAIR_TEXTS;
+  const cares = (x: ChampAttrs) => x.style === 'utility' && ((x.healing ?? x.sustain) >= 2 || x.shields >= 2);
+  const mends = (x: ChampAttrs, y: ChampAttrs) => cares(x) && y.style !== 'utility' && y.frontline <= 1;
+  const backs = (x: ChampAttrs, y: ChampAttrs) => x.frontline >= 2 && cares(y) && y.ranged;
   return [
     ...(a.dive >= 2 && b.dive >= 2 ? [{ id: dive, text: dive }] : []),
     ...(a.cc >= 2 && b.cc >= 2 ? [{ id: chain, text: chain }] : []),
     ...(mends(a, b) ? [{ id: mend, text: mend }] : []),
     ...(mends(b, a) ? [{ id: mend, text: flip(mend) }] : []),
+    ...(backs(a, b) ? [{ id: behind, text: behind }] : []),
+    ...(backs(b, a) ? [{ id: behind, text: flip(behind) }] : []),
   ];
 }
 

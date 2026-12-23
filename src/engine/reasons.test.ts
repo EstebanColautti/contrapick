@@ -51,6 +51,20 @@ test('who starts fights from afar is never said to go in', () => {
   expect(why('1')).not.toBe(PAIR_TEXTS.apart('Sona', 'Jinx', SOME_RIVAL));
 });
 
+test('a support is not said to deal the damage: behind a front line it keeps it alive', () => {
+  const list = Object.entries({ 1: 'Leona', 2: 'Jinx', 3: 'Milio' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const whys = (other: string) => {
+    const seen: Seen = new Map();
+    return [1, 2, 3, 4, 5, 6].map(() => whyOf(syn(other, 0.5), '1', 'TOP', wide, seen));
+  };
+  const { behind, setup, wall } = PAIR_TEXTS;
+  expect(whys('2')).toEqual(expect.arrayContaining([setup('Leona', 'Jinx', SOME_RIVAL), wall('Leona', 'Jinx', SOME_RIVAL)]));
+  expect(whys('3')).toContain(behind('Leona', 'Milio', SOME_RIVAL));
+  expect(whys('3')).not.toContain(setup('Leona', 'Milio', SOME_RIVAL));
+  expect(whys('3')).not.toContain(wall('Leona', 'Milio', SOME_RIVAL));
+});
+
 test('a general scene explains a measured pair, but is never guessed without data', () => {
   expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Map(), enemies)).toBe(PAIR_TEXTS.apart('Malphite', 'Jinx', 'Ashe'));
   const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
