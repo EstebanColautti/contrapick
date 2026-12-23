@@ -228,8 +228,8 @@ test('no tie note when the pick is clearly worse', () => {
 test('the pick shows the item it builds against this draft', () => {
   // Dos rivales que curan mucho; el resto es neutral.
   const kit = { games: 1e9, sustain: 1, shields: 0, build: {} };
-  meta.items = { 3033: { name: 'Recordatorio mortal', cats: ['antiHeal'] } };
-  meta.kit = Object.fromEntries([['5|TOP', kit], ['6|JUNGLE', kit], ['50|JUNGLE', { ...kit, games: 0, builds: { 3033: 0.3 } }]]);
+  meta.items = { 3033: { name: 'Recordatorio mortal', cats: ['antiHeal', 'armorPen'] }, 3036: { name: 'Dominik', cats: ['armorPen'] } };
+  meta.kit = Object.fromEntries([['5|TOP', kit], ['6|JUNGLE', kit], ['50|JUNGLE', { ...kit, games: 0, builds: { 3033: 0.3, 3036: 0.5 } }]]);
   try {
     champions[50]!.id = 'Garen';
     champions[5]!.id = 'Soraka';
@@ -238,6 +238,7 @@ test('the pick shows the item it builds against this draft', () => {
     expect(within(tip).getByText('Recordatorio mortal')).toBeTruthy();
     expect(within(tip).getByText(UI.items.cats.antiHeal)).toBeTruthy();
     expect(within(tip).getByText(/cura a su equipo con/)).toBeTruthy();
+    expect(tip.textContent).toMatch(/No se puede llevar junto con\s+Dominik\. Aquí rinde más este: se curan más/);
     expect(within(tip).getByText(/^Arma un cortacuras en el 30.% de sus partidas$/)).toBeTruthy();
     cleanup();
     show(cand('32'));

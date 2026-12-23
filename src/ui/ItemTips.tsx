@@ -34,7 +34,7 @@ export function ItemTips({ tips, meta, champ }: { tips: BuildTip[]; meta: Meta; 
     <section className="item-tips">
       <h4>{UI.items.title}</h4>
       <ul>
-        {tips.map(({ item, cats, rate, who, use }, n) => {
+        {tips.map(({ item, cats, rate, who, use, instead }, n) => {
           const how: Part[] = use?.how
             ? [' ', ...use!.keys.flatMap((k, i): Part[] => (i > 0 ? [' y ', { ability: k }] : [{ ability: k }])), UI.items.how[use!.how!](use!.keys.length)]
             : [];
@@ -62,6 +62,14 @@ export function ItemTips({ tips, meta, champ }: { tips: BuildTip[]; meta: Meta; 
                   </p>
                 )}
                 <p className="why"><Rich parts={[(item && UI.items.byItem[item]) || UI.items.byCat[cats[0]!]!, ...how]} meta={meta} champ={champ} /></p>
+                {instead && (
+                  <p className="why">
+                    {UI.items.onlyOne} <span className="keep"><ItemIcon meta={meta} item={instead.item} /> {meta.items![instead.item]!.name}</span>
+                    {instead.ally
+                      ? <>. <Rich parts={[UI.items.allyCuts(meta.champions[instead.ally]!.name)]} meta={meta} champ={champ} /></>
+                      : UI.items.better[cats.includes('antiHeal') ? 'cut' : 'pen']}
+                  </p>
+                )}
                 {item && <p className="item-rate">{UI.items.rate(Math.round(rate * 100), cats.includes('antiHeal')).replace(' %', '\u00a0%')}</p>}
               </div>
             </li>

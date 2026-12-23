@@ -476,9 +476,15 @@ export const UI = {
       percentHp: 'Daño por % de vida', armor: 'Armadura', magicResist: 'Resistencia mágica',
       lifesteal: 'Robo de vida', shield: 'Escudo',
     } satisfies Record<ItemCat, string>,
+    onlyOne: 'No se puede llevar junto con',
+    allyCuts: (who: string) => `${who} ya suele llevar un cortacuras, y las Heridas Graves no se suman.`,
+    better: {
+      cut: '. Aquí rinde más este: se curan más de lo que aguantan.',
+      pen: '. Aquí rinde más este: aguantan más de lo que se curan.',
+    },
     // Por id de ítem, con el efecto que tiene en 16.24; los demás usan el texto de su categoría.
     byItem: {
-      3033: 'Su daño físico deja Heridas Graves: cada curación rival rinde menos.',
+      3033: 'Hace dos cosas a la vez: su daño físico deja Heridas Graves, para que cada curación rival rinda menos, e ignora parte de su armadura.',
       3036: 'Pega más cuanta más vida extra tiene el rival, y además ignora parte de su armadura.',
       3071: 'Cada golpe le baja la armadura al rival, y eso lo aprovecha todo aliado AD.',
       3075: 'Le deja Heridas Graves a quien te pega con ataques básicos: si se cura golpeándote, se cura menos.',

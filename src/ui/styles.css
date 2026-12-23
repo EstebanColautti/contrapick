@@ -2607,7 +2607,8 @@ button.slot-body:focus-visible::before {
   height: 24px;
 }
 
-.item-sources .item-icon {
+.item-sources .item-icon,
+.item-tips .why .item-icon {
   --bevel: 4px;
   display: inline-block;
   width: 1.5em;

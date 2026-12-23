@@ -77,7 +77,7 @@ export function answerTo(champ: ChampId, role: Role, meta: Meta, cat: 'antiHeal'
 }
 
 const FULL_RATE = 0.25; // armarlo en 1 de cada 4 partidas ya es saber armarlo cuando toca
-const usual = (rate = 0) => Math.min(1, rate / FULL_RATE);
+export const usual = (rate = 0) => Math.min(1, rate / FULL_RATE);
 
 /** Lo mismo en números, para la nota. */
 export function itemAttrs(champ: ChampId, role: Role, meta: Meta) {
