@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { LEGAL, NEUTRAL_TEXT, PRODUCT, ROLE_NAMES, SAMPLE_TEXT } from '../i18n/es';
+import { LANE_WHY, LEGAL, NEUTRAL_TEXT, PRODUCT, ROLE_NAMES, SAMPLE_TEXT } from '../i18n/es';
 import type { Meta } from '../shared/types';
 import { CONDITIONS, type MetConditions } from './conditions';
 import {
   EXPLAIN_MIN, explain, explainRanking, guideOf, joinNames, pickLimits, resolve, ROW_LIMITS,
-  type Guide, type Line, type Part,
+  type Guide, type Line,
 } from './explain';
+import type { Part } from './kits';
 import type { RuleHit, RuleId } from './rules';
 import type { Candidate, Factor } from './score';
 
@@ -418,9 +419,14 @@ describe('lead', () => {
   test('a lane matchup that says the opposite hides it, one that agrees comes first', () => {
     expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup (Jinx)'] });
     expect(run2([lead(9), stat('lane', -0.2, '2')]).pros).toEqual([expect.stringContaining('9 súbditos de ventaja')]); // demasiado chico para contradecir
-    expect(run2([lead(9), stat('lane', 2, '2')]).pros).toEqual([
-      'Buen matchup (Jinx)', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx.',
-    ]);
+    // Nada más explica el matchup: la ventaja es su porqué, y no se repite aparte.
+    const why = (lane: number, ahead: number) => {
+      const e = explain({ candidate: cand([lead(ahead), stat('lane', lane, '2')]), guide: undefined, meta, met: met(), role: 'TOP' }, { pros: 5, cons: 5 });
+      return [...e.pros, ...e.cons].map((l) => (l.why ?? l.parts).join(''));
+    };
+    expect(why(2, 9)).toEqual([LANE_WHY('TOP', true, true, 9)]);
+    expect(why(2, -9)).toEqual([LANE_WHY('TOP', true, false, 9)]);
+    expect(why(-2, 9)).toEqual([LANE_WHY('TOP', false, true, 9)]);
   });
 
   test('comes after guide tips and before the generic range line', () => {

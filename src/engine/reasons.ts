@@ -1,7 +1,8 @@
-import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SAME_REASON, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
 import { heals } from './conditions';
 import { GRADE_SLOPE } from './config';
+import { attacks, trickOf, withAbilities, type Trick } from './kits';
 import { isCarry } from './rules';
 import type { Line } from './explain';
 import { attrsOf, filled, isClear, type Candidate, type Factor, type PickResult } from './score';
@@ -10,14 +11,40 @@ import { attrsOf, filled, isClear, type Candidate, type Factor, type PickResult 
 export const mentions = (text: string, name: string): boolean =>
   text.split(name).some((before, i, all) => i < all.length - 1 && !/\p{L}$/u.test(before) && !/^\p{L}/u.test(all[i + 1]!));
 
-type Text = (a: string, b: string) => string;
+type Text = (typeof EDGE_TEXTS)[keyof typeof EDGE_TEXTS];
 type Check = [boolean, Text];
+interface Told { id: unknown; text: string }
+/** Los motivos ya contados: con quién y en qué grupo. */
+export type Seen = Map<unknown, { who: string; good: boolean } | undefined>;
+
+/** Habilidades concretas de `x` que responden a cómo pelea `y`. */
+function tricks(x: ChampId, y: ChampId, b: ChampAttrs, meta: Meta): Told[] {
+  const t = EDGE_TEXTS;
+  const [mine, theirs] = [meta.champions[x]!.name, meta.champions[y]!.name];
+  const hits = attacks(y, meta);
+  const wall = trickOf('block', y, meta);
+  const shot = trickOf('skillshot', y, meta);
+  // El último dato es la habilidad de `y` que entra en juego.
+  const checks: [Trick, boolean, Text, string?][] = [
+    ['dodge', hits, t.dodge],
+    ['morph', hits, t.morph],
+    ['stopDash', b.mobility >= 2, t.stopDash],
+    ['pass', wall !== undefined, t.pass, wall],
+    ['block', hits && b.ranged, t.block],
+    ['summon', shot !== undefined, t.inTheWay, shot],
+    ['summon', hits && b.ranged, t.summon],
+    ['farHit', b.ranged && b.frontline === 0, t.farHit],
+  ];
+  return checks.flatMap(([trick, met, id, other = '']) => {
+    const key = met && trickOf(trick, x, meta);
+    return key ? [{ id, text: id(mine, theirs, key, other) }] : [];
+  });
+}
 
 /** Rasgos de `a` que explican su ventaja sobre `b`, del más al menos decisivo. */
 function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
   const t = EDGE_TEXTS;
   const checks: Check[] = [
-    [a.cc >= 2 && b.mobility === 0, t.lock],
     [a.dive >= 2 && b.ranged && b.mobility <= 1, t.reach],
     [a.style === 'burst' && b.frontline === 0, t.burst],
     [heals(a) && b.poke >= 2, t.outlast],
@@ -37,10 +64,12 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
 function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boolean): Text[] {
   const t = EDGE_TEXTS;
   const order = ['early', 'mid', 'late'];
+  const duelist = !b.ranged && b.style === 'sustained' && b.frontline <= 1;
   const checks: Check[] = [
+    [a.cc >= 2 && b.mobility === 0, t.lock],
     [a.cc >= 2 && b.engage >= 2, t.stop],
     [a.style === 'sustained' && b.frontline >= 2, t.grind],
-    [a.mobility >= 2 && b.style === 'burst', t.dodge],
+    [a.mobility >= 2 && b.style === 'burst', t.evade],
     [a.engage >= 2 && b.frontline === 0, t.force],
     [a.cc >= 2 && b.mobility === 1, t.hold],
     [a.frontline === 2 && b.style === 'burst', t.soak],
@@ -49,7 +78,9 @@ function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boole
     [a.cc >= 2 && b.cc === 0, t.halt],
     [!laning && a.ranged && a.poke >= 2 && !b.ranged, t.kite],
     [a.mobility >= 2 && a.mobility > b.mobility, t.agile],
-    [!laning && longer, t.reachOut],
+    [!laning && a.ranged && a.style === 'sustained' && duelist, t.chase],
+    [!laning && a.peel >= 2 && duelist, t.shove],
+    [longer, t.reachOut],
     [laning && a.scaling === 'early' && b.scaling !== 'early', t.early],
     [!laning && order.indexOf(a.scaling) > order.indexOf(b.scaling), t.later],
   ];
@@ -81,8 +112,6 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
   ] : []);
   const both = (test: (x: ChampAttrs) => boolean) => test(a) && test(b);
   const shared: SceneCheck[] = good ? [
-    [both((x) => x.dive >= 2), t.dive],
-    [both((x) => x.cc >= 2), t.chain],
     [both((x) => x.poke >= 2), t.siege],
     [both((x) => x.scaling === 'early'), t.rush],
   ] : [
@@ -95,14 +124,28 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
     [both((x) => x.ap <= 0.25 && x.style !== 'utility'), t.sameAD],
     [both((x) => x.ap >= 0.75 && x.style !== 'utility'), t.sameAP],
   ];
-  const swap = (text: Scene): Scene => (x, y, v) => text(y, x, v);
   return [
     ...oneWay(a, b).map(([met, id]) => ({ met, id, text: id })),
-    ...oneWay(b, a).map(([met, id]) => ({ met, id, text: swap(id) })),
+    ...oneWay(b, a).map(([met, id]) => ({ met, id, text: flip(id) })),
     ...shared.map(([met, id]) => ({ met, id, text: id })),
     ...general(a, b).map(([met, id]) => ({ met, id, text: id })),
-    ...general(b, a).map(([met, id]) => ({ met, id, text: swap(id) })),
+    ...general(b, a).map(([met, id]) => ({ met, id, text: flip(id) })),
   ].filter(({ met }) => met);
+}
+
+const flip = (text: Scene): Scene => (x, y, v, k) => text(y, x, v, k);
+
+/** Escenas más generales: solo para explicar una buena pareja que ya está medida. */
+function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
+  const { dive, chain, mend } = PAIR_TEXTS;
+  const mends = (x: ChampAttrs, y: ChampAttrs) => x.style === 'utility' && ((x.healing ?? x.sustain) >= 2 || x.shields >= 2)
+    && y.style !== 'utility' && y.frontline <= 1;
+  return [
+    ...(a.dive >= 2 && b.dive >= 2 ? [{ id: dive, text: dive }] : []),
+    ...(a.cc >= 2 && b.cc >= 2 ? [{ id: chain, text: chain }] : []),
+    ...(mends(a, b) ? [{ id: mend, text: mend }] : []),
+    ...(mends(b, a) ? [{ id: mend, text: flip(mend) }] : []),
+  ];
 }
 
 /** Escenas más generales: solo para explicar una mala pareja que ya está medida. */
@@ -111,17 +154,10 @@ function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[
   const leaves = (x: ChampAttrs, y: ChampAttrs) => (x.dive >= 2 || x.engage >= 2) && y.ranged && y.dive <= 1;
   return [
     ...(leaves(a, b) ? [{ id: apart, text: apart }] : []),
-    ...(leaves(b, a) ? [{ id: apart, text: ((x, y, v) => apart(y, x, v)) as Scene }] : []),
+    ...(leaves(b, a) ? [{ id: apart, text: flip(apart) }] : []),
     ...(a.mobility <= 1 && b.mobility <= 1 ? [{ id: feet, text: feet }] : []),
     ...(a.frontline <= 1 && b.frontline <= 1 ? [{ id: noWall, text: noWall }] : []),
   ];
-}
-
-/** Escena que explica la pareja; `seen` evita contar dos veces la misma. */
-function pair(a: ChampAttrs, b: ChampAttrs, good: boolean, seen: Set<unknown>, measured = false): { id: Scene; text: Scene } | undefined {
-  const hit = [...scenes(a, b, good), ...(measured && !good ? broadClashes(a, b) : [])].find(({ id }) => !seen.has(id));
-  if (hit) seen.add(hit.id);
-  return hit;
 }
 
 /** Rival de la escena: el blanco más frágil o quien más se lanza encima. */
@@ -134,33 +170,52 @@ function rivalOf(enemies: Team | undefined, fragile: boolean, meta: Meta): strin
 }
 
 const sceneRival = (id: Scene, good: boolean, enemies: Team | undefined, meta: Meta) => rivalOf(enemies, good
-  ? id !== PAIR_TEXTS.guard && id !== PAIR_TEXTS.twoTypes
+  ? !([PAIR_TEXTS.guard, PAIR_TEXTS.twoTypes, PAIR_TEXTS.mend] as Scene[]).includes(id)
   : ([PAIR_TEXTS.kited, PAIR_TEXTS.waiting, PAIR_TEXTS.apart, PAIR_TEXTS.feet] as Scene[]).includes(id), meta);
 
+/** El primer motivo sin contar. Si ya se contaron todos, remite al campeón de su grupo con el que se contó. */
+function tell(reasons: Told[], seen: Seen, who: string, good: boolean): string | undefined {
+  const fresh = reasons.find(({ id }) => !seen.has(id));
+  if (fresh) {
+    seen.set(fresh.id, { who, good });
+    return fresh.text;
+  }
+  const same = reasons.map(({ id }) => seen.get(id)).find((s) => s?.good === good);
+  return same ? SAME_REASON(same.who) : reasons[0]?.text;
+}
+
 /** Por qué pesa un matchup o una sinergia, en una o dos frases; undefined si ningún rasgo claro lo explica. */
-export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Set<unknown>, enemies?: Team): string | undefined {
+export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: Seen, enemies?: Team): string | undefined {
   const good = f.points > 0;
   if (f.champ === undefined || f.role === undefined) return undefined;
   const [me, other] = [attrsOf(champ, meta, role), attrsOf(f.champ, meta, f.role)];
   const [mine, theirs] = [meta.champions[champ]!.name, meta.champions[f.champ]!.name];
   if (f.kind === 'syn') {
-    const scene = pair(me, other, good, seen, true);
-    return scene?.text(mine, theirs, sceneRival(scene.id, good, enemies, meta));
+    const { reachAll } = PAIR_TEXTS;
+    const helps = (x: ChampId, y: ChampAttrs) => (good && (y.dive >= 2 || y.split >= 2) ? trickOf('global', x, meta) : undefined);
+    const [iHelp, helpsMe] = [helps(champ, other), helps(f.champ, me)];
+    const list = [
+      ...(iHelp ? [{ id: reachAll, text: reachAll, key: iHelp }] : []),
+      ...(helpsMe ? [{ id: reachAll, text: flip(reachAll), key: helpsMe }] : []),
+      ...[...scenes(me, other, good), ...(good ? broadScenes(me, other) : broadClashes(me, other))].map((s) => ({ ...s, key: '' })),
+    ];
+    return tell(list.map(({ id, text, key }) => ({ id, text: text(mine, theirs, sceneRival(id, good, enemies, meta), key) })), seen, theirs, good);
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
   const [a, b] = good ? [me, other] : [other, me];
+  const [x, y] = good ? [champ, f.champ] : [f.champ, champ];
   const range = (c: ChampId) => meta.champions[c]!.range ?? 0;
-  const longer = a.ranged && b.ranged && (range(champ) - range(f.champ)) * (good ? 1 : -1) >= 50;
-  const fits = [...edges(a, b, laning), ...broadEdges(a, b, laning, longer)];
-  const text = fits.find((t) => !seen.has(t)); // la misma frase con otros nombres no enseña nada nuevo
-  if (text) seen.add(text);
-  return good ? text?.(mine, theirs) : text?.(theirs, mine);
+  // En línea, el alcance decide sobre todo entre tiradores.
+  const longer = a.ranged && b.ranged && range(x) - range(y) >= 50 && (!laning || role === 'BOTTOM');
+  const traits = [...edges(a, b, laning), ...broadEdges(a, b, laning, longer)];
+  const [winner, loser] = good ? [mine, theirs] : [theirs, mine];
+  return tell([...tricks(x, y, b, meta), ...traits.map((t) => ({ id: t, text: t(winner, loser, '', '') }))], seen, theirs, good);
 }
 
 /** Razones por rasgos, sin medir: completan la explicación cuando lo medido dice poco. Nunca contradicen un dato medido con claridad. */
 export function traitReasons(
   { champ, role, good, factors, meta, seen, enemies, allies, said, opposite }: {
-    champ: ChampId; role: Role; good: boolean; factors: Factor[]; meta: Meta; seen: Set<unknown>;
+    champ: ChampId; role: Role; good: boolean; factors: Factor[]; meta: Meta; seen: Seen;
     enemies: Team; allies: Team; said: string; // lo ya escrito en ese grupo: no se vuelve a hablar de los mismos campeones
     opposite: string; // lo escrito en el otro grupo: no se alaba y critica al mismo aliado
   },
@@ -177,11 +232,13 @@ export function traitReasons(
     if (f && (mentions(opposite, name(other)) || Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
     const them = attrsOf(other, meta, r);
     const laning = r === role && role !== 'JUNGLE';
-    const text = (good ? edges(me, them, laning) : edges(them, me, laning)).find((t) => !seen.has(t));
-    if (!text) continue;
-    seen.add(text).add(other);
     const theirs = name(other);
-    out.push({ parts: [good ? text(mine, theirs) : text(theirs, mine)] });
+    const [x, y, a, b] = good ? [champ, other, me, them] : [other, champ, them, me];
+    const hit = [...tricks(x, y, b, meta), ...edges(a, b, laning).map((t) => ({ id: t, text: t(name(x), name(y), '', '') }))]
+      .find(({ id }) => !seen.has(id));
+    if (!hit) continue;
+    seen.set(hit.id, { who: theirs, good }).set(other, undefined);
+    out.push({ parts: withAbilities(hit.text) });
   }
   // Casi toda pareja admite escenas en los dos sentidos: primero las de uno solo, y en contra únicamente esas.
   const pairs = filled(allies)
@@ -191,9 +248,11 @@ export function traitReasons(
     .filter((p) => good || p.oneSided)
     .sort((x, y) => Number(y.oneSided) - Number(x.oneSided));
   for (const { other, them } of pairs) {
-    const scene = pair(me, them, good, seen);
+    const scene = scenes(me, them, good).find(({ id }) => !seen.has(id));
     if (!scene) continue;
-    out.push({ parts: [PAIR_TRAIT(good)], champ: other, ally: true, why: scene.text(mine, name(other), sceneRival(scene.id, good, enemies, meta)) });
+    seen.set(scene.id, { who: name(other), good });
+    const why = scene.text(mine, name(other), sceneRival(scene.id, good, enemies, meta), '');
+    out.push({ parts: [PAIR_TRAIT(good)], champ: other, ally: true, why: [why] });
     break; // una escena basta
   }
   return out;

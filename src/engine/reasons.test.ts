@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest';
-import { EDGE_TEXTS, PAIR_TEXTS, RULE_WHY, SOME_RIVAL } from '../i18n/es';
+import { EDGE_TEXTS, PAIR_TEXTS, RULE_WHY, SAME_REASON, SOME_RIVAL } from '../i18n/es';
 import attributes from '../data/attributes.json';
+import kits from '../data/kits.json';
 import type { ChampAttrs, ChampId, Meta, Team } from '../shared/types';
 import { GRADE_SLOPE } from './config';
-import { gapOf, mentions, traitReasons, whyOf } from './reasons';
+import { withAbilities } from './kits';
+import { gapOf, mentions, traitReasons, whyOf, type Seen } from './reasons';
 import type { Line } from './explain';
 import type { Candidate, Factor, PickResult } from './score';
 
@@ -17,33 +19,66 @@ const told = ({ parts, champ }: Line, m = meta) => parts.join('') + (champ ? ` (
 const result = (pick: Candidate, reference: Candidate, grade: number) => ({ pick, reference, grade }) as unknown as PickResult;
 
 test('a good pair is told as a play on a fragile rival, and never twice', () => {
-  const seen = new Set<unknown>();
+  const seen: Seen = new Map();
   expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).toBe(PAIR_TEXTS.setup('Malphite', 'Jinx', 'Ashe'));
   expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).not.toContain('pelea por el dragón');
 });
 
 test('a bad pair suffers from the rival that dives', () => {
-  expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Set(), enemies)).toContain('Zed');
-  expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Set())).toContain(SOME_RIVAL);
+  expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Map(), enemies)).toContain('Zed');
+  expect(whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, new Map())).toContain(SOME_RIVAL);
 });
 
 test('a general scene explains a measured pair, but is never guessed without data', () => {
-  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Set(), enemies)).toBe(PAIR_TEXTS.apart('Malphite', 'Jinx', 'Ashe'));
+  expect(whyOf(syn('2', -0.5), '1', 'TOP', meta, new Map(), enemies)).toBe(PAIR_TEXTS.apart('Malphite', 'Jinx', 'Ashe'));
   const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
   expect(traitReasons({
-    champ: '1', role: 'TOP', good: false, factors: [], meta, seen: new Set(), said: '', opposite: '', enemies: none, allies: { ...none, BOTTOM: '2' },
+    champ: '1', role: 'TOP', good: false, factors: [], meta, seen: new Map(), said: '', opposite: '', enemies: none, allies: { ...none, BOTTOM: '2' },
   })).toEqual([]);
 });
 
+test('a reason already told points to the champion it was told with', () => {
+  const told = (good: boolean): Seen => new Map(Object.values(PAIR_TEXTS).map((t) => [t, { who: 'Ashe', good }]));
+  const why = (seen: Seen) => whyOf(syn('2', -0.5), '5', 'MIDDLE', meta, seen, enemies);
+  expect(why(told(false))).toBe(SAME_REASON('Ashe'));
+  expect(why(told(true))).toBe(why(new Map())); // en el otro grupo habla de otra cosa
+});
+
+test('a concrete ability explains a matchup before any general trait', () => {
+  const ids = ['Teemo', 'Vayne', 'Yasuo', 'Malzahar', 'Janna', 'Ezreal', 'Karthus', 'Lulu', 'Garen'];
+  const kit = { champions: Object.fromEntries(ids.map((id) => [id, { id, name: id }])) } as unknown as Meta;
+  const why = (winner: string, loser: string) => whyOf({ kind: 'vs', champ: loser, role: 'BOTTOM', points: 1 } as Factor, winner, 'MIDDLE', kit, new Map());
+  const t = EDGE_TEXTS;
+  expect(why('Teemo', 'Vayne')).toBe(t.dodge('Teemo', 'Vayne', '{Q:Teemo}'));
+  expect(why('Lulu', 'Vayne')).toBe(t.morph('Lulu', 'Vayne', '{W:Lulu}'));
+  expect(why('Malzahar', 'Yasuo')).toBe(t.pass('Malzahar', 'Yasuo', '{R:Malzahar}', '{W:Yasuo}'));
+  expect(why('Janna', 'Yasuo')).toBe(t.stopDash('Janna', 'Yasuo', '{Q:Janna}'));
+  expect(why('Malzahar', 'Ezreal')).toBe(t.inTheWay('Malzahar', 'Ezreal', '{W:Malzahar}', '{Q:Ezreal}'));
+  expect(why('Teemo', 'Garen')).not.toContain('{');
+  // En contra, la habilidad es del rival.
+  expect(whyOf({ kind: 'vs', champ: 'Teemo', role: 'TOP', points: -1 } as Factor, 'Vayne', 'BOTTOM', kit, new Map())).toBe(t.dodge('Teemo', 'Vayne', '{Q:Teemo}'));
+  expect(withAbilities(t.pass('Malzahar', 'Yasuo', '{R:4}', '{W}'))).toEqual([
+    'Yasuo borra proyectiles con ', { ability: 'W' }, ', pero ', { ability: 'R', champ: '4' }, ' de Malzahar no lanza ninguno y pega igual.',
+  ]);
+});
+
+test('every champion in the kit data exists', () => {
+  const { attacks, ...tricks } = kits;
+  for (const id of [...attacks, ...Object.values(tricks).flatMap((t) => Object.keys(t))]) expect(attributes).toHaveProperty(id);
+});
+
 test('a pair whose scene was already told adds nothing', () => {
-  const seen = new Set<unknown>(Object.values(PAIR_TEXTS));
-  expect(whyOf(syn('2', 0.5), '1', 'TOP', meta, seen, enemies)).toBeUndefined();
+  const seen = new Map(Object.values(PAIR_TEXTS).map((t) => [t, undefined]));
+  expect(traitReasons({
+    champ: '1', role: 'TOP', good: true, factors: [], meta, seen, said: '', opposite: '',
+    enemies: { ...enemies, MIDDLE: null, BOTTOM: null }, allies: { ...enemies, MIDDLE: null, BOTTOM: '2' },
+  })).toEqual([]);
 });
 
 test('pairs without an engage, a shield or a wall are explained by what each one brings', () => {
   const told = (a: string, b: string, points: number) => {
     const two = { champions: { 1: { id: a, name: a }, 2: { id: b, name: b } } } as unknown as Meta;
-    return whyOf(syn('2', points), '1', 'MIDDLE', two, new Set());
+    return whyOf(syn('2', points), '1', 'MIDDLE', two, new Map());
   };
   const t = PAIR_TEXTS;
   expect(told('TwistedFate', 'Jhin', 0.5)).toBe(t.catch('TwistedFate', 'Jhin', SOME_RIVAL));
@@ -56,13 +91,13 @@ test('few pairs are left without an explanation', () => {
   const ids = Object.keys(attributes as Record<string, ChampAttrs>);
   const all = { champions: Object.fromEntries(ids.map((id) => [id, { id, name: id }])) } as unknown as Meta;
   let unknown = 0;
-  for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Set()) === undefined) unknown++;
+  for (const a of ids) for (const b of ids) if (a !== b && whyOf(syn(b, 0.5), a, 'MIDDLE', all, new Map()) === undefined) unknown++;
   expect(unknown / (ids.length * (ids.length - 1))).toBeLessThan(0.1);
 });
 
 test('traits complete the reasons without repeating a champion or going against the data', () => {
   const draftOf = (factors: Factor[], said = '', opposite = '') => traitReasons({
-    champ: '1', role: 'TOP', good: true, factors, meta, seen: new Set(), said, opposite,
+    champ: '1', role: 'TOP', good: true, factors, meta, seen: new Map(), said, opposite,
     enemies: { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: '3', UTILITY: null },
     allies: { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: '2', UTILITY: null },
   }).map((l) => told(l));
@@ -76,7 +111,7 @@ test('traits complete the reasons without repeating a champion or going against 
 test('nobody is told to walk or to lack healing when its kit says otherwise', () => {
   const about = (id: string, rival: string) => {
     const two = { champions: { 1: { id, name: id }, 2: { id: rival, name: rival } } } as unknown as Meta;
-    const all = new Set<unknown>(Object.values(EDGE_TEXTS).filter((t) => t !== EDGE_TEXTS.kite && t !== EDGE_TEXTS.wear));
+    const all = new Map(Object.values(EDGE_TEXTS).filter((t) => t !== EDGE_TEXTS.kite && t !== EDGE_TEXTS.wear).map((t) => [t, undefined]));
     const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
     return traitReasons({
       champ: '1', role: 'MIDDLE', good: true, factors: [], meta: two, seen: all, said: '', opposite: '',
@@ -94,7 +129,7 @@ test('a pair that also helps each other is never told as a clash', () => {
     const two = { champions: { 1: { id: 'Ahri', name: 'Ahri' }, 2: { id: ally, name: ally } } } as unknown as Meta;
     const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
     return traitReasons({
-      champ: '1', role: 'MIDDLE', good: false, factors: [], meta: two, seen: new Set(), said: '', opposite: '',
+      champ: '1', role: 'MIDDLE', good: false, factors: [], meta: two, seen: new Map(), said: '', opposite: '',
       enemies: none, allies: { ...none, JUNGLE: '2' },
     }).map((l) => told(l, two));
   };

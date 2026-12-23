@@ -1,25 +1,25 @@
 import rawGuides from '../data/guides.json';
 import {
-  joinList, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_TITLE, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_TITLES, RULE_WHY,
+  joinList, LANE_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_TITLE, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_TITLES, RULE_WHY,
   SAMPLE_TEXT, STAT_TEXTS,
 } from '../i18n/es';
-import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
+import type { ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
-import { LEARNED_MIN, mentions, OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
+import { withAbilities, type Part } from './kits';
+import { LEARNED_MIN, mentions, OFF_ROLE_MIN, traitReasons, whyOf, type Seen } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
 interface Tip { when: Condition; text: string }
 export interface Guide { plan: string; good: Tip[]; bad: Tip[] }
 
-export type Part = string | { ability: AbilityKey };
 export interface Line {
   parts: Part[]; // el título de una razón, o el consejo entero
   champ?: ChampId; // de quién habla el título: se muestra su retrato, no su nombre
   ally?: boolean; // si `champ` es aliado o rival
   hit?: RuleHit; // la regla de la que sale, para su símbolo
   body?: Part[]; // qué pasa en este draft
-  why?: string; // por qué importa; en el ranking, solo si no hay `body`
+  why?: Part[]; // por qué importa; en el ranking, solo si no hay `body`
   points?: number; // lo que suma o resta a la nota, en puntos de winrate; sin ellos, es un consejo
   key?: string; // solo en las razones genéricas (reglas), para no repetirlas en el ranking
 }
@@ -61,13 +61,10 @@ export function joinNames(names: string[]): string {
 }
 
 export function resolve(text: string, who: string[]): Part[] {
-  return text
+  return withAbilities(text
     .replaceAll('{who}', joinNames(who))
     // {n:singular|plural}: el verbo concuerda con cuántos nombra {who}.
-    .replace(/\{n:([^|}]*)\|([^}]*)\}/g, (_, one: string, many: string) => (who.length > 1 ? many : one))
-    .split(/\{([PQWER])\}/) // las posiciones impares son habilidades
-    .map((part, i): Part => (i % 2 === 1 ? { ability: part as AbilityKey } : part))
-    .filter((part) => part !== '');
+    .replace(/\{n:([^|}]*)\|([^}]*)\}/g, (_, one: string, many: string) => (who.length > 1 ? many : one)));
 }
 
 /** Los puntos que se muestran; nada si se redondean a 0,0. */
@@ -167,7 +164,7 @@ export function explain(
   used: Set<string> = new Set(), // claves ya mostradas; se agregan las de esta explicación
 ): Explanation {
   const { factors, lowSample } = candidate;
-  const seen = new Set<unknown>(); // escenas ya contadas
+  const seen: Seen = new Map();
   const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
   const isBig = (f: Factor) => Math.abs(f.points) >= (limits.min ?? EXPLAIN_MIN);
   const tellable = factors
@@ -186,6 +183,14 @@ export function explain(
   const twoSided = new Set((guide?.good ?? []).map((t) => t.when).filter((w) => guide!.bad.some((t) => t.when === w)));
   const lanePoints = factors.find((f) => f.kind === 'lane')?.points ?? 0;
   const leadF = factors.find((f) => f.kind === 'lead');
+  let leadTold = false;
+  const pairWhy = (f: Factor): string | undefined => {
+    const why = whyOf(f, candidate.champ, role!, meta, seen, enemies);
+    const lead = leadF?.raw ?? 0;
+    if (why || f.kind !== 'lane' || Math.abs(lead) < LEAD_MIN) return why;
+    leadTold = true;
+    return LANE_WHY(role!, f.points > 0, lead > 0, Math.round(Math.abs(lead)));
+  };
   const tipWhen = new Map<Line, Condition>(); // condición de cada línea que viene de un consejo
   const textOf = (lines: Line[]) => lines.map((l) => [nameOf(meta, l.champ), ' ', ...l.parts, ' ', ...l.body ?? []].filter((p) => typeof p === 'string').join('')).join('\n');
   let own = false; // hay algo propio de este draft, medido o de su guía
@@ -210,8 +215,8 @@ export function explain(
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const { line, when } = reason(f);
       // Un consejo del campeón contra ese rival o con ese aliado ya trae su propio porqué.
-      const why = !role || (!limits.why && line.body) ? undefined : f.hit ? ruleWhy(f) : when ? undefined : whyOf(f, candidate.champ, role, meta, seen, enemies);
-      const full = { ...line, ...pointsOf(f), ...(why && { why }) };
+      const why = !role || (!limits.why && line.body) ? undefined : f.hit ? ruleWhy(f) : when ? undefined : pairWhy(f);
+      const full = { ...line, ...pointsOf(f), ...(why && { why: withAbilities(why) }) };
       if (when) tipWhen.set(full, when);
       return full;
     });
@@ -249,7 +254,7 @@ export function explain(
     // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde: se calla si el matchup
     // contrario es tan grande como para nombrarlo.
     const raw = leadF?.raw ?? 0;
-    if (leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 === good
+    if (leadF?.champ !== undefined && !leadTold && Math.abs(raw) >= LEAD_MIN && raw > 0 === good
       && !(laneClash && Math.abs(lanePoints) >= EXPLAIN_MIN)) {
       rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
     }
@@ -271,7 +276,7 @@ export function explain(
     // Primero las reglas que mueven poco la nota. La primera línea se mide por suma: solo falta si nadie aguanta.
     const small = tellable.filter((f) => f.hit && !isBig(f) && f.points > 0 === good && !(f.hit.rule === 'frontline' && !met.allyNoTank)
       && ![...lines, ...other].some((l) => tipWhen.has(l) && sameAs(f.hit!).includes(tipWhen.get(l)!)));
-    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), ...pointsOf(f), why: ruleWhy(f) })));
+    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), ...pointsOf(f), why: [ruleWhy(f)] })));
     const missing = goal - lines.length;
     if (missing <= 0) return;
     const extra = traitReasons({
@@ -282,7 +287,9 @@ export function explain(
     if (lines.length >= goal) return;
     const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.points) >= 0.05 && f.points > 0 === good
       && !mentions(textOf([...lines, ...other]), nameOf(meta, f.champ)));
-    if (minor) lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor) });
+    if (!minor) return;
+    const why = pairWhy(minor);
+    lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor), ...(why && { why: withAbilities(why) }) });
   };
 
   const pros = side(guide?.good ?? [], true, limits.pros);
@@ -301,7 +308,7 @@ export function explain(
   if (baseF && baseF.points <= -OFF_ROLE_MIN) {
     own = true;
     if (cons.length >= limits.cons && Math.abs(cons.at(-1)!.points ?? 0) < DECISIVE) cons.pop();
-    cons.push({ parts: [OFF_ROLE_TITLE], body: [lowSample ? OFF_ROLE_GUESS : OFF_ROLE_TEXT], ...pointsOf(baseF), ...(limits.why && { why: OFF_ROLE_WHY }) });
+    cons.push({ parts: [OFF_ROLE_TITLE], body: [lowSample ? OFF_ROLE_GUESS : OFF_ROLE_TEXT], ...pointsOf(baseF), ...(limits.why && { why: [OFF_ROLE_WHY] }) });
     cons.sort(byPoints);
   }
   const empty = !plan && !own;

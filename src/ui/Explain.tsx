@@ -57,7 +57,7 @@ export function Explain({ explanation, meta, champ, grade = 5 }: {
                 const { parts, body = [], why, points } = line;
                 // Solo una frase: es un consejo.
                 if (line.champ === undefined && points === undefined) return <dd key={i} className={`${tone} tip`}><Rich parts={parts} meta={meta} champ={champ} /></dd>;
-                const text = [...body, ...(why ? [' ', why] : [])];
+                const text = [...body, ...(why ? [' ', ...why] : [])];
                 return (
                   <dd key={i} className={`${tone} reason`}>
                     <Subject line={line} meta={meta} />

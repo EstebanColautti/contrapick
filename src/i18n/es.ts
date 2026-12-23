@@ -40,6 +40,14 @@ export const LEAD_TEXTS = (role: Role, ahead: boolean, n: number, who: string): 
   return `Suele llegar a los 10 minutos con ${more} ${who}.`;
 };
 
+// Por qué pesa el rival de línea cuando ningún rasgo lo explica: lo que muestra la ventaja a los 10 minutos.
+export const LANE_WHY = (role: Role, good: boolean, ahead: boolean, n: number): string => {
+  const who = role === 'BOTTOM' || role === 'UTILITY' ? 'su línea suele' : 'suele';
+  const lead = `A los 10 minutos ${who} ir ${n} ${role === 'JUNGLE' ? 'monstruos de jungla' : 'súbditos'} por ${ahead ? 'delante' : 'detrás'}`;
+  if (good === ahead) return `${lead}: la diferencia se hace pronto.`;
+  return good ? `${lead}, y aun así gana más: su ventaja sale de las peleas.` : `${lead}, y aun así gana menos: en las peleas pierde esa ventaja.`;
+};
+
 // Alcance base propio y del rival de línea. Los soportes no toman súbditos: hostigan.
 export const RANGE_TEXTS = {
   good: (own: number, other: number, who: string, lastHit: boolean) => `Pega desde ${own} de alcance contra ${other} de ${who}: ${lastHit ? 'castiga cada último golpe' : 'puede hostigar desde más lejos'}.`,
@@ -119,8 +127,18 @@ export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) =
 export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
 
 // Por qué `a` saca ventaja sobre `b`; se usa en los dos sentidos.
-type Duo = (a: string, b: string) => string;
+// k: la habilidad de `a`; j: la de `b`.
+type Duo = (a: string, b: string, k: string, j: string) => string;
 export const EDGE_TEXTS = {
+  // Por una habilidad concreta (k), que se muestra con su icono.
+  dodge: (a, b, k) => `${a} anula los ataques básicos por un momento con ${k}, y ${b} vive de ellos.`,
+  morph: (a, b, k) => `${a} deja a ${b} sin atacar ni usar habilidades con ${k}, justo cuando más daño haría.`,
+  stopDash: (a, b, k) => `${a} corta los saltos con ${k}, y ${b} los necesita para entrar o salir.`,
+  pass: (a, b, k, j) => `${b} borra proyectiles con ${j}, pero ${k} de ${a} no lanza ninguno y pega igual.`,
+  block: (a, b, k) => `${a} borra proyectiles con ${k}, y casi todo el daño de ${b} viaja así.`,
+  summon: (a, b, k) => `${a} llena la pelea de blancos extra con ${k}, y ${b} gasta tiempo y golpes en ellos.`,
+  inTheWay: (a, b, k, j) => `${b} necesita acertar ${j}, y lo que ${a} invoca con ${k} se pone delante.`,
+  farHit: (a, b, k) => `${b} se protege con la distancia, pero ${k} de ${a} le llega esté donde esté.`,
   lock: (a, b) => `${a} tiene mucho control y ${b} casi no puede escapar: un acierto basta para recibir todo el daño.`,
   reach: (a, b) => `${a} se lanza encima y ${b} necesita distancia: sin ese espacio deja de rendir.`,
   burst: (a, b) => `${a} junta su daño en un instante y ${b} aguanta poco: puede acabar antes de que responda.`,
@@ -136,18 +154,20 @@ export const EDGE_TEXTS = {
   // Más generales: solo explican lo medido, cuando nada de lo anterior lo hace.
   stop: (a, b) => `${b} aporta sobre todo al entrar, y ${a} tiene control para frenar esa entrada.`,
   grind: (a, b) => `${a} pega de forma constante, y ${b} aguanta golpes sueltos, pero no una pelea larga.`,
-  dodge: (a, b) => `${a} se mueve lo suficiente para salir del combo de ${b}, que si falla tiene que esperar.`,
+  evade: (a, b) => `${a} se mueve lo suficiente para salir del combo de ${b}, que si falla tiene que esperar.`,
   force: (a, b) => `${a} decide cuándo empieza la pelea, y ${b} aguanta poco si está mal colocado.`,
   halt: (a, b) => `${a} tiene control para frenar a ${b}, que no tiene con qué devolverlo.`,
   melt: (a, b) => `${a} pega de verdad y ${b} vive de ayudar a otros: a solas, no gana el intercambio.`,
   agile: (a, b) => `${a} tiene más formas de moverse que ${b}: entra y sale cuando le conviene.`,
   reachOut: (a, b) => `${a} pega desde más lejos que ${b}, y suele dar el primer golpe.`,
   later: (a, b) => `${a} gana más fuerza con los minutos que ${b}: alargar la partida le conviene.`,
+  chase: (a, b) => `${b} tiene que llegar hasta ${a} y seguir cerca para hacer daño, y recibe golpes todo ese tiempo.`,
+  shove: (a, b) => `${b} necesita seguir junto a su blanco para hacer daño, y ${a} tiene con qué apartarle.`,
   hold: (a, b) => `${a} tiene control y ${b} pocas salidas: si las gasta antes de tiempo, queda a su alcance.`,
 } satisfies Record<string, Duo>;
 
 // Una jugada que muestra por qué dos aliados se ayudan o se estorban. v: un rival de este draft.
-type Scene = (a: string, b: string, v: string) => string;
+type Scene = (a: string, b: string, v: string, k: string) => string;
 export const PAIR_TEXTS = {
   setup: (a, b, v) => `En el dragón, ${a} sujeta a ${v} y ${b} descarga todo sobre un blanco quieto.`,
   guard: (a, b, v) => `Si ${v} se lanza sobre ${b}, ${a} corta la entrada y ${b} sigue pegando.`,
@@ -172,9 +192,13 @@ export const PAIR_TEXTS = {
   sameAD: (a, b, v) => `${a} y ${b} pegan AD: si ${v} compra armadura, ese único ítem frena a los dos.`,
   sameAP: (a, b, v) => `${a} y ${b} pegan AP: si ${v} compra resistencia mágica, ese único ítem frena a los dos.`,
   // Más generales: solo explican lo medido.
+  reachAll: (a, b, v, k) => `Si ${b} se mete a fondo sobre ${v}, ${a} le ayuda desde cualquier parte del mapa con ${k}.`,
+  mend: (a, b, v) => `Cuando ${v} busca a ${b}, la vida o los escudos que da ${a} le dejan seguir haciendo daño.`,
   apart: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} queda lejos y no llega a tiempo para rematar.`,
   feet: (a, b, v) => `Ni ${a} ni ${b} se mueven rápido: si ${v} retrocede, ninguno lo alcanza.`,
 } satisfies Record<string, Scene>;
+/** El motivo ya se explicó con otro campeón. */
+export const SAME_REASON = (who: string) => `Es el mismo caso que ${who}.`;
 export const PAIR_TRAIT = (good: boolean) => (good ? 'Se complementan' : 'Pueden chocar');
 export const SOME_RIVAL = 'un rival';
 

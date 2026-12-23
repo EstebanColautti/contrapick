@@ -1,0 +1,12 @@
+{
+  "attacks": ["Akshan", "Aphelios", "Ashe", "Belveth", "Caitlyn", "Camille", "Draven", "Fiora", "Gwen", "Irelia", "Jinx", "Kaisa", "Kalista", "Kayle", "Kindred", "KogMaw", "Lucian", "MasterYi", "Nasus", "Quinn", "Sivir", "Tristana", "Trundle", "Tryndamere", "Twitch", "Varus", "Vayne", "Viego", "Warwick", "Xayah", "Yunara"],
+  "dodge": { "Jax": "E", "Nilah": "W", "Shen": "W", "Teemo": "Q" },
+  "morph": { "Lulu": "W" },
+  "stopDash": { "Cassiopeia": "W", "Janna": "Q", "Poppy": "W", "Taliyah": "E", "Vex": "P" },
+  "block": { "Braum": "E", "Mel": "W", "Samira": "W", "Yasuo": "W" },
+  "pass": { "Annie": "W", "AurelionSol": "Q", "Chogath": "W", "Malzahar": "R", "Rumble": "Q", "Swain": "R", "Xerath": "Q" },
+  "summon": { "Heimerdinger": "Q", "Ivern": "R", "Malzahar": "W", "Yorick": "P", "Zyra": "P" },
+  "skillshot": { "Ahri": "E", "Amumu": "Q", "Blitzcrank": "Q", "Elise": "E", "Ezreal": "Q", "LeeSin": "Q", "Morgana": "Q", "Nidalee": "Q", "Thresh": "Q", "Zoe": "E" },
+  "farHit": { "Karthus": "R" },
+  "global": { "Gangplank": "R", "Karthus": "R", "Shen": "R", "Soraka": "R" }
+}
