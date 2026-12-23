@@ -119,7 +119,7 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   }
   const laning = f.kind === 'lane' && role !== 'JUNGLE';
   const fits = good ? edges(me, other, laning) : edges(other, me, laning);
-  const text = fits.find((t) => !seen.has(t)) ?? fits[0];
+  const text = fits.find((t) => !seen.has(t)); // la misma frase con otros nombres no enseña nada nuevo
   if (text) seen.add(text);
   return good ? text?.(mine, theirs) : text?.(theirs, mine);
 }
