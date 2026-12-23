@@ -12,7 +12,7 @@ const ALLIES = ['a1', 'a2', 'a3', 'a4', 'me'];
 const ids = [...ENEMIES, ...ALLIES];
 const jungle = (invade: number, duels: number): JungleProfile =>
   ({ clear: 60, ganks: 1, duels, presence: 0.5, objectives: 5, invade });
-const meta = {
+let meta = {
   champions: Object.fromEntries(ids.map((c) => [c, { id: `test-${c}`, name: c }])),
   jungle: {} as Record<ChampId, JungleProfile>,
 } as unknown as Meta;
@@ -25,6 +25,7 @@ const draft: Draft = {
 };
 const setAttrs = (changes: Record<ChampId, Partial<ChampAttrs>>) => {
   for (const c of ids) attributes[`test-${c}`] = { ...NEUTRAL, ...changes[c] };
+  meta = { ...meta }; // los atributos se recuerdan por `meta`
 };
 afterEach(() => {
   for (const c of ids) delete attributes[`test-${c}`];
