@@ -327,6 +327,15 @@ describe('run', () => {
       expect(await readFile(state)).toEqual(before);
     });
 
+    it('--ai travels inside meta.json; a missing file stops the publication', async () => {
+      await saveState(state, { version: 1, days: { '2026-12-18': day(1000, 'OLD_') } });
+      const file = `${state}.ai.json`;
+      await writeFile(file, '{"games":7}');
+      expect(await run(args('--publish-only', '--ai', file), env, deps(0))).toBe(0);
+      expect(JSON.parse(await readFile(join(out, 'meta.json'), 'utf8')).ai).toEqual({ games: 7 });
+      expect(await run(args('--publish-only', '--ai', `${file}.no`), env, deps(0))).toBe(1);
+    });
+
     it('data older than the window is not published', async () => {
       await saveState(state, { version: 1, days: { '2026-12-01': day(1000, 'OLD_') } });
       expect(await run(args('--publish-only'), env, deps(0))).toBe(1);

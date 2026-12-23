@@ -1,21 +1,23 @@
 import rawAttributes from '../data/attributes.json';
+import { aiFor, type AiHit } from './ai';
 import {
   ROLES, type ChampAttrs, type ChampId, type Draft, type Meta, type Role, type RoleData, type Team,
 } from '../shared/types';
 import {
-  ANSWER_CUTS, CEILING_SLOPE, DAMAGE_K, DAMAGE_WEIGHT, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, PERFECT_FIT, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
+  AI_WEIGHT, ANSWER_CUTS, CEILING_SLOPE, DAMAGE_K, DAMAGE_WEIGHT, GRADE_SLOPE, KIT_K, MIN_GAMES, NEUTRAL, PERFECT_FIT, SHIELD_CUTS, SUSTAIN_CUTS, TIE_SE, TRUE_PRIOR, WEIGHTS,
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
 import { itemAttrs } from './threats';
 
 export interface Factor {
-  kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule';
+  kind: 'lane' | 'vs' | 'syn' | 'base' | 'lead' | 'rule' | 'ai';
   points: number; // aporte ponderado a la nota; la suma de todos es `value`
   raw?: number; // delta de winrate sin ponderar (lane, vs, syn, base) o súbditos de ventaja (lead)
   champ?: ChampId; // el otro campeón y su rol
   role?: Role;
   hit?: RuleHit;
+  ai?: AiHit[]; // de más a menos peso; nunca vacío
 }
 export interface Candidate {
   champ: ChampId;
@@ -125,6 +127,7 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
   const enemies = filled(draft[playerSide === 'blue' ? 'red' : 'blue']);
   const allyAttrs = allies.map(([r, c]): [ChampId, ChampAttrs] => [c, attrsOf(c, meta, r)]);
   const enemyAttrs = enemies.map(([r, c]) => attrsOf(c, meta, r));
+  const ai = aiFor(playerRole, allies, enemies, meta);
   const games = (champ: ChampId): number => meta.games_in_role[playerRole][champ] ?? 0;
   const totals = Object.fromEntries(ROLES.map((r) => [r, roleTotal(meta, r)]));
 
@@ -168,6 +171,8 @@ export function scoreDraft(draft: Draft, meta: Meta, data: RoleData): Ranking | 
     for (const hit of compositionRules(allyAttrs, [champ, attrsOf(champ, meta, playerRole)], enemyAttrs)) {
       factors.push({ kind: 'rule', points: hit.points, hit });
     }
+    const learned = ai?.(champ);
+    if (learned?.hits.length) factors.push({ kind: 'ai', points: AI_WEIGHT * learned.points, ai: learned.hits });
     const lowSample = games(champ) < MIN_GAMES;
     return { champ, value: factors.reduce((t, f) => t + f.points, 0), se: standardError(champ), factors, lowSample };
   };

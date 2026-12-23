@@ -1,9 +1,9 @@
 import { realpathSync } from 'node:fs';
-import { appendFile, mkdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ROLES } from '../src/shared/types';
+import { ROLES, type AiModel } from '../src/shared/types';
 import { CHALLENGER_PATH, collect, type CollectResult } from './collect';
 import { addMatch, emptyCounts, mergeCounts } from './counts';
 import { fetchChampions } from './ddragon';
@@ -38,7 +38,7 @@ export interface Deps {
   finished?: typeof fetchFinishedItems;
 }
 
-interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean }
+interface Args { state: string; out: string; budgetMin: number; publishOnly: boolean; ai?: string } // ai: pesos de la IA que se publican con los datos
 
 interface Context extends Args {
   env: Env;
@@ -87,6 +87,7 @@ function readArgs(argv: string[]): Args {
       out: { type: 'string' },
       'budget-min': { type: 'string' },
       'publish-only': { type: 'boolean', default: false },
+      ai: { type: 'string' },
     },
   });
   if (!values.state) throw new Error('falta --state');
@@ -97,7 +98,7 @@ function readArgs(argv: string[]): Args {
   if (!(publishOnly && budget === undefined) && !(Number.isFinite(budgetMin) && budgetMin > 0)) {
     throw new Error('--budget-min debe ser un número mayor que 0');
   }
-  return { state: values.state, out: values.out, budgetMin, publishOnly };
+  return { state: values.state, out: values.out, budgetMin, publishOnly, ai: values.ai };
 }
 
 async function publishOnly(ctx: Context): Promise<number> {
@@ -262,7 +263,9 @@ async function publishWindow(ctx: Context, state: State): Promise<string[] | nul
     ctx.log(`Sin ítems para aconsejar: ${message(e)}`);
     return {};
   });
-  return writePublished(ctx.out, buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items));
+  const published = buildPublished(counts, champions, version, new Date(ctx.now()).toISOString(), cats, items);
+  if (ctx.ai) published.meta.ai = JSON.parse(await readFile(ctx.ai, 'utf8')) as AiModel;
+  return writePublished(ctx.out, published);
 }
 
 const ROLE_FILES = ROLES.map((role) => ({ role, file: `role-${role}.json` }));

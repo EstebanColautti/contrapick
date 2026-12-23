@@ -35,6 +35,16 @@ export interface Meta {
   kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
   items?: Record<string, { name: string; cats: ItemCat[] }>; // ítems que se pueden aconsejar
   K?: Record<'base' | 'lane' | 'vs' | 'syn', number>; // encogimiento de cada tabla; sin él no hay margen de error
+  ai?: AiModel; // sin él, la nota no usa la IA
+}
+/** Pesos de la mini IA (`src/engine/ai.ts`), entrenada fuera del sitio. */
+export interface AiModel {
+  games: number; // partidas del entrenamiento
+  traits: string[]; // primero los que tienen nombre, en el orden de `mean`; después, los de `play`
+  mean: number[]; std: number[];
+  play: Record<string, number[]>; // `${champ}|${role}`: cómo juega frente a otros de su rol, en componentes
+  // Puntos de winrate del rasgo de la fila junto al (ally), contra el (enemy) o en línea contra el (lane) de la columna.
+  ally: number[][]; enemy: number[][]; lane: number[][];
 }
 /** Lo que un campeón hace de verdad en partidas. Percentiles entre todos los campeones-rol medidos. */
 export interface Kit {

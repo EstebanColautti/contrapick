@@ -1,5 +1,5 @@
 import rawGuides from '../data/guides.json';
-import { LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
+import { AI_TEXT, AI_WHOLE, AI_WHY, LEAD_TEXTS, NEUTRAL_TEXT, OFF_ROLE_GUESS, OFF_ROLE_TEXT, OFF_ROLE_WHY, RANGE_TEXTS, RULE_TEXTS, RULE_WHY, SAMPLE_TEXT, STAT_TEXTS } from '../i18n/es';
 import type { AbilityKey, ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import { OFF_ROLE_MIN, traitReasons, whyOf } from './reasons';
@@ -95,6 +95,12 @@ function rangeText(meta: Meta, champ: ChampId, rival: ChampId, good: boolean, ro
   return good ? RANGE_TEXTS.good(own, other, who, role !== 'UTILITY') : RANGE_TEXTS.bad(own, other, who);
 }
 
+/** La pareja que más pesa con alguien que no esté en `avoid`; si no queda nadie, solo el resultado. */
+function aiText(f: Factor, meta: Meta, avoid = ''): string {
+  const hit = f.ai!.find((h) => !avoid.includes(nameOf(meta, h.champ)));
+  return hit ? AI_TEXT(hit, nameOf(meta, hit.champ), f.points > 0) : AI_WHOLE(f.points > 0);
+}
+
 // El signo de los puntos decide el texto y el grupo, para que nunca se contradigan.
 function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean): Line {
   const good = f.points > 0;
@@ -104,6 +110,7 @@ function factorLine(f: Factor, meta: Meta, met: MetConditions, slight: boolean):
     const text = RULE_TEXTS[rule]({ x: nameOf(meta, ref), d: dmg ?? '', fixes: good, who, hybrid, via });
     return { parts: [text], key: `${rule}-${good ? 'good' : 'bad'}` };
   }
+  if (f.ai) return { parts: [aiText(f, meta)], key: `ai-${good ? 'good' : 'bad'}` };
   const t = STAT_TEXTS[f.kind as keyof typeof STAT_TEXTS];
   return { parts: [(good ? t.good : t.bad)(nameOf(meta, f.champ), slight)] };
 }
@@ -166,7 +173,8 @@ export function explain(
   const { factors, lowSample } = candidate;
   const seen = new Set<unknown>(); // escenas ya contadas
   const met: MetConditions = { ...shared, ...rangeConditions(candidate.champ, role, shared, meta) };
-  const isBig = (f: Factor) => Math.abs(f.points) >= (limits.min ?? EXPLAIN_MIN);
+  // La IA dice un patrón, no una causa: solo se cuenta si pesa.
+  const isBig = (f: Factor) => Math.abs(f.points) >= (f.ai ? EXPLAIN_MIN : limits.min ?? EXPLAIN_MIN);
   const tellable = factors
     // 'counters' negativo: el candidato sufre una amenaza. Solo hay texto para el dive y el poke.
     .filter((f) => f.kind !== 'base' && f.kind !== 'lead'
@@ -201,7 +209,7 @@ export function explain(
     };
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
-      const why = limits.why && role ? (f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
+      const why = limits.why && role ? (f.ai ? AI_WHY(meta.ai!.games) : f.hit ? ruleWhy(f) : whyOf(f, candidate.champ, role, meta, seen, enemies)) : undefined;
       const { line: told, when } = reason(f);
       const line = { ...told, ...pointsOf(f) };
       // Un consejo del campeón contra ese rival ya trae su propio porqué.
@@ -286,6 +294,10 @@ export function explain(
   const cons = side(guide?.bad ?? [], false, limits.cons, pros);
   complete(pros, cons, true, limits.pros);
   complete(cons, pros, false, limits.cons);
+  // La IA no nombra a quien ya sale en alguna otra razón: podría decir lo contrario de él.
+  const learned = factors.find((f) => f.ai);
+  const aiLine = [...pros, ...cons].find((l) => l.key?.startsWith('ai-'));
+  if (learned && aiLine) aiLine.parts = [aiText(learned, meta, textOf([...pros, ...cons].filter((l) => l !== aiLine)))];
   // De lo que más mueve la nota a lo que menos; los consejos, al final.
   const byPoints = (a: Line, b: Line) => Math.abs(b.points ?? 0) - Math.abs(a.points ?? 0);
   pros.sort(byPoints);
