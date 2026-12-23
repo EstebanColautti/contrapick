@@ -1,16 +1,18 @@
-import type { ChampAttrs, ChampId, Meta, Role, RoleData } from '../shared/types';
+import type { ChampAttrs, ChampId, Meta, Role, RoleData, RunePages } from '../shared/types';
 import { attrsOf } from './score';
 
 export interface RuneTip {
   rune: string;
   from?: string; // la que suele llevar en ese lugar; sin ella, la runa ya está en su página
-  who: ChampId[]; // los del draft que la piden; vacío, solo explica la runa clave
+  gain?: number; // puntos de winrate que gana más que `from`: se cambia por eso, lo pida o no el draft
+  who: ChampId[]; // los del draft que la piden
   side?: 'lane' | 'enemies' | 'allies'; // de dónde salen
 }
 export interface RuneAdvice {
   page: string[]; // las 4 del árbol principal y las 2 del secundario
   rate: number; // fracción de partidas con esa runa clave
   tips: RuneTip[]; // la primera es la runa clave
+  spells: { pair: string[]; rate: number; from?: string[]; gain?: number } | null;
 }
 
 // Con la runa clave que más usa, si es del mismo rol: dice cómo juega la línea mejor que sus rasgos.
@@ -48,10 +50,13 @@ const RULES: Record<string, Rule | undefined> = {
   8236: { from: 'allies', min: 3, asks: late }, // Tormenta Creciente
 };
 
-const MAX_TIPS = 3; // sin contar la runa clave
+const MAX_TIPS = 3; // sin contar la runa clave; los cambios se explican siempre
 const KEYSTONE_SWAP = 0.4; // la que pide el draft tiene que usarse al menos esto respecto de la habitual
+// Con una ventaja prevista de 1 punto o más, en las partidas siguientes ganó 1,5 ± 0,5 (previsto 1,6; medido el 2026-12-23).
+const SWAP_GAIN = 1;
+const round1 = (x: number): number => Math.round(x * 10) / 10;
 
-/** Página de runas para este draft: la que más usa, cambiada donde el draft pide otra que también suele llevar. */
+/** Runas y hechizos para este draft: los que más usa, cambiados donde otros ganan claramente más o el draft los pide. */
 export function runeAdvice(champ: ChampId, role: Role, sides: { enemies: [Role, ChampId][]; allies: [Role, ChampId][] }, meta: Meta, pages: RoleData['runes']): RuneAdvice | null {
   const own = pages?.[champ];
   const runes = meta.runes;
@@ -75,26 +80,39 @@ export function runeAdvice(champ: ChampId, role: Role, sides: { enemies: [Role, 
   const wanted = asked(keystoneOf(usual!)).length === 0
     ? own.pages.find((p) => p[1] >= KEYSTONE_SWAP * usual![1] && asked(keystoneOf(p)).length > 0)
     : undefined;
-  const [text, rate] = wanted ?? usual!;
+  const [text, rate, options] = wanted ?? usual!;
   const page = text.split('-');
-  const tip = (rune: string, from?: string): RuneTip => ({ rune, ...(from && { from }), who: asked(rune), side: RULES[rune]?.from });
+  const tip = (rune: string, from?: string, gain?: number): RuneTip =>
+    ({ rune, ...(from && { from }), ...(gain && { gain }), who: asked(rune), side: RULES[rune]?.from });
   const tips: RuneTip[] = [tip(page[0]!, wanted && keystoneOf(usual!))];
 
   const others: RuneTip[] = [];
   for (let i = 1; i < page.length; i++) {
     const now = page[i]!;
-    if (asked(now).length > 0) {
-      others.push(tip(now));
+    const lead = (id: string) => round1(options[id]![1] - options[now]![1]);
+    const rest = Object.keys(options).filter((id) => id !== now && runes[id]?.row === runes[now]!.row);
+    const best = rest.sort((a, b) => lead(b) - lead(a))[0];
+    const wins = best !== undefined && lead(best) >= SWAP_GAIN;
+    const next = wins ? best : asked(now).length > 0 ? undefined
+      : rest.filter((id) => asked(id).length > 0 && lead(id) > -SWAP_GAIN).sort((a, b) => options[b]![0] - options[a]![0])[0];
+    if (next === undefined) {
+      if (asked(now).length > 0) others.push(tip(now));
       continue;
     }
-    const [swap] = Object.entries(own.used)
-      .filter(([id]) => id !== now && runes[id]?.row === runes[now]!.row && asked(id).length > 0)
-      .sort(([, a], [, b]) => b - a);
-    if (!swap) continue;
-    page[i] = swap[0];
-    others.push(tip(swap[0], now));
+    page[i] = next;
+    others.push(tip(next, now, wins ? lead(next) : undefined));
   }
   // Primero lo que cambia: es lo que el jugador no haría solo.
-  others.sort((a, b) => Number(!!b.from) - Number(!!a.from));
-  return { page, rate, tips: [...tips, ...others.slice(0, MAX_TIPS)] };
+  others.sort((a, b) => (b.gain ?? 0) - (a.gain ?? 0) || Number(!!b.from) - Number(!!a.from));
+  return { page, rate, tips: [...tips, ...others.filter((t, i) => t.from || i < MAX_TIPS)], spells: spellsOf(own.spells) };
+}
+
+function spellsOf(options: RunePages['spells']): RuneAdvice['spells'] {
+  const [usual, ...rest] = options;
+  if (!usual) return null;
+  const best = rest.reduce((a, b) => (b[2] > a[2] ? b : a), usual);
+  const gain = round1(best[2] - usual[2]);
+  return gain >= SWAP_GAIN
+    ? { pair: best[0].split('-'), rate: best[1], from: usual[0].split('-'), gain }
+    : { pair: usual[0].split('-'), rate: usual[1] };
 }

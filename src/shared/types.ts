@@ -35,6 +35,7 @@ export interface Meta {
   kit?: Record<string, Kit>; // `${champ}|${role}`, medido en partidas
   items?: Record<string, { name: string; cats: ItemCat[] }>; // ítems que se pueden aconsejar
   runes?: Record<string, { name: string; icon: string; row: string }>; // `row`: árbol y fila, p. ej. '8000-3'; la fila 0 es la runa clave
+  spells?: Record<string, { name: string; img: string }>; // hechizos de invocador
   K?: Record<'base' | 'lane' | 'vs' | 'syn', number>; // encogimiento de cada tabla; sin él no hay margen de error
   ai?: AiModel; // sin él, la nota no usa la IA
 }
@@ -67,11 +68,11 @@ export interface RoleData {
   runes?: Record<ChampId, RunePages>; // campeones con partidas suficientes
 }
 export interface RunePages {
-  // La página más usada con cada runa clave habitual y en qué fracción de partidas lleva esa runa clave, de más a menos.
-  // Página: las 4 runas del árbol principal y las 2 del secundario, unidas con '-'.
-  pages: [page: string, rate: number][];
-  used: Record<string, number>; // fracción de partidas con cada una de las demás runas, desde 0,1
-}
+  // La página más usada con cada runa clave habitual: las 4 runas del árbol principal y las 2 del secundario, unidas con '-';
+  // en qué fracción de sus partidas lleva esa runa clave (de más a menos), y las opciones de cada fila de la página.
+  pages: [page: string, rate: number, options: Record<string, [rate: number, gain: number]>][];
+  spells: [pair: string, rate: number, gain: number][]; // parejas de hechizos ('4-12'), de más a menos usada
+} // rate: fracción de partidas; gain: cuánto se aparta su winrate del de las que van en su lugar, en puntos
 export interface ChampAttrs {
   ap: number; // 0..1, proporción de daño mágico
   engage: 0 | 1 | 2 | 3; peel: 0 | 1 | 2 | 3; cc: 0 | 1 | 2 | 3;

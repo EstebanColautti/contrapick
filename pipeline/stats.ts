@@ -4,7 +4,7 @@ import {
 } from '../src/shared/types';
 import type { Counts, WL } from './counts';
 import { PERF_STATS } from './parse';
-import { runePages } from './runes';
+import { runePages, type Setup } from './runes';
 
 const PAIR_MIN_GAMES = 20;
 export const MIN_PUBLISH_GAMES = 1000;
@@ -81,7 +81,7 @@ export function buildPublished(
   generated: string,
   cats: Record<string, ItemCat[]> = {}, // sin categorías no se publican tasas de ítems
   items: NonNullable<Meta['items']> = {}, // los que se pueden aconsejar; vacío, no se publican builds
-  runes: NonNullable<Meta['runes']> = {}, // vacío, no se publican runas
+  setup?: Setup, // sin él, no se publican runas ni hechizos
 ): { meta: Meta; roles: Record<Role, RoleData>; report: PublishReport } {
   const known = (id: string) => Object.hasOwn(champions, id);
   const empty = <T>(): Record<Role, Record<string, T>> =>
@@ -213,8 +213,8 @@ export function buildPublished(
   const kit = buildKit(c, cats, known, champ);
   const used = Object.keys(items).length > 0 ? addBuilds(kit, c, items) : undefined;
 
-  if (Object.keys(runes).length > 0) {
-    const pages = runePages(c, runes, known);
+  if (setup) {
+    const pages = runePages(c, setup, known);
     for (const r of ROLES) roles[r].runes = pages[r];
   }
 
@@ -224,7 +224,7 @@ export function buildPublished(
   }
 
   return {
-    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit, ...(used && { items: used }), ...(Object.keys(runes).length > 0 && { runes }), K },
+    meta: { generated, patch: c.patch, ddragon, games: c.games, champions, pick, games_in_role: gamesInRole, ban, off_role: round2(rare * 100), jungle, phases, damage, kit, ...(used && { items: used }), ...setup, K },
     roles,
     report: { games: c.games, K, entries, synByRolePair },
   };

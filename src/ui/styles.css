@@ -2898,6 +2898,15 @@ button.slot-body:focus-visible::before {
   height: 48px;
 }
 
+.item-tips > ul > .spells {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.spell-pair {
+  display: flex;
+  gap: 4px;
+}
+
 .rune-icon img {
   display: block;
   width: 100%;

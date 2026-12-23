@@ -13,6 +13,7 @@ export function abilityUrl(meta: Meta, key: AbilityKey, img: string): string {
 
 export const itemUrl = (meta: Meta, item: string): string => imgUrl(meta, `item/${item}.png`);
 
+export const spellUrl = (meta: Meta, spell: string): string => imgUrl(meta, `spell/${meta.spells![spell]!.img}`);
 export const runeUrl = (meta: Meta, rune: string): string => `https://ddragon.leagueoflegends.com/cdn/img/${meta.runes![rune]!.icon}`;
 
 type ArtKind = 'centered' | 'loading' | 'tiles';
