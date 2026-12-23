@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { gamePlan, PHASES, type TeamRead } from '../engine/gameplan';
 import { PHASE_NAMES, PLAN_TEXTS, STYLE_NAMES, UI } from '../i18n/es';
 import type { ChampId, Draft, Meta } from '../shared/types';
@@ -22,10 +21,8 @@ function Team({ label, side, read, meta }: { label: string; side: 'ally' | 'enem
 /** Cómo gana cada equipo y, fase por fase, quién rinde mejor y qué le toca hacer al pick. */
 export function GamePlanView({ draft, meta, champ, lane, lead }: { draft: Draft; meta: Meta; champ: ChampId; lane?: number; lead?: number }) {
   const plan = gamePlan(draft, meta, champ, lane, lead);
-  const enemySide = draft.playerSide === 'blue' ? 'red' : 'blue';
-  const colors = { '--ally': `var(--${draft.playerSide})`, '--enemy': `var(--${enemySide})` } as CSSProperties;
   return (
-    <section className="gameplan" aria-labelledby="plan-title" style={colors}>
+    <section className="gameplan" aria-labelledby="plan-title">
       <h3 id="plan-title">{UI.planTitle}</h3>
       <div className="plan-teams">
         <Team label={UI.planAlly} side="ally" read={plan.ally} meta={meta} />
@@ -43,7 +40,12 @@ export function GamePlanView({ draft, meta, champ, lane, lead }: { draft: Draft;
                 <span className="phase-edge">{UI.planEdge(lead)}</span>
               </header>
               <ul className="plan-lines">
-                {steps.map((l) => <li key={l.text} className={`tone-${l.tone}`}><Rich parts={[l.text]} meta={meta} champ={champ} /></li>)}
+                {steps.map(({ tone, step: [action, why] }) => (
+                  <li key={action} className={`tone-${tone}`}>
+                    <strong>{action}</strong>
+                    <p><Rich parts={[`${why}.`]} meta={meta} champ={champ} /></p>
+                  </li>
+                ))}
               </ul>
             </li>
           );

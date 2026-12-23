@@ -1,6 +1,6 @@
 import type { ItemCat } from '../shared/types';
 
-export type Stat = 'ad' | 'ap' | 'armor' | 'mr' | 'apen' | 'mpen' | 'heal' | 'shield' | 'health' | 'as';
+export type Stat = 'ad' | 'ap' | 'armor' | 'mr' | 'apen' | 'mpen' | 'heal' | 'shield' | 'health' | 'as' | 'engage' | 'dive' | 'poke' | 'alert';
 
 export const CAT_STAT: Record<ItemCat, Stat> = {
   antiHeal: 'heal', shieldBreak: 'shield', armorPen: 'apen', magicPen: 'mpen', percentHp: 'health', armor: 'armor', magicResist: 'mr',
@@ -9,7 +9,7 @@ export const CAT_STAT: Record<ItemCat, Stat> = {
 
 // Solo en dev local con VITE_REAL_ICONS=true: los iconos originales del cliente, leídos en vivo de CommunityDragon.
 // En el build es false y no queda rastro: ese arte no se puede publicar.
-const REAL: Record<Stat, string> | null = import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta.env.VITE_REAL_ICONS === 'true'
+const REAL: Partial<Record<Stat, string>> | null = import.meta.env.DEV && import.meta.env.MODE === 'development' && import.meta.env.VITE_REAL_ICONS === 'true'
   ? { ad: 'scalead', ap: 'scaleap', armor: 'scalearmor', mr: 'scalemr', apen: 'scaleapen', mpen: 'scalempen', heal: 'scalehpregen', shield: 'scalehealshield', health: 'scalehealth', as: 'scaleas' }
   : null;
 
@@ -28,11 +28,16 @@ const OWN: Record<Stat, [color: string, path: string]> = {
   shield: ['#C9D8DE', `${SHIELD}M12 5L7 7v4c0 3.5 2 6 5 7.7 3-1.7 5-4.2 5-7.7V7z`],
   health: ['#3DB36B', HEART],
   as: ['#F2DA6B', 'M21 3l-1.5 5.5-9 9-4-4 9-9zM2 4h9L9 6H2zM2 9h5L5 11H2z'],
+  // Ideas, no estadísticas: abrir la pelea, entrar a la retaguardia, desgastar de lejos y un aviso.
+  engage: ['#F2DA6B', 'M3 4l8 8-8 8V15l3-3-3-3zM12 4l9 8-9 8v-5l3-3-3-3z'],
+  dive: ['#F0705A', 'M9 2h6v9h5l-8 9-8-9h5zM4 21h16v2H4z'],
+  poke: ['#56CFF0', 'M11 1h2v4.1A7 7 0 0 1 18.9 11H23v2h-4.1A7 7 0 0 1 13 18.9V23h-2v-4.1A7 7 0 0 1 5.1 13H1v-2h4.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'],
+  alert: ['#E9B64F', 'M12 2l11 19H1zM11 9v6h2V9zM11 16.5v2h2v-2z'],
 };
 
 /** Decorativo: siempre va junto a la palabra que representa. */
 export function StatIcon({ stat }: { stat: Stat }) {
-  if (REAL) {
+  if (REAL?.[stat]) {
     return <img className="stat-icon" alt="" src={`https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/fonts/texticons/lol/statsicon/${REAL[stat]}.png`} />;
   }
   const [color, path] = OWN[stat];

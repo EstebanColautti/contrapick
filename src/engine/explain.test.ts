@@ -24,7 +24,10 @@ const met = (some: Partial<MetConditions> = {}): MetConditions =>
   ({ ...Object.fromEntries(CONDITIONS.map((c) => [c, null])), ...some }) as MetConditions;
 
 const flat = (parts: Part[]): string => parts.map((p) => (typeof p === 'string' ? p : `[${p.ability}]`)).join('');
-const texts = (lines: Line[]): string[] => lines.map((l) => flat(l.parts));
+/** "Título (Campeón): qué pasa en este draft". */
+const told = ({ parts, champ, body }: Line): string =>
+  flat(parts) + (champ === undefined ? '' : ` (${NAMES[champ as '1'] ?? champ})`) + (body ? `: ${flat(body)}` : '');
+const texts = (lines: Line[]): string[] => lines.map(told);
 const run = (factors: Factor[], guide?: Guide, conditions = met(), limits = pickLimits(5)) => {
   const e = explain({ candidate: cand(factors), guide, meta, met: conditions }, limits);
   return { ...e, pros: texts(e.pros), cons: texts(e.cons) };
@@ -79,67 +82,66 @@ describe('factors', () => {
       rule({ rule: 'frontline', points: 1.6 }), rule({ rule: 'engage', points: -2 }),
     ]);
     expect(out.pros).toEqual([
-      'Buen matchup contra Zed',
-      'Será la primera línea que el equipo no tenía',
-      'Buena sinergia con Jinx',
+      'Buen matchup (Zed)',
+      'Da primera línea: Es la primera línea que le faltaba al equipo.',
+      'Buena sinergia (Jinx)',
     ]);
-    expect(out.cons).toEqual(['El equipo queda sin forma de iniciar peleas', 'Le cuesta contra Jinx']);
+    expect(out.cons).toEqual(['Cuesta abrir las peleas: Al equipo le falta con qué empezarlas.', 'Rival difícil (Jinx)']);
     expect(out).toMatchObject({ plan: null, note: null });
   });
 
   test('keep their order on ties and respect the limits', () => {
     const many = ['1', '2', '3', '4'].flatMap((c) => [stat('vs', 1, c), stat('vs', -1, c)]);
     const pick = run(many);
-    expect(pick.pros).toEqual(['Zed', 'Jinx', 'Annie', 'Irelia'].map((x) => `Le va bien contra ${x}`));
-    expect(pick.cons).toEqual(['Zed', 'Jinx', 'Annie'].map((x) => `Le cuesta contra ${x}`));
+    expect(pick.pros).toEqual(['Zed', 'Jinx', 'Annie', 'Irelia'].map((x) => `Rival favorable (${x})`));
+    expect(pick.cons).toEqual(['Zed', 'Jinx', 'Annie'].map((x) => `Rival difícil (${x})`));
     const row = run(many, undefined, met(), ROW_LIMITS);
     expect([row.pros.length, row.cons.length]).toEqual([2, 1]);
   });
 
   test('uses the id when the champion is missing from meta', () => {
-    expect(run([stat('lane', 2.1, '999')]).pros).toEqual(['Buen matchup contra 999']);
+    expect(run([stat('lane', 2.1, '999')]).pros).toEqual(['Buen matchup (999)']);
   });
 
   test.each([
-    ['lane', 2.1, 'Buen matchup contra Zed'],
-    ['lane', -2.1, 'Mal matchup contra Zed'],
-    ['vs', 2.1, 'Le va bien contra Zed'],
-    ['vs', -2.1, 'Le cuesta contra Zed'],
-    ['syn', 2.1, 'Buena sinergia con Zed'],
-    ['syn', -2.1, 'Mala sinergia con Zed'],
+    ['lane', 2.1, 'Buen matchup (Zed)'],
+    ['lane', -2.1, 'Mal matchup (Zed)'],
+    ['vs', 2.1, 'Rival favorable (Zed)'],
+    ['vs', -2.1, 'Rival difícil (Zed)'],
+    ['syn', 2.1, 'Buena sinergia (Zed)'],
+    ['syn', -2.1, 'Mala sinergia (Zed)'],
   ] as const)('%s with raw %s', (kind, raw, expected) => {
     const out = run([stat(kind, raw, '1', 0.5)]); // se muestra el delta, no los puntos ponderados
     expect(raw > 0 ? out : { pros: out.cons, cons: out.pros }).toMatchObject({ pros: [expected], cons: [] });
   });
 
   test.each([
-    [{ rule: 'dmgBalance', points: 1, dmg: 'AD' }, 'Equilibra el daño: tu equipo pegaba sobre todo AD'],
-    [{ rule: 'dmgBalance', points: -1, dmg: 'AP' }, 'El equipo queda con la mayor parte del daño AP, fácil de contrarrestar con ítems'],
-    [{ rule: 'frontline', points: 1 }, 'Será la primera línea que el equipo no tenía'],
-    [{ rule: 'frontline', points: -1 }, 'El equipo queda sin primera línea'],
-    [{ rule: 'engage', points: 1 }, 'Abre las peleas, algo que nadie más del equipo hace'],
-    [{ rule: 'engage', points: -1 }, 'El equipo queda sin forma de iniciar peleas'],
-    [{ rule: 'peel', points: 1, ref: '2' }, 'Protege a Jinx, que necesita peel'],
-    [{ rule: 'peel', points: -1, ref: '2' }, 'Jinx queda sin protección'],
-    [{ rule: 'enemyDmg', points: 1, effect: 'counters', dmg: 'AP' }, 'El enemigo tiene casi todo daño AP: su resistencia rinde más'],
-    [{ rule: 'enemyHeal', points: 1, effect: 'counters' }, 'Corta la curación, que el enemigo tiene de sobra'],
-    [{ rule: 'enemyShields', points: 1, effect: 'counters' }, 'Rompe los escudos, que el enemigo tiene de sobra'],
-    [{ rule: 'enemyTanks', points: 1, effect: 'counters' }, 'Su daño verdadero castiga a los tanques enemigos'],
-    [{ rule: 'enemyDive', points: 1, effect: 'counters' }, 'Protege a tu equipo del dive enemigo'],
-    [{ rule: 'enemyPoke', points: 1, effect: 'counters' }, 'Puede entrar rápido y castigar el poke enemigo'],
+    [{ rule: 'dmgBalance', points: 1, dmg: 'AD' }, 'Equilibra el daño: Tu equipo pegaba sobre todo AD.'],
+    [{ rule: 'dmgBalance', points: -1, dmg: 'AP' }, 'Demasiado daño AP: Casi todo el daño del equipo queda AP.'],
+    [{ rule: 'frontline', points: 1 }, 'Da primera línea: Es la primera línea que le faltaba al equipo.'],
+    [{ rule: 'frontline', points: -1 }, 'Sin primera línea: Nadie del equipo aguanta delante.'],
+    [{ rule: 'engage', points: 1 }, 'Abre las peleas: Nadie más del equipo puede empezarlas.'],
+    [{ rule: 'engage', points: -1 }, 'Cuesta abrir las peleas: Al equipo le falta con qué empezarlas.'],
+    [{ rule: 'peel', points: 1, ref: '2' }, 'Buena protección: Aparta a quien se acerque a Jinx.'],
+    [{ rule: 'peel', points: -1, ref: '2' }, 'Poca protección: Nadie aparta a quien llegue hasta Jinx.'],
+    [{ rule: 'enemyDmg', points: 1, effect: 'counters', dmg: 'AP' }, 'Aguanta su daño: El rival pega casi todo AP.'],
+    [{ rule: 'enemyHeal', points: 1, effect: 'counters' }, 'Corta la curación: El rival se cura mucho.'],
+    [{ rule: 'enemyShields', points: 1, effect: 'counters' }, 'Rompe los escudos: El rival tiene muchos escudos.'],
+    [{ rule: 'enemyTanks', points: 1, effect: 'counters' }, 'Baja a los tanques: Su daño verdadero atraviesa a los tanques rivales.'],
+    [{ rule: 'enemyDive', points: 1, effect: 'counters' }, 'Frena sus entradas: El rival vive de llegar a tu retaguardia.'],
+    [{ rule: 'enemyPoke', points: 1, effect: 'counters' }, 'Castiga el poke: Llega rápido sobre quien desgasta de lejos.'],
   ] as const)('rule text %j', (hit, expected) => {
     const out = run([rule(hit)]);
     expect(hit.points > 0 ? out.pros : out.cons).toEqual([expected]);
   });
 
   test.each([
-    ['engage', 'allyEngage', 'Solo Annie puede abrir las peleas'],
-    ['peel', 'allyPeel', 'Solo Annie protege a Jinx'],
+    ['engage', 'allyEngage', 'Cuesta abrir las peleas: Solo Annie puede empezarlas.'],
+    ['peel', 'allyPeel', 'Poca protección: Solo Annie cuida a Jinx.'],
   ] as const)('%s names the only ally who does it instead of claiming that nobody does', (name, cond, expected) => {
     const e = explain({ candidate: cand([rule({ rule: name, points: -1, ref: '2' })]), meta, met: met({ [cond]: ['3'] }), role: 'TOP' }, pickLimits(5));
     expect(texts(e.cons)).toEqual([expected]);
-    expect(e.cons[0]!.why).toContain('Annie');
-    expect(run([rule({ rule: 'peel', points: -1, ref: '2' })], undefined, met({ allyPeel: ['2'] })).cons).toEqual(['Jinx queda sin protección']);
+    expect(run([rule({ rule: 'peel', points: -1, ref: '2' })], undefined, met({ allyPeel: ['2'] })).cons).toEqual(['Poca protección: Nadie aparta a quien llegue hasta Jinx.']);
   });
 
   test('enemy dive and poke that the pick does not answer are told', () => {
@@ -147,7 +149,7 @@ describe('factors', () => {
       rule({ rule: 'enemyDive', effect: 'counters', points: -0.2 }), rule({ rule: 'enemyPoke', effect: 'counters', points: -0.2 }),
     ], undefined, met({ enemyDive: ['1', '4'], enemyPoke: ['3', '5'] }));
     expect(out).toMatchObject({ pros: [], cons: [
-      'No protege a los tuyos cuando Zed e Irelia se lanzan', 'Le cuesta entrar sobre Annie y Azir, que desgastan de lejos',
+      'Expuestos a sus entradas: No cubre a los tuyos cuando Zed e Irelia se lanzan.', 'Sufre el poke: Le cuesta entrar sobre Annie y Azir, que desgastan de lejos.',
     ] });
   });
 
@@ -168,12 +170,12 @@ describe('factors', () => {
     test('a small rule does not repeat a tip with the same idea', () => {
       const front = rule({ rule: 'frontline', points: -0.1 });
       const guide: Guide = { plan: 'x', good: [], bad: [{ when: 'allyNoTank', text: 'Necesita a alguien adelante.' }] };
-      expect(cons([front], undefined, { allyNoTank: [] })).toEqual(['El equipo queda sin primera línea']);
-      expect(cons([front], guide, { allyNoTank: [] })).toEqual(['Necesita a alguien adelante']);
+      expect(cons([front], undefined, { allyNoTank: [] })).toEqual(['Sin primera línea: Nadie del equipo aguanta delante.']);
+      expect(cons([front], guide, { allyNoTank: [] })).toEqual(['Necesita a alguien adelante.']);
     });
 
     test('the largest small factor fills it, worded as slight, unless the champion is already praised', () => {
-      expect(cons([stat('vs', -0.12, '2'), stat('syn', -0.14, '3')])).toEqual(['Combina algo peor con Annie']);
+      expect(cons([stat('vs', -0.12, '2'), stat('syn', -0.14, '3')])).toEqual(['Combina algo peor (Annie)']);
       expect(cons([stat('vs', -0.04, '2')])).toEqual([]);
       const guide: Guide = { plan: 'x', good: [{ when: 'enemySquishy', text: '{Q} castiga a {who}.' }], bad: [] };
       expect(cons([stat('vs', -0.12, '2')], guide, { enemySquishy: ['2'] })).toEqual([]);
@@ -188,14 +190,14 @@ describe('factors', () => {
       const e = explain({ candidate: cand([f]), meta: few, met: met(), role: 'TOP' }, pickLimits(5));
       return texts([...e.pros, ...e.cons]);
     };
-    expect(told('lane', 0.9)).toEqual(['Leve ventaja contra Jinx']);
-    expect(told('lane', 1.1)).toEqual(['Buen matchup contra Jinx']);
-    expect(told('lane', -0.9)).toEqual(['Leve desventaja contra Jinx']);
-    expect(told('vs', 0.5)).toEqual(['Le va algo mejor contra Jinx']);
-    expect(told('syn', -0.5)).toEqual(['Combina algo peor con Jinx']);
+    expect(told('lane', 0.9)).toEqual(['Matchup algo favorable (Jinx)']);
+    expect(told('lane', 1.1)).toEqual(['Buen matchup (Jinx)']);
+    expect(told('lane', -0.9)).toEqual(['Matchup algo difícil (Jinx)']);
+    expect(told('vs', 0.5)).toEqual(['Rival algo favorable (Jinx)']);
+    expect(told('syn', -0.5)).toEqual(['Combina algo peor (Jinx)']);
     // Lo aprendido por la IA también cuenta como dato claro.
     const learned = { ...stat('lane', 0.1, '2'), points: 0.8, learned: 0.7, role: 'TOP' as const };
-    expect(texts(explain({ candidate: cand([learned]), meta: few, met: met(), role: 'TOP' }, pickLimits(5)).pros)).toEqual(['Buen matchup contra Jinx']);
+    expect(texts(explain({ candidate: cand([learned]), meta: few, met: met(), role: 'TOP' }, pickLimits(5)).pros)).toEqual(['Buen matchup (Jinx)']);
   });
 
   test('other negative counters and weak factors are skipped', () => {
@@ -221,7 +223,7 @@ describe('winrate and note', () => {
     expect(low.pros).toHaveLength(1);
     const off = of(cand([stat('base', -3)], true));
     expect(off).toMatchObject({ pros: [], note: SAMPLE_TEXT });
-    expect(texts(off.cons)).toEqual(['Casi no se juega en este rol (estimación con pocos datos)']);
+    expect(texts(off.cons)).toEqual(['Fuera de su rol: Casi no se juega aquí: es una estimación con pocos datos.']);
   });
 
   test('general strength is not a reason, except against a champion outside its role', () => {
@@ -229,8 +231,8 @@ describe('winrate and note', () => {
     expect(of(cand([strong]))).toMatchObject({ winrate: 52.1, pros: [], cons: [], note: NEUTRAL_TEXT });
     expect(of(cand([strong]), GUIDE)).toMatchObject({ pros: [], cons: [], note: null });
     const off = of(cand([stat('base', -4.6), stat('lane', -2, '1')]));
-    expect(off.cons.map((l) => flat(l.parts))).toEqual([
-      'Casi no se juega en este rol, y ahí rinde peor', 'Mal matchup contra Zed',
+    expect(texts(off.cons)).toEqual([
+      'Fuera de su rol: Casi no se juega aquí, y rinde peor.', 'Mal matchup (Zed)',
     ]);
     // De la que más pesa a la que menos, y jugar fuera de rol no saca a otra que pesa.
     const small = explain({ candidate: cand([stat('base', -0.6), ...['1', '2', '3'].map((c, i) => stat('vs', -1 - i, c))]), meta, met: met() }, pickLimits(5));
@@ -242,8 +244,8 @@ describe('winrate and note', () => {
       const out = run([rule({ rule: 'frontline', points })], undefined, conditions);
       return [...out.pros, ...out.cons];
     };
-    expect(named(1, met({ allyCarry: ['1'] }))).toEqual(['Será la primera línea que le faltaba a Zed']);
-    expect(named(-1, met({ enemyDive: ['1'] }))).toEqual(['El equipo queda sin primera línea contra Zed']);
+    expect(named(1, met({ allyCarry: ['1'] }))).toEqual(['Da primera línea: Es la primera línea que le faltaba a Zed.']);
+    expect(named(-1, met({ enemyDive: ['1'] }))).toEqual(['Sin primera línea: Nadie aguanta delante contra Zed.']);
   });
 
   test('neutral text only when nothing remains', () => {
@@ -260,7 +262,7 @@ describe('guide tips', () => {
   test('only met conditions, by specificity: lane, named champions, absences', () => {
     const out = run([], GUIDE, all, { pros: 9, cons: 9 });
     expect(out.pros).toEqual([
-      'Castiga a Zed con [Q]', '[P] derrite a Annie y Azir', 'Zed, Annie e Irelia quedan cerca de [R]', 'Haces de tanque con [W]',
+      'Castiga a Zed con [Q].', '[P] derrite a Annie y Azir.', 'Zed, Annie e Irelia quedan cerca de [R].', 'Haces de tanque con [W].',
     ]);
     expect(out.cons).toEqual([]);
   });
@@ -268,35 +270,36 @@ describe('guide tips', () => {
   test('a measured matchup is explained with the tip about that rival, measured first', () => {
     const factors = [stat('syn', 1, '2'), stat('lane', 2, '1')];
     expect(run(factors, GUIDE, all).pros).toEqual([
-      'Castiga a Zed con [Q]', 'Buena sinergia con Jinx', '[P] derrite a Annie y Azir', 'Zed, Annie e Irelia quedan cerca de [R]',
+      'Buen matchup (Zed): Castiga a Zed con [Q].', 'Buena sinergia (Jinx)', '[P] derrite a Annie y Azir.', 'Zed, Annie e Irelia quedan cerca de [R].',
     ]);
-    expect(run(factors, GUIDE, all, ROW_LIMITS).pros).toEqual(['Castiga a Zed con [Q]', '[P] derrite a Annie y Azir']);
+    expect(run(factors, GUIDE, all, ROW_LIMITS).pros).toEqual(['Buen matchup (Zed): Castiga a Zed con [Q].', '[P] derrite a Annie y Azir.']);
   });
 
   test('what moves the grade goes first, with its points, and takes the place of tips', () => {
     const lines = (factors: Factor[]) => explain({ candidate: cand(factors), guide: GUIDE, meta, met: all }, pickLimits(5)).pros
-      .map((l) => [flat(l.parts), l.points]);
+      .map((l) => [told(l), l.points]);
     expect(lines([stat('syn', 0.6, '2'), stat('lane', 2, '1'), stat('vs', 0.2, '4')])).toEqual([
-      ['Castiga a Zed con [Q]', 2], ['Buena sinergia con Jinx', 0.6],
-      ['Irelia, Zed y Annie quedan cerca de [R] (sobre todo contra Irelia)', 0.2], ['[P] derrite a Annie y Azir', undefined],
+      ['Buen matchup (Zed): Castiga a Zed con [Q].', 2], ['Buena sinergia (Jinx)', 0.6],
+      ['Rival favorable (Irelia): Irelia, Zed y Annie quedan cerca de [R].', 0.2], ['[P] derrite a Annie y Azir.', undefined],
     ]);
     expect(lines([stat('syn', 0.6, '2'), stat('lane', 2, '1'), stat('vs', 0.9, '4'), stat('syn', 0.7, '3')]).map(([, p]) => p)).toEqual([2, 0.9, 0.7, 0.6]);
   });
 
-  test('the measured champion goes first and is named in the figure', () => {
-    expect(run([stat('vs', 1.5, '5')], GUIDE, all).pros[0]).toBe('[P] derrite a Azir y Annie (sobre todo contra Azir)');
+  test('the measured champion goes first in its tip, without those measured on the other side', () => {
+    expect(run([stat('vs', 1.5, '5')], GUIDE, all).pros[0]).toBe('Rival favorable (Azir): [P] derrite a Azir y Annie.');
+    expect(run([stat('vs', 1.5, '5'), stat('vs', -1, '3')], GUIDE, all).pros[0]).toBe('Rival favorable (Azir): [P] derrite a Azir.');
   });
 
   test('rules name the champions that trigger them', () => {
     const out = run([rule({ rule: 'enemyTanks', effect: 'counters', points: 2 })], undefined, met({ enemyTanks: ['3', '5'] }));
-    expect(out.pros).toEqual(['Su daño verdadero atraviesa a Annie y Azir']);
+    expect(out.pros).toEqual(['Baja a los tanques: Su daño verdadero atraviesa a Annie y Azir.']);
   });
 
   test('a condition with tips on both sides only shows when a factor backs it', () => {
     const guide: Guide = { ...GUIDE, bad: [...GUIDE.bad, { when: 'laneMelee', text: '{who} te gana.' }] };
     const conds = met({ laneMelee: ['1'] });
     expect(run([], guide, conds)).toMatchObject({ pros: [], cons: [] });
-    expect(run([stat('lane', -2, '1')], guide, conds)).toMatchObject({ pros: [], cons: ['Zed te gana'] });
+    expect(run([stat('lane', -2, '1')], guide, conds)).toMatchObject({ pros: [], cons: ['Mal matchup (Zed): Zed te gana.'] });
   });
 
   test('a lane tip that contradicts the measured matchup is left out', () => {
@@ -308,24 +311,24 @@ describe('guide tips', () => {
       { when: 'laneMelee', text: 'Gana a {who} en la línea.' }, { when: 'laneTank', text: 'Limpia la oleada.' },
     ] };
     const e = explain({ candidate: cand([]), guide, meta, met: met({ laneMelee: ['1'], laneTank: ['1'] }), role: 'JUNGLE' }, pickLimits(5));
-    expect(texts(e.pros)).toEqual(['Gana a Zed en el duelo']);
+    expect(texts(e.pros)).toEqual(['Gana a Zed en el duelo.']);
   });
 
   test('the general plan only shows when nothing is specific to the draft', () => {
     expect(run([stat('lane', 2, '1')], GUIDE, all).plan).toBeNull();
   });
 
-  test('a rule that says the same as a met tip gives its place to the tip', () => {
+  test('a rule is told with the met tip that says the same', () => {
     const tanks = rule({ rule: 'enemyTanks', effect: 'counters', points: 2 });
     const noTank = rule({ rule: 'frontline', points: 1 });
-    expect(run([tanks, noTank], GUIDE, all, ROW_LIMITS).pros).toEqual(['[P] derrite a Annie y Azir', 'Castiga a Zed con [Q]']);
-    expect(run([tanks, noTank], GUIDE, all, { pros: 9, cons: 9 }).pros.join()).not.toMatch(/daño verdadero|primera línea/);
-    expect(run([tanks], GUIDE).pros).toEqual(['Su daño verdadero castiga a los tanques enemigos']); // consejo no cumplido
+    expect(run([tanks, noTank], GUIDE, all, ROW_LIMITS).pros).toEqual(['Baja a los tanques: [P] derrite a Annie y Azir.', 'Castiga a Zed con [Q].']);
+    expect(run([tanks, noTank], GUIDE, all, { pros: 9, cons: 9 }).pros.join()).not.toMatch(/daño verdadero|le faltaba/);
+    expect(run([tanks], GUIDE).pros).toEqual(['Baja a los tanques: Su daño verdadero atraviesa a los tanques rivales.']); // consejo no cumplido
   });
 
   test('a tip only replaces a rule on the same side', () => {
     const out = run([rule({ rule: 'frontline', points: -1 })], GUIDE, met({ allyNoTank: [] }));
-    expect(out).toMatchObject({ pros: ['Haces de tanque con [W]'], cons: ['El equipo queda sin primera línea'] });
+    expect(out).toMatchObject({ pros: ['Haces de tanque con [W].'], cons: ['Sin primera línea: Nadie del equipo aguanta delante.'] });
   });
 
   test('enemy and team damage rules match the tip of their damage type', () => {
@@ -335,7 +338,7 @@ describe('guide tips', () => {
     const out = run([
       rule({ rule: 'enemyDmg', effect: 'counters', points: 1, dmg: 'AD' }), rule({ rule: 'dmgBalance', points: 1, dmg: 'AP' }),
     ], guide, met({ enemyAD: ['1'], allyAP: ['2'] }));
-    expect(out.pros).toEqual(['Contra AD', 'Aliados AP']);
+    expect(out.pros).toEqual(['Aguanta su daño: Contra AD.', 'Equilibra el daño: Aliados AP.']);
   });
 
   test('does not depend on previous calls', () => {
@@ -352,25 +355,25 @@ describe('ranking', () => {
   test('a generic reason already used gives way to the next one', () => {
     const others = [stat('lane', 1.5, '2'), stat('vs', 1, '3')];
     expect(rank([cand([engage, ...others], false, '1'), cand([engage, ...others], false, '4')])).toEqual([
-      ['Abre las peleas, algo que nadie más del equipo hace', 'Buen matchup contra Jinx'],
-      ['Buen matchup contra Jinx', 'Le va bien contra Annie'],
+      ['Abre las peleas: Nadie más del equipo puede empezarlas.', 'Buen matchup (Jinx)'],
+      ['Buen matchup (Jinx)', 'Rival favorable (Annie)'],
     ]);
   });
 
   test('it stays when there is no other', () => {
     expect(rank([cand([engage], false, '1'), cand([engage], false, '4')])).toEqual([
-      ['Abre las peleas, algo que nadie más del equipo hace'], ['Abre las peleas, algo que nadie más del equipo hace'],
+      ['Abre las peleas: Nadie más del equipo puede empezarlas.'], ['Abre las peleas: Nadie más del equipo puede empezarlas.'],
     ]);
   });
 
   test('it is dropped when the champion already has something else to show', () => {
     const second = cand([engage, rule({ rule: 'frontline', points: 1 })], false, '4');
-    expect(rank([cand([engage], false, '1'), second])[1]).toEqual(['Será la primera línea que el equipo no tenía']);
+    expect(rank([cand([engage], false, '1'), second])[1]).toEqual(['Da primera línea: Es la primera línea que le faltaba al equipo.']);
   });
 
   test('a reason that was not shown does not count as used', () => {
     const strong = [stat('lane', 5, '2'), stat('vs', 4, '3')];
-    expect(rank([cand([...strong, engage], false, '1'), cand([engage], false, '4')])[1]).toEqual(['Abre las peleas, algo que nadie más del equipo hace']);
+    expect(rank([cand([...strong, engage], false, '1'), cand([engage], false, '4')])[1]).toEqual(['Abre las peleas: Nadie más del equipo puede empezarlas.']);
   });
 
   test('the replacement still mixes tips and factors', () => {
@@ -378,7 +381,7 @@ describe('ranking', () => {
     const out = rank(
       [cand([engage], false, '1'), cand([engage, stat('lane', 1, '2')], false, '4')], conditions, { 4: GUIDE },
     );
-    expect(out[1]).toEqual(['Castiga a Jinx con [Q]', '[P] derrite a Annie y Azir']);
+    expect(out[1]).toEqual(['Buen matchup (Jinx): Castiga a Jinx con [Q].', '[P] derrite a Annie y Azir.']);
   });
 });
 
@@ -390,8 +393,8 @@ describe('lead', () => {
   };
 
   test('a lead of 4 or more goes to pros, a deficit to cons, with a natural sentence', () => {
-    expect(run2([lead(7.6)]).pros).toEqual(['Suele llegar a los 10 minutos con 8 súbditos de ventaja sobre Jinx']);
-    expect(run2([lead(-4)]).cons).toEqual(['Suele llegar a los 10 minutos con 4 súbditos menos que Jinx']);
+    expect(run2([lead(7.6)]).pros).toEqual(['Suele llegar a los 10 minutos con 8 súbditos de ventaja sobre Jinx.']);
+    expect(run2([lead(-4)]).cons).toEqual(['Suele llegar a los 10 minutos con 4 súbditos menos que Jinx.']);
     expect(run2([lead(-4)]).pros).toEqual([]);
   });
 
@@ -401,10 +404,10 @@ describe('lead', () => {
   });
 
   test('the text fits the role', () => {
-    expect(run2([lead(6)], 'BOTTOM').pros[0]).toMatch(/^Su línea suele llegar a los 10 minutos con 6 súbditos de ventaja sobre la línea con Jinx$/);
-    expect(run2([lead(-6)], 'UTILITY').cons[0]).toMatch(/^Su línea .* 6 súbditos menos que la línea con Jinx$/);
-    expect(run2([lead(6)], 'JUNGLE').pros[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla más que Jinx');
-    expect(run2([lead(-6)], 'JUNGLE').cons[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla menos que Jinx');
+    expect(run2([lead(6)], 'BOTTOM').pros[0]).toMatch(/^Su línea suele llegar a los 10 minutos con 6 súbditos de ventaja sobre la línea con Jinx\.$/);
+    expect(run2([lead(-6)], 'UTILITY').cons[0]).toMatch(/^Su línea .* 6 súbditos menos que la línea con Jinx\.$/);
+    expect(run2([lead(6)], 'JUNGLE').pros[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla más que Jinx.');
+    expect(run2([lead(-6)], 'JUNGLE').cons[0]).toBe('Suele llegar a los 10 minutos con 6 monstruos de jungla menos que Jinx.');
     for (const role of ['TOP', 'MIDDLE', 'BOTTOM', 'UTILITY', 'JUNGLE'] as const) expect(run2([lead(-6)], role).cons.join()).not.toContain('-');
   });
 
@@ -413,10 +416,10 @@ describe('lead', () => {
   });
 
   test('a lane matchup that says the opposite hides it, one that agrees comes first', () => {
-    expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Jinx'] });
+    expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup (Jinx)'] });
     expect(run2([lead(9), stat('lane', -0.2, '2')]).pros).toEqual([expect.stringContaining('9 súbditos de ventaja')]); // demasiado chico para contradecir
     expect(run2([lead(9), stat('lane', 2, '2')]).pros).toEqual([
-      'Buen matchup contra Jinx', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx',
+      'Buen matchup (Jinx)', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx.',
     ]);
   });
 
@@ -426,14 +429,14 @@ describe('lead', () => {
     const candidate = cand([{ kind: 'lead', raw: 9, points: 0, champ: '1' }], false, '2');
     const e = explain({ candidate, guide, meta: rangeMeta, met: met({ laneMelee: ['1'] }), role: 'TOP' }, { pros: 5, cons: 2 });
     expect(texts(e.pros)).toEqual([
-      'Castiga a Zed', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Zed',
-      'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe',
+      'Castiga a Zed.', 'Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Zed.',
+      'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe.',
     ]);
   });
 
   test('a weighted lead is not a scored factor and no line repeats it', () => {
     const e = run2([{ ...lead(9), points: 5 }]);
-    expect(e.pros).toEqual(['Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx']);
+    expect(e.pros).toEqual(['Suele llegar a los 10 minutos con 9 súbditos de ventaja sobre Jinx.']);
   });
 
   test('repeats into the ranking as a line in every row', () => {
@@ -445,8 +448,8 @@ describe('lead', () => {
 describe('range', () => {
   // Zed (1) cuerpo a cuerpo y Jinx (2) a distancia, como en attributes.json.
   const rangeMeta = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 2: { id: 'Jinx', name: 'Jinx', range: 525 } } } as unknown as Meta;
-  const GOOD = 'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe';
-  const BAD = 'Jinx pega desde 525 de alcance contra sus 125: conviene cambiar golpes cuando gaste una habilidad';
+  const GOOD = 'Pega desde 525 de alcance contra 125 de Zed: castiga cada último golpe.';
+  const BAD = 'Jinx pega desde 525 de alcance contra sus 125: conviene cambiar golpes cuando gaste una habilidad.';
   const duel = (champ: '1' | '2', factors: Factor[] = [], guide?: Guide, role: 'TOP' | 'JUNGLE' | 'UTILITY' = 'TOP', limits = pickLimits(5)) => {
     const conditions = champ === '2' ? met({ laneMelee: ['1'] }) : met({ laneRanged: ['2'] });
     const e = explain({ candidate: cand(factors, false, champ), guide, meta: rangeMeta, met: conditions, role }, limits);
@@ -459,7 +462,7 @@ describe('range', () => {
   });
 
   test('supports do not last hit', () => {
-    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: puede hostigar desde más lejos']);
+    expect(duel('2', [], undefined, 'UTILITY').pros).toEqual(['Pega desde 525 de alcance contra 125 de Zed: puede hostigar desde más lejos.']);
   });
 
   test('does not touch the shared conditions', () => {
@@ -473,23 +476,23 @@ describe('range', () => {
 
   test('a guide tip on the same condition replaces the generic line', () => {
     const guide: Guide = { plan: 'x', good: [{ when: 'laneOutranges', text: 'Pega y retrocede con {Q}.' }], bad: [] };
-    expect(duel('2', [], guide).pros).toEqual(['Pega y retrocede con [Q]']);
+    expect(duel('2', [], guide).pros).toEqual(['Pega y retrocede con [Q].']);
   });
 
   test('a guide tip can use the condition', () => {
     const guide: Guide = { plan: 'x', good: [], bad: [{ when: 'laneOutranged', text: 'No te quedes en su alcance.' }] };
-    expect(duel('1', [], guide).cons).toEqual(['No te quedes en su alcance']);
+    expect(duel('1', [], guide).cons).toEqual(['No te quedes en su alcance.']);
   });
 
   test('a measured matchup comes first and a contrary one hides the line', () => {
-    expect(duel('2', [stat('lane', 2, '1')]).pros).toEqual(['Buen matchup contra Zed', GOOD]);
-    expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup contra Zed'] });
+    expect(duel('2', [stat('lane', 2, '1')]).pros).toEqual(['Buen matchup (Zed)', GOOD]);
+    expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup (Zed)'] });
   });
 
   test('a lead line that says the opposite hides the range line, a small one does not', () => {
     const lead = (raw: number, champ: '1' | '2'): Factor => ({ kind: 'lead', raw, points: 0, champ });
     expect(duel('2', [lead(-6, '1')])).toMatchObject({ pros: [], cons: [expect.stringContaining('6 súbditos menos que Zed')] });
-    expect(duel('1', [lead(6, '2')])).toMatchObject({ pros: [expect.stringContaining('6 súbditos de ventaja sobre Jinx')], cons: [] });
+    expect(duel('1', [lead(6, '2')])).toMatchObject({ pros: [expect.stringContaining('6 súbditos de ventaja sobre Jinx.')], cons: [] });
     expect(duel('2', [lead(-3.9, '1')]).pros).toEqual([GOOD]);
     expect(duel('2', [lead(6, '1')]).pros).toEqual([expect.stringContaining('súbditos de ventaja'), GOOD]);
   });

@@ -49,7 +49,7 @@ const explained = (over = {}) => ({ winrate: null, plan: null, pros: [], cons: [
 /** El texto como se lee, con el nombre que lleva cada icono de campeón. */
 function textOf(e: Element): string {
   const copy = e.cloneNode(true) as Element;
-  copy.querySelectorAll('.name-icon img').forEach((i) => i.replaceWith(i.getAttribute('alt')!));
+  copy.querySelectorAll('.name-icon img, .subject img').forEach((i) => i.replaceWith(i.getAttribute('alt')!));
   return copy.textContent!;
 }
 
@@ -58,10 +58,10 @@ test('the pick shows winrate, reasons for and reasons against', () => {
   const verdict = document.querySelector<HTMLElement>('.side')!;
   expect(within(document.querySelector<HTMLElement>('.result-hero')!).getByText('Muy fuerte: 52,1 % de winrate en el rol')).toBeTruthy();
   const lines = [...verdict.querySelectorAll('.reasons > *')].map(textOf);
-  expect(lines.slice(0, 2)).toEqual([UI.pros, '+2,0 Buen matchup contra Campeón 6']);
+  expect(lines.slice(0, 2)).toEqual([UI.pros, 'Campeón 6Buen matchup+2,0']);
   const cons = lines.indexOf(UI.cons);
-  expect(lines[cons + 1]).toBe('−1,0 Le cuesta contra Campeón 7');
-  expect(lines[cons + 2]).toMatch(/^Puede chocar con /); // se completa con rasgos
+  expect(lines[cons + 1]).toBe('Campeón 7Rival difícil−1,0');
+  expect(lines[cons + 2]).toMatch(/Pueden chocar/); // se completa con rasgos
 });
 
 test('any free champion can be compared with the pick, off role too, and the best comes back', () => {
@@ -191,8 +191,8 @@ test('the lane plan follows the measured lead shown in the reasons', () => {
     headingRef={createRef()} meta={meta} draft={top} ranking={ranking} champ="50" pool={null} onAgain={() => {}} onBack={() => {}}
   />);
   const plan = textOf(screen.getByRole('region', { name: UI.planTitle }));
-  expect(plan).toContain(PLAN_TEXTS.lane.farmBehind('Campeón 5'));
-  expect(plan).not.toContain(PLAN_TEXTS.lane.even('Campeón 5'));
+  expect(plan).toContain(PLAN_TEXTS.lane.farmBehind('Campeón 5')[0]);
+  expect(plan).not.toContain(PLAN_TEXTS.lane.even('Campeón 5')[0]);
 });
 
 test('the whole draft stays on top with the pick in its slot', () => {
