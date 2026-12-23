@@ -13,7 +13,7 @@ export interface Learned {
   drafts: number;
   xx: number[]; // triángulo superior de XᵀX, por filas
   xy: number[]; // Xᵀ(resultado − lo esperado por la fuerza de los campeones)
-  tables: Record<string, number[]>; // `${tabla}|${clase}|${rol}|${qué}` y `answer|${ítem}|${rasgo rival}|${nivel}`: partidas y sumas
+  tables: Record<string, number[]>; // `${tabla}|${clase}|${rol}|${qué}`, `choice|${clase}|${rol}|${clase rival}|${runa o hechizos}` y `answer|${ítem}|${rasgo rival}|${nivel}`: partidas y sumas
 }
 
 const LEVELS = ['engage', 'peel', 'cc', 'frontline', 'waveclear', 'sustain', 'shields', 'poke', 'dive', 'mobility', 'split'] as const;
@@ -98,6 +98,10 @@ export function learnCounts(into: Learned, c: Partial<Counts>, champs: Meta['cha
       if (name === 'page') for (const rune of what[0]!.split('-')) add(into.tables, `perk|${own}|${rune}`, v);
       else add(into.tables, [name, own, ...what].join('|'), v);
     }
+  }
+  for (const [key, v] of Object.entries(c.choice ?? {})) {
+    const [a, role, rival, what] = key.split('|');
+    add(into.tables, `choice|${classOf(attrs(champs, a!))}|${role}|${classOf(attrs(champs, rival!))}|${what}`, v);
   }
   for (const [key, v] of Object.entries(c.objective ?? {})) add(into.tables, `objective|${key}`, v);
   for (const [key, v] of Object.entries(c.answer ?? {}) as [string, WL][]) {

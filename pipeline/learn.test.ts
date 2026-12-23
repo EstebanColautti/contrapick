@@ -62,11 +62,13 @@ describe('learning before deleting', () => {
     c.item = { '1|TOP|3075': [4, 2] };
     c.page = { '1|TOP|1-2': [3, 1] };
     c.answer = { '1|TOP|3075|2': [5, 3] };
+    c.choice = { '1|TOP|2|8010': [2, 1] };
     const l = emptyLearned();
     learnCounts(l, c, champions);
     const a = attributes as Record<string, any>;
     expect(Object.entries(l.tables).filter(([k]) => k.startsWith('item'))).toEqual([[expect.stringMatching(/^item\|[a-z]+-[a-z]+\|TOP\|3075$/), [4, 2]]]);
     expect(Object.keys(l.tables).filter((k) => k.startsWith('perk'))).toHaveLength(2);
+    expect(Object.entries(l.tables).filter(([k]) => k.startsWith('choice'))).toEqual([[expect.stringMatching(/^choice\|[a-z]+-[a-z]+\|TOP\|[a-z]+-[a-z]+\|8010$/), [2, 1]]]);
     expect(l.tables[`answer|3075|sustain|${a[ids[1]!].sustain}`]).toEqual([5, 3]);
   });
 

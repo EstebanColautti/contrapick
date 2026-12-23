@@ -27,9 +27,10 @@ export const dateOf = (key: string): string => key.slice(0, 10);
 export const WINDOW_DAYS = 14; // lo que entra en la nota publicada: el meta actual
 // Conteos y drafts anónimos se guardan 60 días para entrenar y validar (aprobado por el usuario el 2026-12-21).
 // Los ids de partida solo sirven para no contar dos veces una partida: 14 días.
-// `answer` y `build` siguen enteros unos días más: `backtest.ts` usa los 14 días anteriores al de prueba, que suele ser ayer.
+// HEAVY sigue entero unos días más: `backtest.ts` usa los 14 días anteriores al de prueba, que suele ser ayer.
 const WHOLE_DAYS = WINDOW_DAYS + 3;
 const KEEP_DAYS = 60;
+const HEAVY = ['answer', 'build', 'choice'] as const; // casi todo el archivo
 const DAY_MS = 86_400_000;
 
 /** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
@@ -87,15 +88,14 @@ export function pruneState(s: State, today: string, champions?: Meta['champions'
   for (const [key, v] of Object.entries(s.days)) {
     const d = dateOf(key);
     if (d > today || d < keep) continue;
-    days[key] = d >= window ? v : { ...v, seen: [], ...(d < whole && { counts: { ...v.counts, answer: {}, build: {} } }) };
+    days[key] = d >= window ? v : { ...v, seen: [], ...(d < whole && { counts: { ...v.counts, ...Object.fromEntries(HEAVY.map((k) => [k, {}])) } }) };
   }
-  // `answer` y `build` son casi todo el archivo. Después se juntan por parche, donde las claves se
-  // repiten, en el grupo más viejo: así nada pasa de los 60 días.
+  // Después, lo de HEAVY se junta por parche, donde las claves se repiten, en el grupo más viejo: así nada pasa de los 60 días.
   const first: Record<string, string> = {};
   for (const key of Object.keys(days).filter((k) => dateOf(k) < whole).sort()) {
     const v = s.days[key]!;
     const to = (first[v.counts.patch] ??= key);
-    for (const k of ['answer', 'build'] as const) {
+    for (const k of HEAVY) {
       if (to === key) days[to]!.counts[k] = { ...v.counts[k] };
       else for (const [id, [g, w]] of Object.entries(v.counts[k] ?? {})) {
         const map = days[to]!.counts[k];
