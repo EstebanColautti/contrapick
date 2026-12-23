@@ -220,7 +220,12 @@ export function explain(
       return rivals.length > 0 && other.some((l) => tipWhen.has(l) && rivals.slice(0, MAX_NAMES).every((c) => mentions(textOf([l]), nameOf(meta, c))));
     };
     // Un consejo no nombra a quien lo medido pone en el otro grupo, y sobra si no le quedan otros: confunde aunque las dos cosas sean ciertas.
-    const against = measuredAs(!good, relevant);
+    // Tampoco a quien el otro grupo ya puso de ejemplo, ni al rival de línea si los súbditos dicen lo contrario.
+    const said = textOf(other.filter((l) => !l.hit));
+    const told = [...new Set(Object.values(met).flatMap((who) => who ?? []))].filter((c) => mentions(said, nameOf(meta, c)));
+    const raw = leadF?.raw ?? 0;
+    const leadOpposes = leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 !== good;
+    const against = new Set([...measuredAs(!good, relevant), ...told, ...(leadOpposes ? [leadF!.champ!] : [])]);
     const taken = new Set<Condition>();
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const { line, when } = reason(f);
@@ -252,7 +257,7 @@ export function explain(
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
     const laneClash = lanePoints !== 0 && lanePoints > 0 !== good;
     const contradicts = (when: Condition) => (when.startsWith('lane')
-      ? lanePoints === 0 ? twoSided.has(when) : laneClash
+      ? leadOpposes || (lanePoints === 0 ? twoSided.has(when) : laneClash)
       : twoSided.has(when));
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when))
       .map((t) => ({ t, who: met[t.when]!.filter((c) => !against.has(c)) }))
@@ -265,16 +270,14 @@ export function explain(
     // Líneas genéricas al final, en este orden: la ventaja medida y el alcance. Ganar la línea y perder
     // la partida (o al revés) puede ser verdad, pero a un principiante lo confunde: se calla si el matchup
     // contrario es tan grande como para nombrarlo.
-    const raw = leadF?.raw ?? 0;
     if (leadF?.champ !== undefined && !leadTold && Math.abs(raw) >= LEAD_MIN && raw > 0 === good
-      && !(laneClash && Math.abs(lanePoints) >= EXPLAIN_MIN)) {
+      && !(laneClash && relevant.some((f) => f.kind === 'lane'))) {
       rest.push({ parts: [LEAD_TEXTS(role ?? 'TOP', good, Math.round(Math.abs(raw)), nameOf(meta, leadF.champ))] });
     }
-    // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo, y la ventaja medida no dice lo contrario.
-    const leadOpposes = leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 !== good;
+    // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && !leadOpposes) {
+    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     const decisive = limits.why ? reasons.filter((l) => Math.abs(l.points ?? 0) >= DECISIVE).length : 0;

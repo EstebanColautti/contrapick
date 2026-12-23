@@ -291,6 +291,19 @@ describe('guide tips', () => {
     expect(run([stat('vs', 1.5, '5'), stat('vs', -1, '3')], GUIDE, all).pros[0]).toBe('Rival favorable (Azir): [P] derrite a Azir.');
   });
 
+  test('a champion named as an example in favour is not named against', () => {
+    const tips = (who: string[]) => run([stat('vs', 1.5, '5')], GUIDE, met({ enemyTanks: ['3', '5'], enemyDive: who }));
+    expect(tips(['1', '3']).cons).toEqual(['Zed te alcanzan.']);
+    expect(tips(['3', '5']).cons).toEqual([]);
+  });
+
+  test('a tip does not praise the lane rival that usually takes more farm', () => {
+    const farm: Factor = { kind: 'lead', raw: -9, points: 0, champ: '1' };
+    const out = run([farm], GUIDE, met({ laneMelee: ['1'], enemyTanks: ['1', '5'] }));
+    expect(out.pros).toEqual(['[P] derrite a Azir.']);
+    expect(out.cons).toEqual([expect.stringContaining('9 súbditos menos que Zed')]);
+  });
+
   test('rules name the champions that trigger them', () => {
     const out = run([rule({ rule: 'enemyTanks', effect: 'counters', points: 2 })], undefined, met({ enemyTanks: ['3', '5'] }));
     expect(out.pros).toEqual(['Baja a los tanques: Su daño verdadero atraviesa a Annie y Azir.']);
@@ -418,7 +431,7 @@ describe('lead', () => {
 
   test('a lane matchup that says the opposite hides it, one that agrees comes first', () => {
     expect(run2([lead(9), stat('lane', -2, '2')])).toMatchObject({ pros: [], cons: ['Mal matchup (Jinx)'] });
-    expect(run2([lead(9), stat('lane', -0.2, '2')]).pros).toEqual([expect.stringContaining('9 súbditos de ventaja')]); // demasiado chico para contradecir
+    expect(run2([lead(9), stat('lane', -0.1, '2')]).pros).toEqual([expect.stringContaining('9 súbditos de ventaja')]); // demasiado chico para contradecir
     // Nada más explica el matchup: la ventaja es su porqué, y no se repite aparte.
     const why = (lane: number, ahead: number) => {
       const e = explain({ candidate: cand([lead(ahead), stat('lane', lane, '2')]), guide: undefined, meta, met: met(), role: 'TOP' }, { pros: 5, cons: 5 });
