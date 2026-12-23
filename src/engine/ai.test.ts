@@ -5,31 +5,42 @@ import type { MetConditions } from './conditions';
 import { explain, pickLimits } from './explain';
 import type { Factor } from './score';
 
-// Annie: ap 1, engage 2. Malphite: ap 1, engage 3. Zed: ap 0, engage 0.
+// Dos componentes por tramo: aliados, rivales y línea.
 const ai: AiModel = {
-  games: 1000, traits: ['ap', 'engage', 'play1'], mean: [0.5, 1], std: [0.5, 2],
-  levels: { 1: [1, 2], 2: [1, 3], 3: [0, 0] },
-  play: { '1|TOP': [2], '3|TOP': [-1] },
-  ally: [[0, 1, 0], [1, 0, 0], [0, 0, 0]],
-  enemy: [[0, 2, 0], [-2, 0, 0], [0, 0, 0]],
-  lane: [[0, 0, 3], [0, 0, 0], [-3, 0, 0]],
+  games: 1000, signs: [1, -1],
+  pairs: { '1|TOP': [1, 2, 1, 0, 2, 1], '2|JUNGLE': [3, 1, 0, 2, 0, 0], '3|TOP': [0, 0, 0, 0, 1, 3], '3|BOTTOM': [0, 1, 0, 0, 0, 0] },
+  traits: ['ap', 'engage'], mean: [0.5, 1], std: [0.5, 2],
+  levels: { 1: [1, 2], 2: [1, 3], 3: [0, 0] }, // estandarizados: [1, 0.5], [1, 1], [-1, -0.5]
+  ally: [[0, 1], [1, 0]], enemy: [[0, 2], [-2, 0]], lane: [[0, 1], [-1, 0]],
 };
 const champions = { 1: { id: 'Annie', name: 'Annie' }, 2: { id: 'Malphite', name: 'Malphite' }, 3: { id: 'Zed', name: 'Zed' } };
 const meta = { champions, ai } as unknown as Meta;
-// Rasgos estandarizados: Annie [1, 0.5], Malphite [1, 1], Zed [-1, -0.5].
 const only = (role: Role, champ: string, allies: [Role, string][], enemies: [Role, string][]) => aiFor(role, allies, enemies, meta)!(champ);
 
-test('adds the trait pairs with allies, rivals and the lane rival, each with its table', () => {
-  expect(only('TOP', '1', [['JUNGLE', '2']], []).points).toBeCloseTo(1 * 1 + 0.5 * 1, 10);
-  expect(only('TOP', '1', [], [['JUNGLE', '2']]).points).toBeCloseTo(2 * 1 * 1 - 2 * 0.5 * 1, 10);
-  expect(only('TOP', '1', [], [['TOP', '3']]).points).toBeCloseTo(3 * 1 * -1 - 3 * 2 * -1, 10); // con `play`
-  expect(only('TOP', '1', [['JUNGLE', '2']], [['TOP', '3']]).points).toBeCloseTo(1.5 + 3, 10);
+test('adds the points of each pair: allies, rivals and the lane rival', () => {
+  expect(only('TOP', '1', [['JUNGLE', '2']], []).points).toBeCloseTo(1 * 3 - 2 * 1, 10);
+  expect(only('TOP', '1', [], [['JUNGLE', '2']]).points).toBeCloseTo(1 * 2 - 0 * 0, 10);
+  expect(only('TOP', '1', [], [['TOP', '3']]).points).toBeCloseTo(2 * 3 - 1 * 1, 10);
+  expect(only('TOP', '1', [['JUNGLE', '2']], [['TOP', '3']]).points).toBeCloseTo(1 + 5, 10);
 });
 
-test('names the pair that pushes hardest the same way as the total', () => {
-  expect(only('TOP', '1', [['JUNGLE', '2']], []).hits).toEqual(
-    [{ trait: 'ap', high: true, champ: '2', ally: true, otherTrait: 'engage', otherHigh: true }]);
-  expect(only('TOP', '3', [], [['JUNGLE', '2']])).toMatchObject({ points: -1, hits: [{ trait: 'ap', high: false, ally: false }] });
+test('what one gains in a matchup the other loses', () => {
+  expect(only('TOP', '3', [], [['TOP', '1']]).points).toBeCloseTo(-only('TOP', '1', [], [['TOP', '3']]).points, 10);
+  expect(only('JUNGLE', '2', [], [['TOP', '1']]).points).toBeCloseTo(-only('TOP', '1', [], [['JUNGLE', '2']]).points, 10);
+});
+
+test('names who weighs most, with the traits that tell it, and only those who push the same way as the total', () => {
+  expect(only('TOP', '1', [['JUNGLE', '2']], [['TOP', '3']]).hits).toEqual([
+    { trait: 'engage', high: true, champ: '3', ally: false, otherTrait: 'ap', otherHigh: false },
+    { trait: 'ap', high: true, champ: '2', ally: true, otherTrait: 'engage', otherHigh: true },
+  ]);
+  // Su aliado Zed resta 2 y su rival de línea suma 5.
+  expect(only('TOP', '1', [['BOTTOM', '3']], [['TOP', '3']])).toMatchObject({ points: 3, hits: [{ champ: '3', ally: false }] });
+});
+
+test('a champion the model does not know in that role has no points', () => {
+  expect(only('MIDDLE', '1', [['JUNGLE', '2']], [])).toEqual({ points: 0, hits: [] });
+  expect(only('TOP', '1', [['MIDDLE', '2']], [])).toEqual({ points: 0, hits: [] });
 });
 
 test('no opinion without a draft, and nothing at all without a model', () => {
