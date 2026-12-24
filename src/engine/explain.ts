@@ -66,9 +66,11 @@ export function guideOf(champ: ChampId, meta: Meta): Guide | undefined {
 const nameOf = (meta: Meta, champ: ChampId | undefined): string =>
   (champ === undefined ? '' : meta.champions[champ]?.name ?? champ);
 
+/** "Nunu y Willump" en una lista se confunde con dos campeones. */
+export const inList = (name: string): string => name.replace(' y ', ' & ');
+
 export function joinNames(names: string[]): string {
-  // "Nunu y Willump" en una lista se confunde con dos campeones.
-  return joinList(names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? n.replace(' y ', ' & ') : n)));
+  return joinList(names.slice(0, MAX_NAMES).map((n, _, all) => (all.length > 1 ? inList(n) : n)));
 }
 
 export function resolve(text: string, who: string[]): Part[] {

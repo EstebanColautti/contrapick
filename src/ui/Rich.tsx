@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
+import { inList } from '../engine/explain';
 import type { Part } from '../engine/kits';
 import type { ChampId, Meta } from '../shared/types';
 import { AbilityIcon } from './AbilityIcon';
@@ -19,7 +20,7 @@ const byName = new WeakMap<Meta, { find: RegExp; ids: Map<string, ChampId> }>();
 function finder(meta: Meta) {
   let f = byName.get(meta);
   if (!f) {
-    const ids = new Map(Object.entries(meta.champions).map(([id, c]) => [c.name, id]));
+    const ids = new Map(Object.entries(meta.champions).flatMap(([id, { name }]) => [[name, id], [inList(name), id]]));
     const names = [...ids.keys()].sort((a, b) => b.length - a.length).map(escape).join('|');
     f = { ids, find: new RegExp(`(?<![\\p{L}]|Heridas )(${names}|${TERM_LIST})(?![\\p{L}])`, 'gu') };
     byName.set(meta, f);
@@ -51,7 +52,7 @@ export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ:
       const key = words.at(-1)!.nodes.length;
       const who = i % 2 === 1 ? ids.get(text) : undefined;
       if (who) {
-        icon(<span key={key} className="name-icon"><ChampImage meta={meta} champ={who} label={text} /></span>);
+        icon(<span key={key} className="name-icon"><ChampImage meta={meta} champ={who} label={meta.champions[who]!.name} /></span>);
         return;
       }
       const stat = i % 2 === 1 ? statOf(text) : undefined;
