@@ -6,7 +6,7 @@ import {
 import type { ChampId, Meta, Role, Team } from '../shared/types';
 import { isAbsence, rangeConditions, specificity, type Condition, type MetConditions } from './conditions';
 import { withAbilities, type Part } from './kits';
-import { LEARNED_MIN, mentions, OFF_ROLE_MIN, traitReasons, whyOf, type Seen } from './reasons';
+import { ideaTold, LEARNED_MIN, mentions, OFF_ROLE_MIN, tellIdea, traitReasons, whyOf, type Seen } from './reasons';
 import type { RuleHit } from './rules';
 import { attrsOf, filled, isClear, type Candidate, type Factor } from './score';
 
@@ -241,6 +241,7 @@ export function explain(
         && met_.find((t) => !taken.has(t.when) && scopeOf(f.kind, t.when) && met[t.when]!.includes(f.champ!));
       if (about) {
         taken.add(about.when);
+        if (!good) tellIdea(about.when, seen, nameOf(meta, f.champ));
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ && !against.has(c))]; // el medido va primero
         return { line: { ...factorLine(f, meta, met, isSlight(f)), body: tipParts(about, who) }, when: about.when };
       }
@@ -259,7 +260,7 @@ export function explain(
     const contradicts = (when: Condition) => (when.startsWith('lane')
       ? leadOpposes || (lanePoints === 0 ? twoSided.has(when) : laneClash)
       : twoSided.has(when));
-    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when))
+    const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when) && (good || !ideaTold(t.when, seen)))
       .map((t) => ({ t, who: met[t.when]!.filter((c) => !against.has(c)) }))
       .filter(({ t, who }) => who.length > 0 || met[t.when]!.length === 0)
       .map(({ t, who }) => {
