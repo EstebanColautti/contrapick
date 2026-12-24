@@ -78,7 +78,8 @@ export interface ChampAttrs {
   engage: 0 | 1 | 2 | 3; peel: 0 | 1 | 2 | 3; cc: 0 | 1 | 2 | 3;
   frontline: 0 | 1 | 2 | 3; waveclear: 0 | 1 | 2 | 3;
   ranged: boolean;
-  scaling: 'early' | 'mid' | 'late';
+  scaling: 'early' | 'mid' | 'late'; // cuándo tiene sus ítems y niveles clave
+  peak?: 'early' | 'mid' | 'late'; // en qué partidas gana más, cortas o largas; sin medir, se supone `scaling`
   style: 'burst' | 'sustained' | 'utility';
   // niveles 0..3; 0 = no tiene
   sustain: 0 | 1 | 2 | 3; antiHeal: 0 | 1 | 2 | 3; shields: 0 | 1 | 2 | 3; shieldBreak: 0 | 1 | 2 | 3;

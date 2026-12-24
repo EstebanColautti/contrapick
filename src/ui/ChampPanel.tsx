@@ -38,7 +38,7 @@ function Profile({ meta, draft, champ, named = false }: { meta: Meta; draft: Dra
       <ul className="panel-tags">
         <li>{damage}</li>
         <li>{a.ranged ? UI.panel.ranged : UI.panel.melee}</li>
-        <li>{UI.panel.scaling[a.scaling]}</li>
+        <li>{UI.panel.scaling[a.peak ?? a.scaling]}</li>
       </ul>
       {strong.length > 0 && (
         <>

@@ -143,6 +143,16 @@ test('a concrete ability explains a matchup before any general trait', () => {
   ]);
 });
 
+test('who wins the long games comes from the games when there are enough', () => {
+  const champions = Object.fromEntries(['Yone', 'Volibear'].map((id) => [id, { id, name: id }]));
+  const told = Object.values(EDGE_TEXTS).filter((t) => t !== EDGE_TEXTS.outscale && t !== EDGE_TEXTS.later).map((t) => [t, { who: 'Ashe', good: true }] as const);
+  const why = (phases: Meta['phases']) =>
+    whyOf({ kind: 'vs', champ: 'Volibear', role: 'TOP', points: 1 } as Factor, 'Yone', 'MIDDLE', { champions, phases } as unknown as Meta, new Map(told));
+  const longer = EDGE_TEXTS.outscale('Yone', 'Volibear');
+  expect(why({})).toBe(longer);
+  expect(why({ 'Yone|MIDDLE': [2, 0, -1], 'Volibear|TOP': [-1, 0, 1] })).not.toBe(longer);
+});
+
 test('every champion in the kit data exists', () => {
   const { attacks, rides, ...tricks } = kits;
   for (const id of [...attacks, ...rides, ...Object.values(tricks).flatMap((t) => Object.keys(t))]) expect(attributes).toHaveProperty(id);

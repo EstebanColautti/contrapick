@@ -70,6 +70,8 @@ const handOf = (champ: ChampId, meta: Meta): ChampAttrs => attributes[meta.champ
 function measure(champ: ChampId, meta: Meta, role: Role): ChampAttrs {
   const hand = handOf(champ, meta);
   let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand, dmgWeight: DAMAGE_WEIGHT[role], ...(rides(champ, meta) && { rider: true as const }) };
+  const phases = meta.phases?.[`${champ}|${role}`];
+  if (phases) a.peak = peakOf(phases);
   const m = meta.damage?.[`${champ}|${role}`];
   if (m) {
     const t0 = TRUE_PRIOR[a.trueDamage];
@@ -96,6 +98,11 @@ function measure(champ: ChampId, meta: Meta, role: Role): ChampAttrs {
   }
   return a;
 }
+
+const PEAK_GAP = 2; // puntos de winrate entre partidas cortas y largas desde los que se nota
+/** Cuándo gana más, según su winrate en partidas cortas, medias y largas. */
+export const peakOf = ([early, , late]: readonly [number, number, number]): ChampAttrs['scaling'] =>
+  (late - early >= PEAK_GAP ? 'late' : early - late >= PEAK_GAP ? 'early' : 'mid');
 
 export const filled = (team: Team): [Role, ChampId][] =>
   ROLES.flatMap((role) => {
