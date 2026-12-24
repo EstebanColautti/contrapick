@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { LANE_WHY, LEGAL, NEUTRAL_TEXT, PRODUCT, ROLE_NAMES, SAMPLE_TEXT } from '../i18n/es';
+import { EDGE_TEXTS, LANE_WHY, LEGAL, NEUTRAL_TEXT, PRODUCT, ROLE_NAMES, SAMPLE_TEXT } from '../i18n/es';
 import type { Meta } from '../shared/types';
 import { CONDITIONS, type MetConditions } from './conditions';
 import {
@@ -534,6 +534,33 @@ test('a tip does not name a rival the measured matchup puts on the other side, a
   expect(run(losing, guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Azir');
   expect(run(losing, guide, met({ enemySquishy: ['3'] })).pros).toEqual([]);
   expect(run([], guide, met({ enemySquishy: ['3', '5'] })).pros).toContain('Elimina a Annie y Azir');
+});
+
+describe('a tip and a general reason never tell the same idea twice', () => {
+  const against = (champ: string, role: 'TOP' | 'MIDDLE', factors: Factor[], tip: Guide['bad'][number], who: string[]) => {
+    const guide: Guide = { plan: '', good: [], bad: [tip] };
+    return explain({ candidate: cand(factors, false, champ), guide, meta, met: met({ [tip.when]: who }), role }, pickLimits(5)).cons;
+  };
+  const rival = (kind: 'lane' | 'vs', champ: string, raw: number, role: string) => ({ ...stat(kind, raw, champ), role }) as Factor;
+
+  test('a loose tip is dropped if a measured rival already told it', () => {
+    const tip = { when: 'enemyBurst', text: 'La descarga de {who} llega antes que {E}.' } as const;
+    const burst = EDGE_TEXTS.burst('Annie', 'Azir');
+    const cons = against('5', 'MIDDLE', [rival('lane', '3', -1, 'MIDDLE')], tip, ['1', '3']);
+    expect(cons.map(({ why }) => flat(why ?? []))).toEqual([burst]);
+    expect(texts(against('5', 'MIDDLE', [], tip, ['1', '3']))).toEqual(['La descarga de Zed y Annie llega antes que [E].']);
+  });
+
+  test('after a tip about control, another rival gets a different reason', () => {
+    const ids = { 1: 'Camille', 2: 'Lissandra', 3: 'Varus' };
+    const wide = { champions: Object.fromEntries(Object.entries(ids).map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+    const guide: Guide = { plan: '', good: [], bad: [{ when: 'enemyCC', text: 'Un control de {who} corta {E}.' }] };
+    const why = (factors: Factor[]) => explain(
+      { candidate: cand(factors), guide, meta: wide, met: met({ enemyCC: ['2', '3'] }), role: 'TOP' }, pickLimits(5),
+    ).cons.map((l) => flat(l.body ?? l.why ?? []));
+    const [mid, bot] = [rival('vs', '2', -2, 'MIDDLE'), rival('vs', '3', -1, 'BOTTOM')];
+    expect(why([mid, bot])).toEqual(['Un control de Lissandra y Varus corta [E].', expect.not.stringContaining('control')]);
+  });
 });
 
 test('guideOf looks up by Data Dragon id', () => {

@@ -1,6 +1,6 @@
 import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SAME_REASON, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
-import { heals, shields } from './conditions';
+import { heals, shields, type Condition } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { attacks, trickOf, withAbilities, type Trick } from './kits';
 import { isCarry } from './rules';
@@ -169,7 +169,7 @@ function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[
 // Lo que tiene que saber hacer el rival para que la escena sea creíble; las demás valen con cualquiera.
 const RIVAL_FITS = new Map<Scene, (v: ChampAttrs) => boolean>([
   [PAIR_TEXTS.guard, charges], [PAIR_TEXTS.mend, charges], [PAIR_TEXTS.leave, charges], [PAIR_TEXTS.noWall, charges],
-  [PAIR_TEXTS.kited, (v) => v.ranged],
+  [PAIR_TEXTS.kited, (v) => v.ranged && v.style !== 'utility'],
   [PAIR_TEXTS.feet, (v) => v.ranged || v.mobility >= 2],
   [PAIR_TEXTS.slow, (v) => v.scaling !== 'late'],
   [PAIR_TEXTS.rush, (v) => v.scaling !== 'early'],
@@ -232,6 +232,26 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   const traits = [...edges(a, b, laning), ...broadEdges(a, b, laning, longer)];
   const [winner, loser] = good ? [mine, theirs] : [theirs, mine];
   return tell([...tricks(x, y, b, meta), ...traits.map((t) => ({ id: t, text: t(winner, loser, '', '') }))], seen, theirs, good);
+}
+
+const CONTROL: Text[] = [EDGE_TEXTS.lock, EDGE_TEXTS.stop, EDGE_TEXTS.halt, EDGE_TEXTS.hold, EDGE_TEXTS.cut];
+/** Motivos generales que dicen lo mismo que un consejo en contra: contado uno, el otro sobra. */
+const SAME_IDEA: Partial<Record<Condition, Text[]>> = {
+  enemyCC: CONTROL,
+  laneCC: CONTROL,
+  enemyBurst: [EDGE_TEXTS.burst],
+  laneBurst: [EDGE_TEXTS.burst],
+  enemyPoke: [EDGE_TEXTS.wear],
+  lanePoke: [EDGE_TEXTS.wear],
+  enemyDive: [EDGE_TEXTS.reach],
+  laneEarly: [EDGE_TEXTS.early],
+  enemyLate: [EDGE_TEXTS.later, EDGE_TEXTS.outscale],
+  laneLate: [EDGE_TEXTS.later, EDGE_TEXTS.outscale],
+  enemyPeel: [EDGE_TEXTS.shut, EDGE_TEXTS.shove],
+};
+export const ideaTold = (when: Condition, seen: Seen): boolean => (SAME_IDEA[when] ?? []).some((id) => seen.get(id)?.good === false);
+export function tellIdea(when: Condition, seen: Seen, who: string): void {
+  for (const id of SAME_IDEA[when] ?? []) if (!seen.has(id)) seen.set(id, { who, good: false });
 }
 
 /** Razones por rasgos, sin medir: completan la explicación cuando lo medido dice poco. Nunca contradicen un dato medido con claridad. */

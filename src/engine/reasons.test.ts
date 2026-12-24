@@ -40,6 +40,18 @@ test('the rival of a scene can do what it tells, and is not one the draft puts o
   expect(why({ ...foes, TOP: null, MIDDLE: null })).toBe(noWall('Lux', 'Jinx', SOME_RIVAL)); // ni Ashe ni Soraka entran de golpe
 });
 
+test('only a rival that deals damage hits while backing off', () => {
+  const list = Object.entries({ 1: 'Darius', 2: 'Garen', 3: 'Thresh', 4: 'Ashe' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const { kited } = PAIR_TEXTS;
+  const why = (carry: ChampId | null) => {
+    const seen: Seen = new Map(Object.values(PAIR_TEXTS).filter((t) => t !== kited).map((t) => [t, undefined]));
+    return whyOf(syn('2', -0.5), '1', 'TOP', wide, seen, { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: carry, UTILITY: '3' });
+  };
+  expect(why(null)).toBe(kited('Darius', 'Garen', SOME_RIVAL));
+  expect(why('4')).toBe(kited('Darius', 'Garen', 'Ashe'));
+});
+
 test('only a rival that can take hits is said to buy defences', () => {
   const list = Object.entries({ 1: 'Lux', 2: 'Syndra', 3: 'Nami', 4: 'Malphite' });
   const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
