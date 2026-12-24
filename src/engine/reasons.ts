@@ -49,6 +49,8 @@ const told = (checks: Check[], a: ChampAttrs, b: ChampAttrs): Text[] => checks
   .filter(([met, text]) => met && !(b.rider && TOUCHES.has(text)) && !(a.rider && text === EDGE_TEXTS.shove))
   .map(([, text]) => text);
 
+const peak = (a: ChampAttrs) => a.peak ?? a.scaling;
+
 /** Rasgos de `a` que explican su ventaja sobre `b`, del más al menos decisivo. */
 function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
   const t = EDGE_TEXTS;
@@ -64,7 +66,7 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
     [a.interrupt >= 2 && b.channel >= 2, t.cut],
     [!laning && a.ranged && a.style !== 'utility' && !b.ranged && b.mobility <= 1 && b.dive <= 1 && b.engage <= 1, t.kite],
     [a.poke >= 2 && (b.healing ?? b.sustain) === 0 && b.frontline < 2 && b.engage < 2 && b.mobility <= 1, t.wear],
-    [!laning && a.scaling === 'late' && b.scaling === 'early', t.outscale],
+    [!laning && peak(a) === 'late' && peak(b) === 'early', t.outscale],
   ];
   return told(checks, a, b);
 }
@@ -91,7 +93,7 @@ function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boole
     [!laning && a.peel >= 2 && duelist, t.shove],
     [longer, t.reachOut],
     [laning && a.scaling === 'early' && b.scaling !== 'early', t.early],
-    [!laning && order.indexOf(a.scaling) > order.indexOf(b.scaling), t.later],
+    [!laning && order.indexOf(peak(a)) > order.indexOf(peak(b)), t.later],
   ];
   return told(checks, a, b);
 }

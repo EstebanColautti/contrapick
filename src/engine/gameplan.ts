@@ -2,7 +2,7 @@ import { PLAN_TEXTS, type Step } from '../i18n/es';
 import type { ChampAttrs, ChampId, Draft, Meta, Role } from '../shared/types';
 import { joinNames, LEAD_MIN } from './explain';
 import { isCarry } from './rules';
-import { attrsOf, filled } from './score';
+import { attrsOf, filled, peakOf } from './score';
 
 // Plan de partida: lectura teórica del draft con los atributos y, en jungla, con lo medido.
 // Solo explica; no cambia la nota.
@@ -81,8 +81,8 @@ export function curveOf(meta: Meta, champ: ChampId, role: Role, a: ChampAttrs): 
   const m = meta.phases?.[`${champ}|${role}`];
   return m ? { curve: m, measured: true } : { curve: THEORY[a.scaling], measured: false };
 }
-const earlyish = (k: Curve) => k[0] - k[2] >= 2;
-const lateish = (k: Curve) => k[2] - k[0] >= 2;
+const earlyish = (k: Curve) => peakOf(k) === 'early';
+const lateish = (k: Curve) => peakOf(k) === 'late';
 
 const PHASE_STEPS = 2; // más pasos por fase cansan de leer
 

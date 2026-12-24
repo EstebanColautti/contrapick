@@ -25,7 +25,7 @@ const squishy = (a: ChampAttrs) => a.frontline === 0;
 const jumps = (a: ChampAttrs) => a.dive >= 2 || a.engage >= 2;
 const pokes = (a: ChampAttrs, keystone = '') => a.poke >= 2 || ['8214', '8229'].includes(keystone); // Aery y Cometa Arcano
 const bursts = (a: ChampAttrs, keystone = '') => a.style === 'burst' || jumps(a) || ['8112', '8128', '9923'].includes(keystone);
-const late = (a: ChampAttrs) => a.scaling === 'late';
+const late = (a: ChampAttrs) => (a.peak ?? a.scaling) === 'late';
 
 // Qué del draft pide cada runa, según su efecto en 16.24. Las que no están no dependen del draft. Revisar en cada parche.
 const RULES: Record<string, Rule | undefined> = {

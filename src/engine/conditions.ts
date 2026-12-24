@@ -18,6 +18,7 @@ export const heals: Check = (a) => (a.healing ?? a.sustain) >= 2;
 export const shields: Check = (a) => a.shields >= 2 && a.shieldsAllies === true;
 const bursts: Check = (a) => a.style === 'burst';
 const late: Check = (a) => a.scaling === 'late';
+const lateGame: Check = (a) => (a.peak ?? a.scaling) === 'late';
 export const ad: Check = (a) => a.ap < 0.5;
 export const ap: Check = (a) => a.ap >= 0.5;
 // Quién carga el daño, para nombrarlo en las reglas: un soporte de apoyo no.
@@ -61,7 +62,7 @@ const ENEMY = {
   enemyAP: [4, ap],
   enemyADMost: [3, carriesAD],
   enemyAPMost: [3, carriesAP],
-  enemyLate: [3, late],
+  enemyLate: [3, lateGame],
 } satisfies Record<string, [number, Check]>;
 
 const ALLY = {
