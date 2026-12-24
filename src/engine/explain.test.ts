@@ -150,7 +150,7 @@ describe('factors', () => {
       rule({ rule: 'enemyDive', effect: 'counters', points: -0.2 }), rule({ rule: 'enemyPoke', effect: 'counters', points: -0.2 }),
     ], undefined, met({ enemyDive: ['1', '4'], enemyPoke: ['3', '5'] }));
     expect(out).toMatchObject({ pros: [], cons: [
-      'Expuestos a sus entradas: No cubre a los tuyos cuando Zed e Irelia se lanzan.', 'Sufre el poke: Le cuesta entrar sobre Annie y Azir, que desgastan de lejos.',
+      'Expuestos a sus entradas: No cubre a los tuyos cuando Zed e Irelia se lanzan.', 'Sufre el poke: Le cuesta entrar sobre Annie y Azir y pierde vida desde lejos.',
     ] });
   });
 
@@ -582,6 +582,26 @@ describe('a tip and a general reason never tell the same idea twice', () => {
     }, pickLimits(5)).cons);
     expect(cons([], { laneRanged: ['3'] })).toEqual([expect.stringContaining('Annie pega desde 625')]);
     expect(cons([{ when: 'lanePoke', text: 'El hostigamiento de {who} lo desgasta.' }], { laneRanged: ['3'], lanePoke: ['3'] })).toEqual(['El hostigamiento de Annie lo desgasta.']);
+  });
+
+  test('dodging and engaging are told once per rival too', () => {
+    const guide: Guide = { plan: '', good: [], bad: [
+      { when: 'laneMobile', text: 'Los saltos de {who} esquivan {Q}.' }, { when: 'enemyMobile', text: '{who} escapan de {E}.' },
+      { when: 'laneEngage', text: 'Una entrada de {who} lo alcanza.' }, { when: 'enemyDive', text: 'Nada frena a {who}.' },
+    ] };
+    const cons = (team: string[]) => run([], guide, met({ laneMobile: ['3'], enemyMobile: team, laneEngage: ['4'], enemyDive: ['4'] })).cons;
+    expect(cons(['3'])).toEqual(['Los saltos de Annie esquivan [Q].', 'Una entrada de Irelia lo alcanza.']);
+    expect(cons(['3', '5'])).toContain('Annie y Azir escapan de [E].');
+  });
+
+  test('the poke rule does not name a rival the other side already judged', () => {
+    const poke = (points: number) => rule({ rule: 'enemyPoke', points, effect: 'counters' });
+    const seen = met({ enemyPoke: ['3', '5'] });
+    expect(run([poke(-0.3), stat('vs', 1, '3')], undefined, seen).cons).toEqual(['Sufre el poke: Le cuesta entrar sobre Azir y pierde vida desde lejos.']);
+    expect(run([poke(-0.3), stat('vs', 1, '3'), stat('vs', 1, '5')], undefined, seen).cons).toEqual(['Sufre el poke: Le cuesta entrar sobre quien desgasta de lejos.']);
+    const guide: Guide = { plan: '', good: [], bad: [{ when: 'enemyPoke', text: 'El asedio de {who} lo alcanza.' }] };
+    expect(run([poke(-0.3), stat('vs', 1, '3'), stat('vs', 1, '5')], guide, seen).cons).toEqual(['Sufre el poke: Le cuesta entrar sobre quien desgasta de lejos.']);
+    expect(run([poke(0.3), stat('vs', -1, '3')], undefined, seen).pros).toEqual(['Castiga el poke: Puede forzar la pelea sobre Azir.']);
   });
 
   test('a tip about tanks already told by a matchup is not repeated by the rule', () => {

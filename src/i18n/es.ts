@@ -95,7 +95,7 @@ export const RULE_TEXTS: Record<RuleId, (v: { x: string; d: string; fixes: boole
     : `No cubre a los tuyos cuando ${who ? `${who} se lanzan` : 'el rival se lanza'}.`),
   enemyPoke: ({ who, fixes }) => (fixes
     ? `Puede forzar la pelea sobre ${who || 'quien desgasta de lejos'}.`
-    : who ? `Le cuesta entrar sobre ${who}, que desgastan de lejos.` : 'Le cuesta entrar sobre quien desgasta de lejos.'),
+    : who ? `Le cuesta entrar sobre ${who} y pierde vida desde lejos.` : 'Le cuesta entrar sobre quien desgasta de lejos.'),
 };
 
 export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) => string> = {
