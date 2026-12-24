@@ -181,11 +181,11 @@ export const PAIR_TEXTS = {
   pincer: (a, b, v) => `Si ${v} guarda su defensa para ${a}, ${b} pega de lejos con calma; si la gasta antes, ${a} entra libre.`,
   side: (a, b, v) => `Si ${a} empuja una lateral, alguien tiene que ir a responder, y ${b} pelea contra ${v} con un rival menos.`,
   twoTypes: (a, b, v) => `Si ${v} compra armadura por ${a}, el daño AP de ${b} le entra igual: necesita dos defensas.`,
-  noWall: (a, b, v) => `Si ${v} entra de golpe, ni ${a} ni ${b} aguantan: retroceden y nadie cubre al otro.`,
+  noWall: (a, b, v) => `Si ${v} entra de golpe, ni ${a} ni ${b} aguantan mucho: toca retroceder y ceder terreno.`,
   slow: (a, b, v) => `Si ${v} fuerza el primer dragón, a ${a} y ${b} les faltan ítems: toca ceder o pelear en desventaja.`,
   tempo: (a, b, v) => `Si ${a} abre la pelea pronto sobre ${v}, ${b} todavía no ha desgastado a nadie y falta ese daño.`,
   leave: (a, b, v) => `Cuando ${a} se va a la retaguardia rival, deja de cubrir a ${b}, y ${v} tiene un obstáculo menos para llegar.`,
-  blunt: (a, b, v) => `${a} y ${b} aguantan mucho, pero ninguno remata: en una pelea larga, ${v} pega sin presión.`,
+  blunt: (a, b, v) => `${a} y ${b} aguantan mucho, pero ninguno mata de golpe: ${v} tiene tiempo para seguir pegando.`,
   waiting: (a, b, v) => `Si ${v} se coloca mal, ni ${a} ni ${b} pueden entrar con seguridad, y el error no le cuesta nada.`,
   kited: (a, b, v) => `En campo abierto, ${a} y ${b} tienen que acercarse para pegar, y ${v} retrocede mientras los golpea.`,
   crowd: (a, b, v) => `${a} y ${b} sujetan bien a ${v}, pero falta quien pegue de forma constante mientras dura.`,
@@ -196,7 +196,7 @@ export const PAIR_TEXTS = {
   mend: (a, b, v) => `Cuando ${v} busca a ${b}, la vida o los escudos que da ${a} le dejan seguir haciendo daño.`,
   behind: (a, b, v) => `En un pasillo, ${a} va delante y recibe lo de ${v}, y ${b} lo mantiene en pie desde atrás.`,
   apart: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} queda lejos y no llega a tiempo para acompañar la entrada.`,
-  feet: (a, b, v) => `Ni ${a} ni ${b} se mueven rápido: si ${v} retrocede, ninguno lo alcanza.`,
+  feet: (a, b, v) => `Ni ${a} ni ${b} tienen mucha movilidad: si ${v} retrocede, cuesta alcanzarlo.`,
 } satisfies Record<string, Scene>;
 /** El motivo ya se explicó con otro campeón. */
 export const SAME_REASON = (who: string) => `Es el mismo caso que ${who}.`;
