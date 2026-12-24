@@ -89,6 +89,7 @@ export interface ChampAttrs {
   channel: 0 | 1 | 2 | 3; // habilidad clave que se canaliza o se carga quieta
   split: 0 | 1 | 2 | 3; // presión lateral en solitario
   review?: true; // campeón nuevo o dudoso, por revisar
+  rider?: true; // pelea unida a un aliado y nadie puede tocarla (kits.json); la pone attrsOf
   // Fracción del daño a campeones que es verdadero. No está en attributes.json: la pone attrsOf.
   trueShare?: number;
   dmgWeight?: number; // cuánto cuenta en el reparto de daño del equipo; sin valor, 1

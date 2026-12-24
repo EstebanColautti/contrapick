@@ -137,8 +137,8 @@ test('a concrete ability explains a matchup before any general trait', () => {
 });
 
 test('every champion in the kit data exists', () => {
-  const { attacks, ...tricks } = kits;
-  for (const id of [...attacks, ...Object.values(tricks).flatMap((t) => Object.keys(t))]) expect(attributes).toHaveProperty(id);
+  const { attacks, rides, ...tricks } = kits;
+  for (const id of [...attacks, ...rides, ...Object.values(tricks).flatMap((t) => Object.keys(t))]) expect(attributes).toHaveProperty(id);
 });
 
 test('a pair whose scene was already told adds nothing', () => {
@@ -241,4 +241,41 @@ test('the gap says first that the pick is out of its role, and names what the pi
 
 test('every rule explains itself', () => {
   for (const why of Object.values(RULE_WHY)) for (const good of [true, false]) expect(why(good, 'AD')).toMatch(/\.$/);
+});
+
+test('nobody reaches a champion that fights attached to an ally: only whoever carries it', () => {
+  const list = Object.entries({ 1: 'Zed', 2: 'Jinx', 3: 'Yuumi', 4: 'Leona', 5: 'Karthus', 6: 'Orianna' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const vs = (me: ChampId, points: number, other: ChampId, role: 'MIDDLE' | 'UTILITY' = 'MIDDLE') =>
+    whyOf({ kind: 'vs', champ: other, role: other === '3' ? 'UTILITY' : 'MIDDLE', points } as Factor, me, role, wide, new Map());
+  expect(vs('1', 0.5, '3')).toBe(EDGE_TEXTS.host('Zed', 'Yuumi'));
+  expect(vs('3', -0.5, '1', 'UTILITY')).toBe(EDGE_TEXTS.host('Zed', 'Yuumi'));
+  expect(vs('5', 0.5, '3') ?? '').not.toContain('le llega esté donde esté'); // la definitiva de Karthus no le pega unida
+  expect(vs('6', 0.5, '3') ?? '').not.toContain('control');
+});
+
+test('an attached ally rides along, takes no hits for others and is never the target of a scene', () => {
+  const list = Object.entries({ 1: 'Leona', 2: 'Jinx', 3: 'Yuumi', 4: 'Zed', 5: 'Lux' });
+  const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const foes: Team = { TOP: null, JUNGLE: null, MIDDLE: '4', BOTTOM: null, UTILITY: '3' };
+  const withYuumi = (points: number) => whyOf({ kind: 'syn', champ: '3', role: 'UTILITY', points } as Factor, '2', 'BOTTOM', wide, new Map(), { ...foes, UTILITY: null });
+  expect(withYuumi(0.5)).toBe(PAIR_TEXTS.ride('Yuumi', 'Jinx'));
+  expect(withYuumi(-0.5)).toBe(PAIR_TEXTS.noBody('Yuumi', 'Jinx', 'Zed'));
+  for (const points of [0.5, -0.5]) {
+    const why = (me: ChampId) => whyOf(syn('2', points), me, 'MIDDLE', wide, new Map(), { ...foes, MIDDLE: null });
+    expect(why('1')).not.toContain('Yuumi');
+    expect(why('5')).not.toContain('Yuumi');
+  }
+});
+
+test('basic attack range explains nothing against long spells or a champion that changes form', () => {
+  const list: [string, string, number][] = [['1', 'Milio', 525], ['2', 'Karthus', 450], ['3', 'Jayce', 125], ['4', 'Caitlyn', 650], ['5', 'Lucian', 500]];
+  const wide = { champions: Object.fromEntries(list.map(([c, id, range]) => [c, { id, name: id, range }])) } as unknown as Meta;
+  const every = (me: ChampId, other: ChampId) => {
+    const seen: Seen = new Map();
+    return Array.from({ length: 12 }, () => whyOf({ kind: 'vs', champ: other, role: 'BOTTOM', points: 0.5 } as Factor, me, 'UTILITY', wide, seen)).join(' ');
+  };
+  expect(every('1', '2')).not.toContain('desde más lejos');
+  expect(every('4', '3')).not.toContain('desde más lejos');
+  expect(every('4', '5')).toContain('desde más lejos');
 });

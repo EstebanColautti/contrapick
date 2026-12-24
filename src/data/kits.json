@@ -1,5 +1,6 @@
 {
   "attacks": ["Akshan", "Aphelios", "Ashe", "Belveth", "Caitlyn", "Camille", "Draven", "Fiora", "Gwen", "Irelia", "Jinx", "Kaisa", "Kalista", "Kayle", "Kindred", "KogMaw", "Lucian", "MasterYi", "Nasus", "Quinn", "Sivir", "Tristana", "Trundle", "Tryndamere", "Twitch", "Varus", "Vayne", "Viego", "Warwick", "Xayah", "Yunara"],
+  "rides": ["Yuumi"],
   "dodge": { "Jax": "E", "Nilah": "W", "Shen": "W", "Teemo": "Q" },
   "morph": { "Lulu": "W" },
   "stopDash": { "Cassiopeia": "W", "Janna": "Q", "Poppy": "W", "Taliyah": "E", "Vex": "P" },

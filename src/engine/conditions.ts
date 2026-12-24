@@ -27,7 +27,7 @@ const carriesAP: Check = (a) => ap(a) && a.style !== 'utility';
 /** Sobre el rival de línea. */
 const LANE = {
   laneMelee: (a) => !a.ranged,
-  laneRanged: (a) => a.ranged,
+  laneRanged: (a) => a.ranged && !a.rider,
   laneNoEscape: noEscape,
   laneMobile: mobile,
   laneBurst: bursts,
@@ -47,7 +47,7 @@ const ENEMY = {
   enemyMelee: [3, (a) => !a.ranged],
   enemyRanged: [3, (a) => a.ranged],
   enemyTanks: [2, tank],
-  enemySquishy: [3, (a) => a.frontline === 0],
+  enemySquishy: [3, (a) => a.frontline === 0 && !a.rider],
   enemyCC: [3, hasCC],
   enemyEngage: [2, engages],
   enemyDive: [2, dives],
@@ -90,7 +90,7 @@ const ABSENCE = {
 /** Alcance propio contra el del rival de línea; se evalúan por candidato (`rangeConditions`). */
 const RANGE = ['laneOutranges', 'laneOutranged'] as const;
 const RANGE_GAP = 150;
-const RANGED_FROM = 300; // desde este alcance base un campeón es a distancia
+export const RANGED_FROM = 300; // desde este alcance base un campeón es a distancia
 
 export type Condition = (typeof RANGE)[number] | keyof typeof LANE | keyof typeof ENEMY | keyof typeof ALLY | keyof typeof ABSENCE;
 export const CONDITIONS = [...RANGE, ...[LANE, ENEMY, ALLY, ABSENCE].flatMap((group) => Object.keys(group))] as Condition[];

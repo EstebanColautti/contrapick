@@ -8,6 +8,7 @@ import {
 } from './config';
 import { playsRole } from './roles';
 import { compositionRules, type RuleHit } from './rules';
+import { rides } from './kits';
 import { itemAttrs } from './threats';
 
 export interface Factor {
@@ -68,7 +69,7 @@ const handOf = (champ: ChampId, meta: Meta): ChampAttrs => attributes[meta.champ
 
 function measure(champ: ChampId, meta: Meta, role: Role): ChampAttrs {
   const hand = handOf(champ, meta);
-  let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand, dmgWeight: DAMAGE_WEIGHT[role] };
+  let a: ChampAttrs = { ...itemAttrs(champ, role, meta), ...hand, dmgWeight: DAMAGE_WEIGHT[role], ...(rides(champ, meta) && { rider: true as const }) };
   const m = meta.damage?.[`${champ}|${role}`];
   if (m) {
     const t0 = TRUE_PRIOR[a.trueDamage];
