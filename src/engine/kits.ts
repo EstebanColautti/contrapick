@@ -7,10 +7,14 @@ export type Trick = 'dodge' | 'morph' | 'stopDash' | 'block' | 'pass' | 'summon'
 
 const TRICKS = kitsData as unknown as Record<Trick, Record<string, AbilityKey | undefined>>;
 const ATTACKERS = new Set(kitsData.attacks);
+const RIDERS = new Set(kitsData.rides);
 const idOf = (champ: ChampId, meta: Meta) => meta.champions[champ]?.id ?? '';
 
 /** Hace la mayor parte de su daño con ataques básicos. */
 export const attacks = (champ: ChampId, meta: Meta): boolean => ATTACKERS.has(idOf(champ, meta));
+
+/** Pelea unida a un aliado: mientras tanto, ningún rival puede tocarla. */
+export const rides = (champ: ChampId, meta: Meta): boolean => RIDERS.has(idOf(champ, meta));
 
 /** La habilidad con la que lo hace, como marca de texto (`{Q:17}`); undefined si no lo hace. */
 export function trickOf(trick: Trick, champ: ChampId, meta: Meta): string | undefined {

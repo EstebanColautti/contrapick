@@ -1,6 +1,6 @@
 import { EDGE_TEXTS, GAP_TEXTS, PAIR_TEXTS, PAIR_TRAIT, SAME_REASON, SOME_RIVAL } from '../i18n/es';
 import type { ChampAttrs, ChampId, Meta, Role, Team } from '../shared/types';
-import { heals, shields, type Condition } from './conditions';
+import { heals, RANGED_FROM, shields, type Condition } from './conditions';
 import { GRADE_SLOPE } from './config';
 import { attacks, trickOf, withAbilities, type Trick } from './kits';
 import { isCarry } from './rules';
@@ -33,7 +33,7 @@ function tricks(x: ChampId, y: ChampId, b: ChampAttrs, meta: Meta): Told[] {
     ['block', hits && b.ranged, t.block],
     ['summon', shot !== undefined, t.inTheWay, shot],
     ['summon', hits && b.ranged, t.summon],
-    ['farHit', b.ranged && b.frontline === 0, t.farHit],
+    ['farHit', b.ranged && b.frontline === 0 && !b.rider, t.farHit],
   ];
   return checks.flatMap(([trick, met, id, other = '']) => {
     const key = met && trickOf(trick, x, meta);
@@ -41,10 +41,19 @@ function tricks(x: ChampId, y: ChampId, b: ChampAttrs, meta: Meta): Told[] {
   });
 }
 
+/** Motivos que piden alcanzar a `b`: contra quien pelea unida a un aliado no valen. */
+const TOUCHES = new Set<Text>([
+  EDGE_TEXTS.reach, EDGE_TEXTS.burst, EDGE_TEXTS.slip, EDGE_TEXTS.lock, EDGE_TEXTS.halt, EDGE_TEXTS.hold, EDGE_TEXTS.force, EDGE_TEXTS.agile, EDGE_TEXTS.reachOut,
+]);
+const told = (checks: Check[], a: ChampAttrs, b: ChampAttrs): Text[] => checks
+  .filter(([met, text]) => met && !(b.rider && TOUCHES.has(text)) && !(a.rider && text === EDGE_TEXTS.shove))
+  .map(([, text]) => text);
+
 /** Rasgos de `a` que explican su ventaja sobre `b`, del más al menos decisivo. */
 function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
   const t = EDGE_TEXTS;
   const checks: Check[] = [
+    [b.rider === true && (a.dive >= 2 || a.engage >= 2 || a.style === 'burst'), t.host],
     [a.dive >= 2 && b.ranged && b.mobility <= 1, t.reach],
     [a.style === 'burst' && b.frontline === 0, t.burst],
     [heals(a) && b.poke >= 2, t.outlast],
@@ -57,7 +66,7 @@ function edges(a: ChampAttrs, b: ChampAttrs, laning: boolean): Text[] {
     [a.poke >= 2 && (b.healing ?? b.sustain) === 0 && b.frontline < 2 && b.engage < 2 && b.mobility <= 1, t.wear],
     [!laning && a.scaling === 'late' && b.scaling === 'early', t.outscale],
   ];
-  return checks.filter(([met]) => met).map(([, text]) => text);
+  return told(checks, a, b);
 }
 
 /** Rasgos más generales: solo para explicar una ventaja que ya está medida. */
@@ -84,7 +93,7 @@ function broadEdges(a: ChampAttrs, b: ChampAttrs, laning: boolean, longer: boole
     [laning && a.scaling === 'early' && b.scaling !== 'early', t.early],
     [!laning && order.indexOf(a.scaling) > order.indexOf(b.scaling), t.later],
   ];
-  return checks.filter(([met]) => met).map(([, text]) => text);
+  return told(checks, a, b);
 }
 
 type Scene = (typeof PAIR_TEXTS)[keyof typeof PAIR_TEXTS];
@@ -99,12 +108,14 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
   const damage = (x: ChampAttrs) => x.style !== 'utility';
   const oneWay = (x: ChampAttrs, y: ChampAttrs): SceneCheck[] => (good ? [
     [x.engage >= 2 && x.cc >= 2 && y.engage < 2 && damage(y) && (y.style === 'burst' || y.ranged), t.setup],
-    [x.peel >= 2 && isCarry(y), t.guard],
+    [x.rider === true, t.ride],
+    [x.peel >= 2 && !x.rider && isCarry(y), t.guard],
     [shields(x) && y.dive >= 2, t.escort],
     [x.frontline >= 2 && y.ranged && y.frontline === 0 && damage(y), t.wall],
   ] : [
     [x.dive >= 2 && x.peel === 0 && isCarry(y), t.leave],
     [x.engage >= 2 && y.poke >= 2 && y.engage < 2, t.tempo],
+    [x.rider === true && y.frontline === 0, t.noBody],
   ]);
   // Más generales: solo si ninguna de las otras escenas cuenta la pareja.
   const general = (x: ChampAttrs, y: ChampAttrs): SceneCheck[] => (good ? [
@@ -114,11 +125,12 @@ function scenes(a: ChampAttrs, b: ChampAttrs, good: boolean): { id: Scene; text:
     [x.ap <= 0.35 && y.ap >= 0.65 && damage(x) && damage(y), t.twoTypes],
   ] : []);
   const both = (test: (x: ChampAttrs) => boolean) => test(a) && test(b);
+  const rider = a.rider === true || b.rider === true;
   const shared: SceneCheck[] = good ? [
     [both((x) => x.poke >= 2), t.siege],
     [both((x) => x.scaling === 'early'), t.rush],
   ] : [
-    [both((x) => x.frontline === 0), t.noWall],
+    [both((x) => x.frontline === 0) && !rider, t.noWall],
     [both((x) => x.scaling === 'late'), t.slow],
     [both((x) => x.frontline >= 2 && x.style !== 'burst'), t.blunt],
     [both((x) => !x.ranged), t.kited],
@@ -143,7 +155,7 @@ function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[]
   const { dive, chain, mend, behind } = PAIR_TEXTS;
   const cares = (x: ChampAttrs) => x.style === 'utility' && ((heals(x) && x.healsAllies === true) || shields(x));
   const mends = (x: ChampAttrs, y: ChampAttrs) => cares(x) && y.style !== 'utility' && y.frontline <= 1;
-  const backs = (x: ChampAttrs, y: ChampAttrs) => x.frontline >= 2 && cares(y) && y.ranged;
+  const backs = (x: ChampAttrs, y: ChampAttrs) => x.frontline >= 2 && cares(y) && y.ranged && !y.rider;
   return [
     ...(a.dive >= 2 && b.dive >= 2 ? [{ id: dive, text: dive }] : []),
     ...(a.cc >= 2 && b.cc >= 2 ? [{ id: chain, text: chain }] : []),
@@ -156,19 +168,22 @@ function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[]
 
 /** Escenas más generales: solo para explicar una mala pareja que ya está medida. */
 function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
-  const { apart, feet, noWall } = PAIR_TEXTS;
-  const leaves = (x: ChampAttrs, y: ChampAttrs) => charges(x) && y.ranged && y.dive <= 1;
+  const { apart, feet, noBody, noWall } = PAIR_TEXTS;
+  const rider = a.rider === true || b.rider === true;
+  const leaves = (x: ChampAttrs, y: ChampAttrs) => charges(x) && y.ranged && y.dive <= 1 && !y.rider;
   return [
     ...(leaves(a, b) ? [{ id: apart, text: apart }] : []),
     ...(leaves(b, a) ? [{ id: apart, text: flip(apart) }] : []),
-    ...(a.mobility <= 1 && b.mobility <= 1 ? [{ id: feet, text: feet }] : []),
-    ...(a.frontline <= 1 && b.frontline <= 1 ? [{ id: noWall, text: noWall }] : []),
+    ...(a.mobility <= 1 && b.mobility <= 1 && !rider ? [{ id: feet, text: feet }] : []),
+    ...(a.rider && b.frontline === 1 ? [{ id: noBody, text: noBody }] : []),
+    ...(b.rider && a.frontline === 1 ? [{ id: noBody, text: flip(noBody) }] : []),
+    ...(a.frontline <= 1 && b.frontline <= 1 && !rider ? [{ id: noWall, text: noWall }] : []),
   ];
 }
 
 // Lo que tiene que saber hacer el rival para que la escena sea creíble; las demás valen con cualquiera.
 const RIVAL_FITS = new Map<Scene, (v: ChampAttrs) => boolean>([
-  [PAIR_TEXTS.guard, charges], [PAIR_TEXTS.mend, charges], [PAIR_TEXTS.leave, charges], [PAIR_TEXTS.noWall, charges],
+  [PAIR_TEXTS.guard, charges], [PAIR_TEXTS.mend, charges], [PAIR_TEXTS.leave, charges], [PAIR_TEXTS.noWall, charges], [PAIR_TEXTS.noBody, charges],
   [PAIR_TEXTS.kited, (v) => v.ranged && v.style !== 'utility'],
   [PAIR_TEXTS.feet, (v) => v.ranged || v.mobility >= 2],
   [PAIR_TEXTS.slow, (v) => v.scaling !== 'late'],
@@ -178,7 +193,7 @@ const RIVAL_FITS = new Map<Scene, (v: ChampAttrs) => boolean>([
   ...[PAIR_TEXTS.twoTypes, PAIR_TEXTS.sameAD, PAIR_TEXTS.sameAP].map((id) => [id, (v: ChampAttrs) => v.frontline >= 1] as const), // un frágil no compra defensas
 ]);
 const BY_CHARGE = new Set<Scene>([
-  PAIR_TEXTS.guard, PAIR_TEXTS.mend, PAIR_TEXTS.leave, PAIR_TEXTS.noWall, PAIR_TEXTS.twoTypes,
+  PAIR_TEXTS.guard, PAIR_TEXTS.mend, PAIR_TEXTS.leave, PAIR_TEXTS.noWall, PAIR_TEXTS.noBody, PAIR_TEXTS.twoTypes,
   PAIR_TEXTS.sameAD, PAIR_TEXTS.sameAP, PAIR_TEXTS.slow, PAIR_TEXTS.tempo, PAIR_TEXTS.blunt, PAIR_TEXTS.crowd,
 ]);
 
@@ -190,7 +205,7 @@ function sceneRival(id: Scene, enemies: Team | undefined, avoid: ReadonlySet<Cha
   const best = filled(enemies)
     .filter(([, champ]) => !avoid?.has(champ))
     .map(([role, champ]) => ({ champ, a: attrsOf(champ, meta, role) }))
-    .filter(({ a }) => fits(a))
+    .filter(({ a }) => !a.rider && fits(a))
     .sort((x, y) => score(y.a) - score(x.a))[0];
   return best ? meta.champions[best.champ]!.name : SOME_RIVAL;
 }
@@ -227,8 +242,10 @@ export function whyOf(f: Factor, champ: ChampId, role: Role, meta: Meta, seen: S
   const [a, b] = good ? [me, other] : [other, me];
   const [x, y] = good ? [champ, f.champ] : [f.champ, champ];
   const range = (c: ChampId) => meta.champions[c]!.range ?? 0;
-  // En línea, el alcance decide sobre todo entre tiradores.
-  const longer = a.ranged && b.ranged && range(x) - range(y) >= 50 && (!laning || role === 'BOTTOM');
+  // El alcance es el del ataque básico: no dice nada contra quien pelea con habilidades largas ni de quien cambia de forma.
+  // En línea decide sobre todo entre tiradores.
+  const longer = a.ranged && b.ranged && range(y) >= RANGED_FROM && range(x) - range(y) >= 50
+    && (attacks(y, meta) || (a.poke >= 2 && b.poke === 0)) && (!laning || role === 'BOTTOM');
   const traits = [...edges(a, b, laning), ...broadEdges(a, b, laning, longer)];
   const [winner, loser] = good ? [mine, theirs] : [theirs, mine];
   return tell([...tricks(x, y, b, meta), ...traits.map((t) => ({ id: t, text: t(winner, loser, '', '') }))], seen, theirs, good);
@@ -243,7 +260,8 @@ const SAME_IDEA: Partial<Record<Condition, Text[]>> = {
   laneBurst: [EDGE_TEXTS.burst],
   enemyPoke: [EDGE_TEXTS.wear],
   lanePoke: [EDGE_TEXTS.wear],
-  enemyDive: [EDGE_TEXTS.reach],
+  enemyDive: [EDGE_TEXTS.reach, EDGE_TEXTS.host],
+  allyNoTank: [EDGE_TEXTS.host],
   laneEarly: [EDGE_TEXTS.early],
   enemyLate: [EDGE_TEXTS.later, EDGE_TEXTS.outscale],
   laneLate: [EDGE_TEXTS.later, EDGE_TEXTS.outscale],
