@@ -147,8 +147,10 @@ function sameAs({ rule, dmg }: RuleHit): Condition[] {
   }
 }
 
-/** Consejos que cuentan lo mismo: alguien pega de lejos y desgasta. */
-const FROM_AFAR: Condition[] = ['lanePoke', 'laneRanged', 'laneOutranged', 'enemyPoke'];
+/** Consejos que cuentan lo mismo de un rival: que desgasta de lejos, que esquiva o que se lanza encima. */
+const IDEAS: Condition[][] = [
+  ['lanePoke', 'laneRanged', 'laneOutranged', 'enemyPoke'], ['laneMobile', 'enemyMobile'], ['laneEngage', 'enemyEngage', 'enemyDive'],
+];
 
 // Primero los `decisive` factores que más pesan; después alterna factores medidos y consejos; las razones genéricas ya usadas solo entran si no hay otra cosa.
 function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>, decisive: number): Line[] {
@@ -187,7 +189,10 @@ export function explain(
       && !(f.hit?.effect === 'counters' && f.points < 0 && f.hit.rule !== 'enemyDive' && f.hit.rule !== 'enemyPoke'))
     .sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   const relevant = tellable.filter(isBig);
-  const ruleWhy = (f: Factor) => RULE_WHY[f.hit!.rule](f.points > 0, f.hit!.dmg ?? '', ruleNames(f.hit!, meta, met));
+  // Quien ya sale en el otro grupo por su matchup no se nombra en la regla del desgaste: diría lo contrario.
+  const named = (f: Factor): MetConditions => (f.hit?.rule === 'enemyPoke' && met.enemyPoke
+    ? { ...met, enemyPoke: met.enemyPoke.filter((c) => !measuredAs(f.points < 0, relevant).has(c)) } : met);
+  const ruleWhy = (f: Factor) => RULE_WHY[f.hit!.rule](f.points > 0, f.hit!.dmg ?? '', ruleNames(f.hit!, meta, named(f)));
 
   const isSlight = (f: Factor) => role !== undefined && isSlightPair(f, candidate.champ, role, meta);
 
@@ -230,11 +235,13 @@ export function explain(
     const leadOpposes = leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 !== good;
     const against = new Set([...measuredAs(!good, relevant), ...told, ...(leadOpposes ? [leadF!.champ!] : [])]);
     const taken = new Set<Condition>();
-    const afar = new Set<ChampId>(); // de quién ya se dijo que pega de lejos
-    const tellAfar = (who: ChampId[]): boolean => {
-      const fresh = who.slice(0, MAX_NAMES).some((c) => !afar.has(c));
-      for (const c of who.slice(0, MAX_NAMES)) afar.add(c);
-      return fresh;
+    const ideas = new Set<string>();
+    /** Anota lo que se dice de cada rival; falso si ya estaba dicho de todos. */
+    const isNew = (when: Condition, who: ChampId[]): boolean => {
+      const idea = IDEAS.findIndex((l) => l.includes(when));
+      const fresh = who.slice(0, MAX_NAMES).map((c) => `${idea}|${c}`).filter((k) => !ideas.has(k));
+      for (const k of fresh) ideas.add(k);
+      return idea < 0 || fresh.length > 0;
     };
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const { line, when } = reason(f);
@@ -252,17 +259,17 @@ export function explain(
         taken.add(about.when);
         if (!good) tellIdea(about.when, seen, nameOf(meta, f.champ));
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ && !against.has(c))]; // el medido va primero
-        if (FROM_AFAR.includes(about.when)) tellAfar(who);
-        return { line: { ...factorLine(f, meta, met, isSlight(f)), body: tipParts(about, who) }, when: about.when };
+        isNew(about.when, who);
+        return { line: { ...factorLine(f, meta, named(f), isSlight(f)), body: tipParts(about, who) }, when: about.when };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
-      if (same) {
+      if (same && !(same.when === 'enemyPoke' && met.enemyPoke!.every((c) => against.has(c)))) {
         taken.add(same.when);
         const who = met[same.when]!.filter((c) => !against.has(c));
         // Sin clave: con el consejo del campeón, la razón ya no es genérica.
-        return { line: { ...factorLine(f, meta, met, false), key: undefined, body: tipParts(same, who.length > 0 ? who : met[same.when]!) }, when: same.when };
+        return { line: { ...factorLine(f, meta, named(f), false), key: undefined, body: tipParts(same, who.length > 0 ? who : met[same.when]!) }, when: same.when };
       }
-      const line = factorLine(f, meta, met, isSlight(f));
+      const line = factorLine(f, meta, named(f), isSlight(f));
       // El consejo contra tanques ya salió con un rival medido: queda el porqué de la regla, sin nombrarlos otra vez.
       return { line: f.hit?.rule === 'enemyTanks' && taken.has('enemyTanks') ? { ...line, body: undefined } : line };
     }
@@ -275,7 +282,7 @@ export function explain(
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when) && (good || !ideaTold(t.when, seen)))
       .map((t) => ({ t, who: met[t.when]!.filter((c) => !against.has(c)) }))
       .filter(({ t, who }) => who.length > 0 || met[t.when]!.length === 0)
-      .filter(({ t, who }) => !FROM_AFAR.includes(t.when) || tellAfar(who))
+      .filter(({ t, who }) => isNew(t.when, who))
       .map(({ t, who }) => {
         const line: Line = { parts: tipParts(t, who) };
         tipWhen.set(line, t.when);
@@ -291,7 +298,7 @@ export function explain(
     // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !against.has(met[when]![0]!) && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && (good || !afar.has(met[when]![0]!))) {
+    if (met[when] && !against.has(met[when]![0]!) && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && (good || isNew(when, met[when]!))) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     const decisive = limits.why ? reasons.filter((l) => Math.abs(l.points ?? 0) >= DECISIVE).length : 0;
@@ -305,7 +312,7 @@ export function explain(
     // Primero las reglas que mueven poco la nota. La primera línea se mide por suma: solo falta si nadie aguanta.
     const small = tellable.filter((f) => f.hit && !isBig(f) && f.points > 0 === good && !(f.hit.rule === 'frontline' && !met.allyNoTank)
       && ![...lines, ...other].some((l) => tipWhen.has(l) && sameAs(f.hit!).includes(tipWhen.get(l)!)));
-    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, met, false), ...pointsOf(f), why: [ruleWhy(f)] })));
+    lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, named(f), false), ...pointsOf(f), why: [ruleWhy(f)] })));
     const missing = goal - lines.length;
     if (missing <= 0) return;
     const extra = traitReasons({
@@ -318,7 +325,7 @@ export function explain(
       && !mentions(textOf([...lines, ...other]), nameOf(meta, f.champ)));
     if (!minor) return;
     const why = pairWhy(minor);
-    lines.push({ ...factorLine(minor, meta, met, true), ...pointsOf(minor), ...(why && { why: withAbilities(why) }) });
+    lines.push({ ...factorLine(minor, meta, named(minor), true), ...pointsOf(minor), ...(why && { why: withAbilities(why) }) });
   };
 
   const pros = side(guide?.good ?? [], true, limits.pros);
