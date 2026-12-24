@@ -292,6 +292,7 @@ export function Result({ headingRef, meta, draft, ranking, runes, champ, pool, o
               )}
               {compared && (
                 <Side
+                  key={comparedId} // otro campeón empieza de cero: ni imágenes fallidas ni fichas del anterior
                   ref={comparedRef} label={UI.compare.label(!ranking.eligible.some((c) => c.champ === comparedId))} meta={meta}
                   candidate={compared.candidate} explanation={compared.explanation} runes={compared.runes} tips={compared.tips} grade={compared.grade}
                 />

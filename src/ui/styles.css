@@ -3748,6 +3748,48 @@ button.slot-body:focus-visible::before {
   animation: enter 0.25s var(--ease);
 }
 
+/* Alto contraste del sistema: quita los fondos, así que lo elegido y los botones se marcan con el contorno. */
+@media (forced-colors: active) {
+  .primary,
+  .secondary,
+  .lock,
+  .roles button,
+  .options label > span {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .roles button[aria-pressed='true'],
+  .champ[aria-pressed='true'],
+  .star[aria-pressed='true'],
+  .ban-slot[aria-pressed='true'],
+  button.slot-body[aria-pressed='true'],
+  .options :checked + span {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .clock-bar,
+  .custom-bar,
+  .rank-bar,
+  .meter-seg {
+    border: 1px solid;
+  }
+
+  .clock-bar > span,
+  .custom-bar > span,
+  .rank-bar > span,
+  .meter-seg > span {
+    background: Highlight;
+  }
+
+  .slot-role,
+  .picked-role {
+    position: relative;
+    z-index: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
