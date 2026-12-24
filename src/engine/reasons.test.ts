@@ -182,6 +182,20 @@ test('traits complete the reasons without repeating a champion or going against 
   expect(draftOf([], '', 'critica a Jinx')).not.toContain('Se complementan (Jinx)');
 });
 
+test('traits confirmed by the games go first, and only what fits is marked as told', () => {
+  const ids = ['Malphite', 'Zed', 'Lissandra', 'Yasuo'];
+  const four = { champions: Object.fromEntries(ids.map((id) => [id, { id, name: id }])) } as unknown as Meta;
+  const none: Team = { TOP: null, JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null };
+  const seen: Seen = new Map();
+  const lines = (limit: number) => traitReasons({
+    champ: 'Lissandra', role: 'MIDDLE', good: false, factors: [], meta: four, seen, said: '', opposite: '', limit,
+    enemies: { ...none, TOP: 'Zed', JUNGLE: 'Malphite' }, allies: none,
+  }).map((l) => told(l, four));
+  expect(lines(1)).toEqual([EDGE_TEXTS.soak('Malphite', 'Lissandra')]);
+  expect([...seen.keys()]).toEqual([EDGE_TEXTS.soak, 'Malphite']);
+  expect(lines(9)).toEqual([EDGE_TEXTS.burst('Zed', 'Lissandra')]);
+});
+
 test('nobody is told to walk or to lack healing when its kit says otherwise', () => {
   const about = (id: string, rival: string) => {
     const two = { champions: { 1: { id, name: id }, 2: { id: rival, name: rival } } } as unknown as Meta;
