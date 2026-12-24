@@ -508,6 +508,11 @@ describe('range', () => {
     expect(duel('2', [stat('lane', -2, '1')])).toMatchObject({ pros: [], cons: ['Mal matchup (Zed)'] });
   });
 
+  test('a tip that already praises the same rival hides the line', () => {
+    const guide: Guide = { plan: 'x', good: [{ when: 'laneRanged', text: 'Bloquea los disparos de {who}.' }], bad: [] };
+    expect(duel('1', [], guide)).toMatchObject({ pros: ['Bloquea los disparos de Jinx.'], cons: [] });
+  });
+
   test('a lead line that says the opposite hides the range line, a small one does not', () => {
     const lead = (raw: number, champ: '1' | '2'): Factor => ({ kind: 'lead', raw, points: 0, champ });
     expect(duel('2', [lead(-6, '1')])).toMatchObject({ pros: [], cons: [expect.stringContaining('6 súbditos menos que Zed')] });

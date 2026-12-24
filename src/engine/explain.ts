@@ -277,7 +277,7 @@ export function explain(
     // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
+    if (met[when] && !against.has(met[when]![0]!) && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     const decisive = limits.why ? reasons.filter((l) => Math.abs(l.points ?? 0) >= DECISIVE).length : 0;
