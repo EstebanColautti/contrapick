@@ -292,6 +292,16 @@ test('champions show their icon instead of the name, stats get theirs once, and 
   }
 });
 
+test('"y" becomes "e" before a champion that starts with that sound', () => {
+  champions[39] = { id: 'Irelia', name: 'Irelia' };
+  try {
+    const { container } = render(<p><Rich parts={['Deja de cubrir a Campeón 5, y Irelia llega; ya y Yone, y Io']} meta={{ ...meta, champions: { ...champions } }} champ="50" /></p>);
+    expect(container.textContent).toBe('Deja de cubrir a , e  llega; ya y Yone, y Io');
+  } finally {
+    delete champions[39];
+  }
+});
+
 test('the rune page shows its icons, who asks for each change and what it replaces', () => {
   const runes = Object.fromEntries(['8010-0', '9111-1', '9105-2', '8299-3', '8017-3', '8444-9', '8451-8'].map((x) => {
     const [id, row] = x.split('-');

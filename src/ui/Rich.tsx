@@ -11,6 +11,8 @@ const TERMS: [Stat, string][] = [
   ['as', 'velocidad de ataque'], ['heal', 'curación|curaciones'], ['shield', 'escudos?'], ['ad', 'AD'], ['ap', 'AP'],
 ];
 const TERM_LIST = [...TERMS].sort((a, b) => b[1].length - a[1].length).map(([, t]) => t).join('|');
+// «y» pasa a «e» ante el sonido i: «e Irelia», pero «y Yone».
+const BEFORE_I = /(?<!\p{L})y(?= I[^aeiou\s])/gu;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const byName = new WeakMap<Meta, { find: RegExp; ids: Map<string, ChampId> }>();
 /** Busca nombres de campeones y estadísticas ("Heridas Graves" no es Graves); el patrón se arma una vez por carga de datos. */
@@ -45,7 +47,7 @@ export function Rich({ parts, meta, champ }: { parts: Part[]; meta: Meta; champ:
       icon(<AbilityIcon key={words.at(-1)!.nodes.length} meta={meta} champ={part.champ ?? champ} ability={part.ability} />);
       continue;
     }
-    part.replaceAll(' %', '\u00a0%').split(find).forEach((text, i) => {
+    part.replaceAll(' %', '\u00a0%').replace(BEFORE_I, 'e').split(find).forEach((text, i) => {
       const key = words.at(-1)!.nodes.length;
       const who = i % 2 === 1 ? ids.get(text) : undefined;
       if (who) {
