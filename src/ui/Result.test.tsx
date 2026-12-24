@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { joinNames } from '../engine/explain';
 import type { Candidate, Factor, Ranking } from '../engine/score';
 import { NEUTRAL_TEXT, PLAN_TEXTS, UI } from '../i18n/es';
 import { ROLES, type AbilityKey, type ChampInfo, type Draft, type Meta, type Role } from '../shared/types';
@@ -289,6 +290,16 @@ test('champions show their icon instead of the name, stats get theirs once, and 
     expect(container.querySelectorAll('.stat-icon')).toHaveLength(1);
   } finally {
     delete champions[104];
+  }
+});
+
+test('a champion with "y" in the name keeps its icon inside a list', () => {
+  champions[20] = { id: 'Nunu', name: 'Nunu y Willump' };
+  try {
+    const { container } = render(<p><Rich parts={[`Con ${joinNames(['Campeón 5', 'Nunu y Willump'])}, y ${joinNames(['Nunu y Willump'])}`]} meta={{ ...meta, champions: { ...champions } }} champ="50" /></p>);
+    expect(container.textContent).toBe('Con  y , y ');
+  } finally {
+    delete champions[20];
   }
 });
 
