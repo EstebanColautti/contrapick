@@ -317,10 +317,9 @@ export function explain(
     lines.push(...small.slice(0, Math.max(0, goal - lines.length)).map((f) => ({ ...factorLine(f, meta, named(f), false), ...pointsOf(f), why: [ruleWhy(f)] })));
     const missing = goal - lines.length;
     if (missing <= 0) return;
-    const extra = traitReasons({
-      champ: candidate.champ, role, good, factors, meta, seen, enemies, allies, said: textOf(lines), opposite: textOf(other),
-    });
-    lines.push(...extra.slice(0, missing));
+    lines.push(...traitReasons({
+      champ: candidate.champ, role, good, factors, meta, seen, enemies, allies, said: textOf(lines), opposite: textOf(other), limit: missing,
+    }));
     // Si aún falta, lo medido que mueve poco la nota, sin volver a hablar de los mismos campeones.
     if (lines.length >= goal) return;
     const minor = tellable.find((f) => f.champ !== undefined && Math.abs(f.points) >= 0.05 && f.points > 0 === good

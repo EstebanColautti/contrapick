@@ -272,12 +272,20 @@ export function tellIdea(when: Condition, seen: Seen, who: string): void {
   for (const id of SAME_IDEA[when] ?? []) if (!seen.has(id)) seen.set(id, { who, good: false });
 }
 
+/** Motivos que, en promedio, las partidas confirman: van antes que los demás. */
+const PROVEN = new Set<unknown>([
+  EDGE_TEXTS.dodge, EDGE_TEXTS.morph, EDGE_TEXTS.stopDash, EDGE_TEXTS.pass, EDGE_TEXTS.block, EDGE_TEXTS.slip, EDGE_TEXTS.soak, EDGE_TEXTS.wear,
+  PAIR_TEXTS.twoTypes, PAIR_TEXTS.noWall, PAIR_TEXTS.slow, PAIR_TEXTS.kited, PAIR_TEXTS.waiting, PAIR_TEXTS.crowd, PAIR_TEXTS.sameAD, PAIR_TEXTS.sameAP,
+]);
+const provenFirst = (a: { id: unknown }, b: { id: unknown }): number => Number(PROVEN.has(b.id)) - Number(PROVEN.has(a.id));
+
 /** Razones por rasgos, sin medir: completan la explicación cuando lo medido dice poco. Nunca contradicen un dato medido con claridad. */
 export function traitReasons(
-  { champ, role, good, factors, meta, seen, enemies, allies, said, opposite }: {
+  { champ, role, good, factors, meta, seen, enemies, allies, said, opposite, limit = Infinity }: {
     champ: ChampId; role: Role; good: boolean; factors: Factor[]; meta: Meta; seen: Seen;
     enemies: Team; allies: Team; said: string; // lo ya escrito en ese grupo: no se vuelve a hablar de los mismos campeones
     opposite: string; // lo escrito en el otro grupo: no se alaba y critica al mismo campeón
+    limit?: number;
   },
 ): Line[] {
   const me = attrsOf(champ, meta, role);
@@ -286,21 +294,25 @@ export function traitReasons(
   const against = (other: ChampId) => factors.find((f) => f.champ === other && f.kind !== 'lead' && f.points !== 0 && f.points > 0 !== good);
   const avoid = new Set(filled(enemies).map(([, c]) => c).filter(against));
   const out: Line[] = [];
-  for (const [r, other] of filled(enemies)) {
-    if (seen.has(other) || mentions(`${said}\n${opposite}`, name(other))) continue; // `seen`: ya tiene un rasgo en el otro grupo
+  const matchups = filled(enemies).flatMap(([r, other]) => {
+    if (seen.has(other) || mentions(`${said}\n${opposite}`, name(other))) return []; // `seen`: ya tiene un rasgo en el otro grupo
     // Un dato contrario que puede ser azar no lo calla.
     const f = against(other);
-    if (f && (Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) continue;
+    if (f && (Math.abs(f.learned ?? 0) >= LEARNED_MIN || isClear(f.raw ?? 0, r === role ? 'lane' : 'vs', [role, champ], [r, other], meta))) return [];
     const them = attrsOf(other, meta, r);
     const laning = r === role && role !== 'JUNGLE';
     const theirs = name(other);
     const [x, y, a, b] = good ? [champ, other, me, them] : [other, champ, them, me];
-    const hit = [...tricks(x, y, b, meta), ...edges(a, b, laning).map((t) => ({ id: t, text: t(name(x), name(y), '', '') }))]
-      .find(({ id }) => !seen.has(id));
-    if (!hit) continue;
-    seen.set(hit.id, { who: theirs, good }).set(other, undefined);
-    out.push({ parts: withAbilities(hit.text) });
+    return [...tricks(x, y, b, meta), ...edges(a, b, laning).map((t) => ({ id: t, text: t(name(x), name(y), '', '') }))]
+      .map((reason) => ({ ...reason, other, theirs }));
+  }).sort(provenFirst);
+  for (const { id, text, other, theirs } of matchups) {
+    if (out.length >= limit) return out;
+    if (seen.has(id) || seen.has(other)) continue;
+    seen.set(id, { who: theirs, good }).set(other, undefined);
+    out.push({ parts: withAbilities(text) });
   }
+  if (out.length >= limit) return out;
   // Casi toda pareja admite escenas en los dos sentidos: primero las de uno solo, y en contra únicamente esas.
   const pairs = filled(allies)
     .filter(([r, other]) => other !== champ && r !== role && !against(other) && !mentions(`${said}\n${opposite}`, name(other)))
@@ -309,7 +321,7 @@ export function traitReasons(
     .filter((p) => good || p.oneSided)
     .sort((x, y) => Number(y.oneSided) - Number(x.oneSided));
   for (const { other, them } of pairs) {
-    const scene = scenes(me, them, good).find(({ id }) => !seen.has(id));
+    const scene = scenes(me, them, good).sort(provenFirst).find(({ id }) => !seen.has(id));
     if (!scene) continue;
     seen.set(scene.id, { who: name(other), good });
     const why = scene.text(mine, name(other), sceneRival(scene.id, enemies, avoid, meta), '');
