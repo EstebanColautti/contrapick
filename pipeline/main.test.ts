@@ -162,6 +162,15 @@ describe('run', () => {
     expect(await readFile(env.GITHUB_OUTPUT!, 'utf8')).toBe('saved=true\n');
   });
 
+  it('the log of a save counts what it wrote, not what arrived meanwhile', async () => {
+    const d = deps(4, () => {
+      clock += 31 * MIN;
+      return structuredClone(fixture);
+    });
+    expect(await run(args(), env, d)).toBe(0);
+    expect(logs.find((l) => l.startsWith('Guardado'))).toMatch(/^Guardado: 1 partidas nuevas/);
+  });
+
   it('files each game under its own date and patch, and discarded ids under the date of the run', async () => {
     const game = (created: string, gameVersion: string) => {
       const d = structuredClone(fixture);

@@ -182,6 +182,7 @@ async function collectGames(
 
   let announced = false;
   const save = async (): Promise<boolean> => {
+    const done = `${games} partidas nuevas, ${withItems} con ítems`; // antes de escribir: mientras tanto llegan más
     // Siempre desde lo cargado al inicio: sumar sobre un guardado previo contaría doble.
     for (const [key, b] of Object.entries(fresh)) {
       const base = loaded[key];
@@ -203,7 +204,7 @@ async function collectGames(
       await rename(tmp, ctx.state);
       if (!announced && ctx.env.GITHUB_OUTPUT) await appendFile(ctx.env.GITHUB_OUTPUT, 'saved=true\n');
       announced = true;
-      ctx.log(`Guardado: ${games} partidas nuevas, ${withItems} con ítems`);
+      ctx.log(`Guardado: ${done}`);
       return true;
     } catch (e) {
       ctx.log(`No se pudo guardar el estado: ${message(e)}`);
