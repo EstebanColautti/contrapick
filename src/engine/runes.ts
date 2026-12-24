@@ -52,8 +52,10 @@ const RULES: Record<string, Rule | undefined> = {
 
 const MAX_TIPS = 3; // sin contar la runa clave; los cambios se explican siempre
 const KEYSTONE_SWAP = 0.4; // la que pide el draft tiene que usarse al menos esto respecto de la habitual
-// Con una ventaja prevista de 1 punto o más, en las partidas siguientes ganó 1,5 ± 0,5 (previsto 1,6; medido el 2026-12-23).
-const SWAP_GAIN = 1;
+// Puntos de winrate de más con los que se cambia lo habitual. En 43 538 partidas posteriores, las runas ganaron lo previsto
+// (1,05 ± 0,14 por punto): bastan 0,5 donde el draft no pide nada. Contra lo que pide el draft, y en los hechizos, 1.
+const SWAP_GAIN = 0.5;
+const CLEAR_GAIN = 1;
 const round1 = (x: number): number => Math.round(x * 10) / 10;
 
 /** Runas y hechizos para este draft: los que más usa, cambiados donde otros ganan claramente más o el draft los pide. */
@@ -92,15 +94,17 @@ export function runeAdvice(champ: ChampId, role: Role, sides: { enemies: [Role, 
     const lead = (id: string) => round1(options[id]![1] - options[now]![1]);
     const rest = Object.keys(options).filter((id) => id !== now && runes[id]?.row === runes[now]!.row);
     const best = rest.sort((a, b) => lead(b) - lead(a))[0];
-    const wins = best !== undefined && lead(best) >= SWAP_GAIN;
-    const next = wins ? best : asked(now).length > 0 ? undefined
-      : rest.filter((id) => asked(id).length > 0 && lead(id) > -SWAP_GAIN).sort((a, b) => options[b]![0] - options[a]![0])[0];
+    const better = (min: number) => (best !== undefined && lead(best) >= min ? best : undefined);
+    const forDraft = asked(now).length > 0 ? now
+      : rest.filter((id) => asked(id).length > 0 && lead(id) > -CLEAR_GAIN).sort((a, b) => options[b]![0] - options[a]![0])[0];
+    const winner = better(forDraft === undefined ? SWAP_GAIN : CLEAR_GAIN);
+    const next = winner ?? (forDraft === now ? undefined : forDraft);
     if (next === undefined) {
       if (asked(now).length > 0) others.push(tip(now));
       continue;
     }
     page[i] = next;
-    others.push(tip(next, now, wins ? lead(next) : undefined));
+    others.push(tip(next, now, winner ? lead(winner) : undefined));
   }
   // Primero lo que cambia: es lo que el jugador no haría solo.
   others.sort((a, b) => (b.gain ?? 0) - (a.gain ?? 0) || Number(!!b.from) - Number(!!a.from));
@@ -112,7 +116,7 @@ function spellsOf(options: RunePages['spells']): RuneAdvice['spells'] {
   if (!usual) return null;
   const best = rest.reduce((a, b) => (b[2] > a[2] ? b : a), usual);
   const gain = round1(best[2] - usual[2]);
-  return gain >= SWAP_GAIN
+  return gain >= CLEAR_GAIN
     ? { pair: best[0].split('-'), rate: best[1], from: usual[0].split('-'), gain }
     : { pair: usual[0].split('-'), rate: usual[1] };
 }

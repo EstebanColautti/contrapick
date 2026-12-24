@@ -29,10 +29,10 @@ export const DAMAGE_WEIGHT: Partial<Record<Role, number>> = { UTILITY: 0.5 };
 // Notas por punto de winrate de diferencia. Con 0,7, el campeón mediano del rol queda cerca de 2 y casi 5 por draft
 // pasan de 3,5.
 export const GRADE_SLOPE = 0.7;
-// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. En partidas posteriores a los
-// datos, quienes jugaron con 4,5 o más ganaron 4,3 ± 1,9 puntos más que ese campeón de costumbre (660 jugadores) y, en otra
-// tanda, 5,1 ± 1,1 (1907). Lo alcanza el mejor de ~3 de cada 10 drafts. Por debajo, el tope del draft baja CEILING_SLOPE
-// notas por punto.
+// Puntos de winrate que el draft le suma a un encaje perfecto: solo desde aquí hay un 5,0. En 43 538 partidas posteriores a
+// los datos, cada punto de encaje valió 1,08 ± 0,04, y quienes jugaron con 4,5 o más ganaron 5,9 ± 0,7 puntos más que ese
+// campeón de costumbre (5698 jugadores), descontando el mal reparto de daño que ya traían sus aliados. Lo alcanza el mejor
+// de ~3 de cada 10 drafts. Por debajo, el tope del draft baja CEILING_SLOPE notas por punto.
 // Con más datos o reglas más fuertes los encajes se separan más: volver a medir los tres.
 export const PERFECT_FIT = 4.5;
 export const CEILING_SLOPE = 0.5;

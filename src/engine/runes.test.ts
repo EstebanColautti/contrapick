@@ -73,6 +73,18 @@ test('a rune that clearly wins more goes in, even if the draft asks for the usua
   expect(advise(tanks, { me: own({ 8017: [0.2, -1.2] }) })!.page[3]).toBe('8299');
 });
 
+test('where the draft asks for nothing, half a point more is enough to change a rune', () => {
+  const swap = (gain: number) => advise(PLAIN, { me: own({ 8014: [0.2, gain] }) })!;
+  expect(swap(0.5).page[3]).toBe('8014');
+  expect(swap(0.5).tips[1]).toEqual({ rune: '8014', from: '8299', gain: 0.5, who: [], side: 'enemies' });
+  expect(swap(0.4).page[3]).toBe('8299');
+  // La que pide el draft va antes que esa ventaja pequeña.
+  const tanks = team('plain', 'tank', 'tank2', 'plain', 'plain');
+  expect(advise(tanks, { me: own({ 8014: [0.2, 0.7] }) })!.page[3]).toBe('8017');
+  const usual = { pages: [[CONQUEROR.replace('8299', '8017'), 0.8, { ...OPTIONS, 8014: [0.2, 0.7] }]] as RunePages['pages'] };
+  expect(advise(tanks, { me: own({}, usual) })!.page[3]).toBe('8017');
+});
+
 test('spells: the most used pair, or another one that clearly wins more', () => {
   const spells = (gain: number) => advise(PLAIN, { me: own({}, { spells: [['4-12', 0.7, -0.4], ['4-14', 0.2, gain]] }) })!.spells;
   expect(spells(0.5)).toEqual({ pair: ['4', '12'], rate: 0.7 });
