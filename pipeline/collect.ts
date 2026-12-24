@@ -18,6 +18,10 @@ const SEED_PATHS: [tier: string, path: string][] = [
     ['I', 'II', 'III', 'IV'].map((division): [string, string] => [tier, `/lol/league/v4/entries/${QUEUE}/${tier}/${division}?page=`]),
   ),
 ];
+// Quien jugó con alguien de Diamante o más está activo y es de un nivel parecido: su lista trae más partidas nuevas
+// que la de un jugador al azar. Con los de Esmeralda no, porque se colarían ligas más bajas.
+const MATES_OF = [...APEX, 'DIAMOND'];
+const MATES = 'compañeros';
 // De Diamante y Esmeralda se pide una página al azar entre estas; si la región no llega, la mitad, hasta la 1.
 const MAX_PAGE = 16;
 
@@ -111,14 +115,22 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
     };
 
     const rng = mulberry32(o.seed);
-    const queues = (await seedPlayers(cluster, rng)).map((players) => ({ players, at: 0, asked: 10, games: 5 }));
+    const mates: Seed[] = [];
+    const queues = [...(await seedPlayers(cluster, rng)), mates].map((players) => ({ players, at: 0, asked: 10, games: 5 }));
+    const done = new Set<string>(); // jugadores ya pedidos; solo en memoria
     for (;;) {
       // Más turnos para la liga que da más partidas nuevas por pedido: las más vistas se van agotando.
       const open = queues.filter((q) => q.at < q.players.length);
       if (open.length === 0) return;
       let turn = rng() * open.reduce((s, q) => s + q.games / q.asked, 0);
       const queue = open.find((q) => (turn -= q.games / q.asked) < 0) ?? open.at(-1)!;
+      if (queue.players === mates) { // al azar: los de una misma partida suelen jugar juntos
+        const i = queue.at + Math.floor(rng() * (mates.length - queue.at));
+        [mates[queue.at], mates[i]] = [mates[i]!, mates[queue.at]!];
+      }
       const [puuid, tier] = queue.players[queue.at++]!;
+      if (done.has(puuid)) continue;
+      done.add(puuid);
       const y = (yields[tier] ??= { ids: 0, details: 0, seen: 0, games: 0 });
       queue.asked++;
       const ids = await attempt<string[]>(
@@ -148,6 +160,7 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
         y.games++;
         queue.games++;
         o.onMatch(id, m);
+        if (MATES_OF.includes(tier)) mates.push(...playersOf(dto).map((p): Seed => [p, MATES]));
       }
     }
   };
@@ -165,5 +178,8 @@ export async function collect(o: CollectOptions): Promise<CollectResult> {
   );
   return result;
 }
+
+const playersOf = (dto: unknown): string[] =>
+  (dto as { info: { participants: { puuid?: unknown }[] } }).info.participants.flatMap(({ puuid }) => (typeof puuid === 'string' ? [puuid] : []));
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));

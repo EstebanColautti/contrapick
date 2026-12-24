@@ -251,6 +251,24 @@ describe('collect', () => {
     expect(asked.slice(0, 90).filter((p) => Number(p.slice(1)) < 100).length).toBeGreaterThan(80);
   });
 
+  it('also asks whoever played a Diamond or better game, once and without going further', async () => {
+    const asked: string[] = [];
+    const withPlayers = (id: string) => {
+      const dto = structuredClone(fixture) as { info: { participants: object[] } };
+      dto.info.participants = dto.info.participants.map((p, i) => ({ ...p, puuid: i === 0 ? id.slice(5) : `${id}-${i}` }));
+      return dto;
+    };
+    const s = setup({
+      seeds: (h, path) => (h !== host('oc1') ? [] : path.includes('/DIAMOND/I?') ? [{ puuid: 'd' }] : path.includes('/EMERALD/I?') ? [{ puuid: 'e' }] : []),
+      ids: (_h, p) => (asked.push(p), [`game-${p}`]),
+      match: withPlayers,
+    });
+    await s.run();
+    const mates = Array.from({ length: 9 }, (_, i) => `game-d-${i + 1}`);
+    expect([...asked].sort()).toEqual(['d', 'e', ...mates].sort());
+    expect(s.logs).toContain('sea, semillas compañeros: 9 pedidos de ids, 9 de detalle, 0 ids ya vistos, 9 partidas nuevas');
+  });
+
   it('gives more turns to the tier with more new games per request', async () => {
     const asked = { d: 0, m: 0 };
     let n = 0;
