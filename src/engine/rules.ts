@@ -115,7 +115,11 @@ function counterRules(cand: ChampAttrs, enemies: ChampAttrs[]): RuleHit[] {
     add({ ...counter('enemyTanks', 0.2 * Math.min(3, fromTrue + fromItems)), via: fromItems > fromTrue ? 'percent' : 'true' });
   }
   if (sum(enemies, 'dive') >= 9) add(counter('enemyDive', 0.2 * (cand.peel - 1)));
-  if (sum(enemies, 'poke') >= 6) add(counter('enemyPoke', 0.2 * (Math.max(cand.engage, cand.dive) - 1)));
+  if (sum(enemies, 'poke') >= 6) {
+    // Quien también desgasta o se cura no lo sufre: medido en las partidas.
+    const answers = cand.poke >= 2 || (cand.healing ?? cand.sustain) >= 2;
+    add(counter('enemyPoke', 0.2 * Math.max(answers ? 0 : -1, Math.max(cand.engage, cand.dive) - 1)));
+  }
 
   return hits;
 }

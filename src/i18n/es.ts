@@ -122,7 +122,7 @@ export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) =
     : 'Peleen agrupados y guarden un escape para esa primera entrada.'),
   enemyPoke: (good) => (good
     ? 'Quieren pelear cuando ya estés a media vida: empezar pronto les quita ese tiempo.'
-    : 'Cada segundo de espera cuesta vida: busca el flanco o deja el objetivo.'),
+    : 'Cada segundo de espera cuesta vida: pega solo cuando gasten sus habilidades o deja el objetivo.'),
 };
 export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
 
@@ -191,7 +191,7 @@ export const PAIR_TEXTS = {
   blunt: (a, b, v) => `${a} y ${b} aguantan mucho, pero ninguno mata de golpe: ${v} tiene tiempo para seguir pegando.`,
   waiting: (a, b, v) => `Si ${v} se coloca mal, ni ${a} ni ${b} pueden entrar con seguridad, y el error no le cuesta nada.`,
   kited: (a, b, v) => `En campo abierto, ${a} y ${b} tienen que acercarse para pegar, y ${v} retrocede mientras los golpea.`,
-  crowd: (a, b, v) => `${a} y ${b} sujetan bien a ${v}, pero falta quien pegue de forma constante mientras dura.`,
+  crowd: (a, b, v) => `${a} y ${b} sujetan bien a ${v}, pero ninguno pega de forma constante mientras dura.`,
   sameAD: (a, b, v) => `${a} y ${b} pegan AD: si ${v} compra armadura, ese único ítem frena a los dos.`,
   sameAP: (a, b, v) => `${a} y ${b} pegan AP: si ${v} compra resistencia mágica, ese único ítem frena a los dos.`,
   // Más generales: solo explican lo medido.
@@ -199,6 +199,7 @@ export const PAIR_TEXTS = {
   mend: (a, b, v) => `Cuando ${v} busca a ${b}, la vida o los escudos que da ${a} le dejan seguir haciendo daño.`,
   behind: (a, b, v) => `En un pasillo, ${a} va delante y recibe lo de ${v}, y ${b} lo mantiene en pie desde atrás.`,
   apart: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} queda lejos y no llega a tiempo para acompañar la entrada.`,
+  exposed: (a, b, v) => `Si ${a} entra a fondo sobre ${v}, ${b} tiene que elegir: lo sigue y queda a tiro, o lo deja solo.`,
   feet: (a, b, v) => `Ni ${a} ni ${b} tienen mucha movilidad: si ${v} retrocede, cuesta alcanzarlo.`,
 } satisfies Record<string, Scene>;
 /** El motivo ya se explicó con otro campeón. */

@@ -45,8 +45,8 @@ export function plain(html: string): string {
   const text = new DOMParser().parseFromString(html.replace(/<(br|li)\b[^>]*>/gi, '\n'), 'text/html').body.textContent!;
   return text
     .replace(/[^\S\n]+/g, ' ').replace(/ ?\n+ ?/g, '\n').replace(/ ([.,;:])/g, '$1')
-    .replace(/ ?\(0 seg\)\n?/g, '').replace(/(^|\s)0 de (?=\p{L})/gu, '$1')
-    .replace(/(\d)\.(\d)/g, '$1,$2')
+    .replace(/ ?\(0 seg\)\n?/g, '').replace(/ en un 0 ?%/g, '').replace(/(^|\s)0 de (?=\p{L})/gu, '$1')
+    .replace(/(\d)\.(\d)/g, '$1,$2').replace(/''(.+?)''/g, '«$1»')
     .trim();
 }
 
@@ -109,7 +109,7 @@ export async function abilityInfo(meta: Meta, champ: ChampId, key: AbilityKey): 
 /** Sin la frase de ambientación; donde el juego calcula el valor (@Valor@), queda el texto corto. */
 export function parseRune({ shortDesc, longDesc }: Pick<RawTree['slots'][number]['runes'][number], 'shortDesc' | 'longDesc'>): string {
   const text = plain((/@\w+@/.test(longDesc) ? shortDesc : longDesc).replace(/\[([^\]|]+)\|\|([^\]]+)\]/g, '$1/ $2'));
-  return text.split('\n').filter((line) => !/^''.*''$/.test(line) && !/@\w+@/.test(line)).join('\n');
+  return text.split('\n').filter((line) => !/^«.*»$/.test(line) && !/@\w+@/.test(line)).join('\n');
 }
 
 export async function runeInfo(meta: Meta, id: string): Promise<string> {

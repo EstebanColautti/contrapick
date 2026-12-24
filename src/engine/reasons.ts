@@ -168,12 +168,13 @@ function broadScenes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[]
 
 /** Escenas más generales: solo para explicar una mala pareja que ya está medida. */
 function broadClashes(a: ChampAttrs, b: ChampAttrs): { id: Scene; text: Scene }[] {
-  const { apart, feet, noBody, noWall } = PAIR_TEXTS;
+  const { apart, exposed, feet, noBody, noWall } = PAIR_TEXTS;
   const rider = a.rider === true || b.rider === true;
   const leaves = (x: ChampAttrs, y: ChampAttrs) => charges(x) && y.ranged && y.dive <= 1 && !y.rider;
+  const behind = (y: ChampAttrs) => (y.mobility >= 2 ? exposed : apart);
   return [
-    ...(leaves(a, b) ? [{ id: apart, text: apart }] : []),
-    ...(leaves(b, a) ? [{ id: apart, text: flip(apart) }] : []),
+    ...(leaves(a, b) ? [{ id: behind(b), text: behind(b) }] : []),
+    ...(leaves(b, a) ? [{ id: behind(a), text: flip(behind(a)) }] : []),
     ...(a.mobility <= 1 && b.mobility <= 1 && !rider ? [{ id: feet, text: feet }] : []),
     ...(a.rider && b.frontline === 1 ? [{ id: noBody, text: noBody }] : []),
     ...(b.rider && a.frontline === 1 ? [{ id: noBody, text: flip(noBody) }] : []),

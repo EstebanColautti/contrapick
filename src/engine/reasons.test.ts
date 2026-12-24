@@ -75,6 +75,13 @@ test('who starts fights from afar is never said to go in', () => {
   expect(why('1')).not.toBe(PAIR_TEXTS.apart('Sona', 'Jinx', SOME_RIVAL));
 });
 
+test('an ally with dashes is not said to arrive late behind who goes in', () => {
+  const wide = { champions: Object.fromEntries(Object.entries({ 1: 'Ornn', 2: 'Ahri' }).map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
+  const why = (me: ChampId, other: ChampId) => whyOf(syn(other, -0.5), me, 'TOP', wide, new Map());
+  expect(why('1', '2')).toBe(PAIR_TEXTS.exposed('Ornn', 'Ahri', SOME_RIVAL));
+  expect(why('2', '1')).toBe(PAIR_TEXTS.exposed('Ornn', 'Ahri', SOME_RIVAL));
+});
+
 test('a support is not said to deal the damage: behind a front line it keeps it alive', () => {
   const list = Object.entries({ 1: 'Leona', 2: 'Jinx', 3: 'Milio' });
   const wide = { champions: Object.fromEntries(list.map(([c, id]) => [c, { id, name: id }])) } as unknown as Meta;
