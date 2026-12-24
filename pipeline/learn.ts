@@ -13,7 +13,7 @@ export interface Learned {
   drafts: number;
   xx: number[]; // triángulo superior de XᵀX, por filas
   xy: number[]; // Xᵀ(resultado − lo esperado por la fuerza de los campeones)
-  tables: Record<string, number[]>; // `${tabla}|${clase}|${rol}|${qué}`, `choice|${clase}|${rol}|${clase rival}|${runa o hechizos}` y `answer|${ítem}|${rasgo rival}|${nivel}`: partidas y sumas
+  tables: Record<string, number[]>; // `${tabla}|${clase}|${rol}|${qué}`, `choice|${clase}|${rol}|${clase rival}|${runa o hechizos}`, `lead|${clase}|${rol}|${clase rival}`, `jungle|${clase}`, `ban|${clase}`, `games` y `answer|${ítem}|${rasgo rival}|${nivel}`: partidas y sumas
 }
 
 const LEVELS = ['engage', 'peel', 'cc', 'frontline', 'waveclear', 'sustain', 'shields', 'poke', 'dive', 'mobility', 'split'] as const;
@@ -29,7 +29,7 @@ export const DIM = T + (T * (T - 1)) / 2 + (T * (T + 1)) / 2;
 const attributes = rawAttributes as unknown as Record<string, ChampAttrs>;
 const attrs = (champs: Meta['champions'], id: ChampId): ChampAttrs => attributes[champs[id]?.id ?? ''] ?? NEUTRAL;
 const vector = (a: ChampAttrs): number[] => [...LEVELS.map((k) => a[k] / 3), ...Object.values(FLAGS).map((f) => (f(a) ? 1 : 0))];
-const classOf = (a: ChampAttrs): string => `${a.style}-${a.ranged ? 'ranged' : a.frontline >= 2 ? 'front' : 'melee'}`;
+export const classOf = (a: ChampAttrs): string => `${a.style}-${a.ranged ? 'ranged' : a.frontline >= 2 ? 'front' : 'melee'}`;
 
 /** Azul menos rojo: cambiar los equipos de lado cambia el signo de todo. */
 export function traitRow(d: Pick<DraftRow, 'blue' | 'red'>, champs: Meta['champions']): number[] {
@@ -88,7 +88,10 @@ const add = (t: Learned['tables'], key: string, v: readonly number[]): void => {
   v.forEach((n, i) => (e[i]! += n));
 };
 
-/** Tablas por campeón que se van a borrar, resumidas por clase de campeón; ítems contra rival, por los rasgos del rival. */
+/**
+ * Tablas por campeón que se van a borrar, resumidas por clase de campeón; ítems contra rival, por los rasgos del rival.
+ * `champ`, `lane`, `vs` y `syn` no van: salen de los drafts. `build` tampoco: casi no se repite y sus ítems ya están en `item`.
+ */
 export function learnCounts(into: Learned, c: Partial<Counts>, champs: Meta['champions']): void {
   for (const name of ['item', 'rune', 'spell', 'shard', 'phase', 'page', 'perf', 'econ', 'team'] as const) {
     for (const [key, v] of Object.entries(c[name] ?? {}) as [string, number[]][]) {
@@ -103,6 +106,13 @@ export function learnCounts(into: Learned, c: Partial<Counts>, champs: Meta['cha
     const [a, role, rival, what] = key.split('|');
     add(into.tables, `choice|${classOf(attrs(champs, a!))}|${role}|${classOf(attrs(champs, rival!))}|${what}`, v);
   }
+  for (const [key, v] of Object.entries(c.lead ?? {})) {
+    const [a, role, rival] = key.split('|');
+    add(into.tables, `lead|${classOf(attrs(champs, a!))}|${role}|${classOf(attrs(champs, rival!))}`, v);
+  }
+  for (const [a, v] of Object.entries(c.jungle ?? {})) add(into.tables, `jungle|${classOf(attrs(champs, a))}`, v);
+  for (const [a, n] of Object.entries(c.ban ?? {})) add(into.tables, `ban|${classOf(attrs(champs, a))}`, [n]);
+  add(into.tables, 'games', [c.games ?? 0]); // sin el total, los bans no dicen nada
   for (const [key, v] of Object.entries(c.objective ?? {})) add(into.tables, `objective|${key}`, v);
   for (const [key, v] of Object.entries(c.answer ?? {}) as [string, WL][]) {
     const [, , item, rival] = key.split('|');

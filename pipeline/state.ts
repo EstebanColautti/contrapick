@@ -33,8 +33,10 @@ const KEEP_DAYS = 60;
 const HEAVY = ['answer', 'build', 'choice'] as const; // casi todo el archivo
 const DAY_MS = 86_400_000;
 
-/** Draft para entrenar modelos, sin nada que identifique la partida: azules y rojos en orden de ROLES, y 1 si ganó el azul. */
-// 10 campeones (azul y rojo por rol), 1 si ganó azul y, si la partida los trae, la ventaja de línea por rol (lead) y cómo terminó.
+/**
+ * Draft para entrenar modelos, sin nada que identifique la partida: 10 campeones (azules y rojos en orden de ROLES), 1 si ganó
+ * el azul y, si la partida los trae, la ventaja de línea por rol (`lead`) y cómo terminó (`end`).
+ */
 export function encodeDraft({ blue, red, blueWin, lead, end }: DraftRow): string {
   const fields = [...ROLES.map((r) => blue[r]), ...ROLES.map((r) => red[r]), blueWin ? 1 : 0];
   if (lead) fields.push(...ROLES.map((r) => Math.round(lead[r])));

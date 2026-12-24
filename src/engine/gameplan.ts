@@ -95,8 +95,10 @@ export function phases(ally: Curve[], enemy: Curve[]): Record<Phase, { edge: Edg
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
 
-/** Ventaja medida contra el rival directo: `lane` en puntos de winrate y `lead` en súbditos a los 10 minutos. */
-/** `lane`: lo que da `laneMatchup`, para no decir de la línea algo distinto que la explicación. */
+/**
+ * Ventaja medida contra el rival directo: `lane` en puntos de winrate y `lead` en súbditos a los 10 minutos.
+ * `lane` es lo que da `laneMatchup`, para no decir de la línea algo distinto que la explicación.
+ */
 export function gamePlan(draft: Draft, meta: Meta, champ: ChampId, lane = 0, lead = 0): GamePlan {
   const role = draft.playerRole;
   const mine = draft.playerSide;
