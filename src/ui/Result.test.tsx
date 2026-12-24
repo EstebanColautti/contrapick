@@ -102,6 +102,24 @@ test('any free champion can be compared with the pick, off role too, and the bes
   }
 });
 
+test('comparing with a second champion keeps nothing from the first', () => {
+  const [best, pick] = [{ ...cand('32'), value: 3 }, { ...cand('50'), value: 2 }];
+  const others = ['1', '2'].map((c) => cand(c));
+  render(<Result
+    headingRef={createRef()} meta={meta} draft={draft} pool={null} onAgain={() => {}} onBack={() => {}}
+    ranking={{ eligible: [best, pick], all: new Map([best, pick, ...others].map((c) => [c.champ, c])), best, bestIsFallback: false }} champ="50"
+  />);
+  const compare = (name: string) => {
+    const input = screen.getByRole('searchbox', { name: UI.compare.search });
+    fireEvent.change(input, { target: { value: name } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    return document.querySelectorAll<HTMLElement>('.side header')[1]!;
+  };
+  fireEvent.error(compare('Campeón 1').querySelector('img')!);
+  expect(compare('Campeón 1').querySelector('img')).toBeNull();
+  expect(compare('Campeón 2').querySelector('img')).not.toBeNull();
+});
+
 test('the exact name goes first in the comparison search', () => {
   const names = { ...meta, champions: { 1: { id: 'Viktor', name: 'Viktor' }, 2: { id: 'Vi', name: 'Vi' }, 3: { id: 'Kaisa', name: "Kai'Sa" }, 4: { id: 'Elvi', name: 'Elvi' } } } as typeof meta;
   expect(['4', '1', '2'].sort((a, b) => matchRank(names, b, 'vi') - matchRank(names, a, 'vi'))).toEqual(['2', '1', '4']);
