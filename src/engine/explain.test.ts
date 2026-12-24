@@ -561,6 +561,35 @@ describe('a tip and a general reason never tell the same idea twice', () => {
     const [mid, bot] = [rival('vs', '2', -2, 'MIDDLE'), rival('vs', '3', -1, 'BOTTOM')];
     expect(why([mid, bot])).toEqual(['Un control de Lissandra y Varus corta [E].', expect.not.stringContaining('control')]);
   });
+
+  test('being harassed from range by the same rival is told once', () => {
+    const guide: Guide = { plan: '', good: [], bad: [
+      { when: 'lanePoke', text: 'El hostigamiento de {who} lo desgasta.' },
+      { when: 'laneRanged', text: '{who} lo hostiga de lejos.' },
+      { when: 'enemyPoke', text: 'El asedio de {who} lo deja sin vida.' },
+    ] };
+    const cons = (factors: Factor[], enemyPoke: string[]) => run(factors, guide, met({ lanePoke: ['3'], laneRanged: ['3'], enemyPoke })).cons;
+    expect(cons([], ['3'])).toEqual(['El hostigamiento de Annie lo desgasta.']);
+    expect(cons([stat('lane', -1, '3')], ['3'])).toEqual(['Mal matchup (Annie): El hostigamiento de Annie lo desgasta.']);
+    expect(cons([], ['3', '5'])).toEqual(['El hostigamiento de Annie lo desgasta.', 'El asedio de Annie y Azir lo deja sin vida.']);
+  });
+
+  test('the range line is left out if a tip already says that rival hits from afar', () => {
+    const ranges = { champions: { 1: { id: 'Zed', name: 'Zed', range: 125 }, 3: { id: 'Annie', name: 'Annie', range: 625 } } } as unknown as Meta;
+    const cons = (bad: Guide['bad'], some: Partial<MetConditions>) => texts(explain({
+      candidate: cand([]), guide: { plan: '', good: [], bad }, meta: ranges, met: met(some), role: 'TOP',
+      enemies: { TOP: '3', JUNGLE: null, MIDDLE: null, BOTTOM: null, UTILITY: null },
+    }, pickLimits(5)).cons);
+    expect(cons([], { laneRanged: ['3'] })).toEqual([expect.stringContaining('Annie pega desde 625')]);
+    expect(cons([{ when: 'lanePoke', text: 'El hostigamiento de {who} lo desgasta.' }], { laneRanged: ['3'], lanePoke: ['3'] })).toEqual(['El hostigamiento de Annie lo desgasta.']);
+  });
+
+  test('a tip about tanks already told by a matchup is not repeated by the rule', () => {
+    const tanks = rule({ rule: 'enemyTanks', points: 0.4, effect: 'counters', via: 'true' });
+    const pros = (factors: Factor[]) => run(factors, GUIDE, met({ enemyTanks: ['4'] })).pros;
+    expect(pros([tanks])).toEqual([expect.stringContaining('[P] derrite a Irelia.')]);
+    expect(pros([stat('vs', 1, '4'), tanks])).toEqual(['Rival favorable (Irelia): [P] derrite a Irelia.', expect.not.stringContaining('Irelia')]);
+  });
 });
 
 test('guideOf looks up by Data Dragon id', () => {

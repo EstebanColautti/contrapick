@@ -147,6 +147,9 @@ function sameAs({ rule, dmg }: RuleHit): Condition[] {
   }
 }
 
+/** Consejos que cuentan lo mismo: alguien pega de lejos y desgasta. */
+const FROM_AFAR: Condition[] = ['lanePoke', 'laneRanged', 'laneOutranged', 'enemyPoke'];
+
 // Primero los `decisive` factores que más pesan; después alterna factores medidos y consejos; las razones genéricas ya usadas solo entran si no hay otra cosa.
 function choose(tips: Line[], factors: Line[], limit: number, used: Set<string>, decisive: number): Line[] {
   const isUsed = (l: Line) => l.key !== undefined && used.has(l.key);
@@ -227,6 +230,12 @@ export function explain(
     const leadOpposes = leadF?.champ !== undefined && Math.abs(raw) >= LEAD_MIN && raw > 0 !== good;
     const against = new Set([...measuredAs(!good, relevant), ...told, ...(leadOpposes ? [leadF!.champ!] : [])]);
     const taken = new Set<Condition>();
+    const afar = new Set<ChampId>(); // de quién ya se dijo que pega de lejos
+    const tellAfar = (who: ChampId[]): boolean => {
+      const fresh = who.slice(0, MAX_NAMES).some((c) => !afar.has(c));
+      for (const c of who.slice(0, MAX_NAMES)) afar.add(c);
+      return fresh;
+    };
     const reasons = relevant.filter((f) => f.points > 0 === good && !answered(f)).map((f) => {
       const { line, when } = reason(f);
       // Un consejo del campeón contra ese rival o con ese aliado ya trae su propio porqué.
@@ -243,6 +252,7 @@ export function explain(
         taken.add(about.when);
         if (!good) tellIdea(about.when, seen, nameOf(meta, f.champ));
         const who = [f.champ!, ...met[about.when]!.filter((c) => c !== f.champ && !against.has(c))]; // el medido va primero
+        if (FROM_AFAR.includes(about.when)) tellAfar(who);
         return { line: { ...factorLine(f, meta, met, isSlight(f)), body: tipParts(about, who) }, when: about.when };
       }
       const same = f.hit && sameAs(f.hit).map((c) => met_.find((t) => t.when === c && !taken.has(c))).find(Boolean);
@@ -252,7 +262,9 @@ export function explain(
         // Sin clave: con el consejo del campeón, la razón ya no es genérica.
         return { line: { ...factorLine(f, meta, met, false), key: undefined, body: tipParts(same, who.length > 0 ? who : met[same.when]!) }, when: same.when };
       }
-      return { line: factorLine(f, meta, met, isSlight(f)) };
+      const line = factorLine(f, meta, met, isSlight(f));
+      // El consejo contra tanques ya salió con un rival medido: queda el porqué de la regla, sin nombrarlos otra vez.
+      return { line: f.hit?.rule === 'enemyTanks' && taken.has('enemyTanks') ? { ...line, body: undefined } : line };
     }
     // Sin factor que lo respalde: fuera lo de dos lados y lo de línea que contradice el matchup medido.
     // De línea basta el signo del matchup aunque sea chico para nombrarlo como factor.
@@ -263,6 +275,7 @@ export function explain(
     const rest = met_.filter((t) => !taken.has(t.when) && !contradicts(t.when) && (good || !ideaTold(t.when, seen)))
       .map((t) => ({ t, who: met[t.when]!.filter((c) => !against.has(c)) }))
       .filter(({ t, who }) => who.length > 0 || met[t.when]!.length === 0)
+      .filter(({ t, who }) => !FROM_AFAR.includes(t.when) || tellAfar(who))
       .map(({ t, who }) => {
         const line: Line = { parts: tipParts(t, who) };
         tipWhen.set(line, t.when);
@@ -278,7 +291,7 @@ export function explain(
     // La de alcance solo si ningún consejo ni otra fila ya dijo lo mismo.
     const when = good ? 'laneOutranges' : 'laneOutranged';
     const key = `range-${good ? 'good' : 'bad'}`;
-    if (met[when] && !against.has(met[when]![0]!) && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when)) {
+    if (met[when] && !against.has(met[when]![0]!) && !used.has(key) && !met_.some((t) => t.when === when) && !contradicts(when) && (good || !afar.has(met[when]![0]!))) {
       rest.push({ parts: [rangeText(meta, candidate.champ, met[when]![0]!, good, role)], key });
     }
     const decisive = limits.why ? reasons.filter((l) => Math.abs(l.points ?? 0) >= DECISIVE).length : 0;
