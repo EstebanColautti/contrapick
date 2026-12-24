@@ -149,7 +149,7 @@ describe('each enemy threat rule fires at its threshold and not below', () => {
     ['enemyDive', 'dive', 9, { peel: 0 }, -0.2],
     ['enemyPoke', 'poke', 6, { engage: 3, dive: 0 }, 0.4],
     ['enemyPoke', 'poke', 6, { engage: 0, dive: 2 }, 0.2],
-    ['enemyPoke', 'poke', 6, { engage: 0, dive: 0 }, -0.2],
+    ['enemyPoke', 'poke', 6, { engage: 0, dive: 0, poke: 1, sustain: 1 }, -0.2],
   ] as const)('%s (%s >= %i) with %o', (rule, key, min, cand, points) => {
     const h = hit(rule, four(), cand, spread(key, min));
     expect(h).toMatchObject({ rule, effect: 'counters' });
@@ -159,6 +159,12 @@ describe('each enemy threat rule fires at its threshold and not below', () => {
 
   test('a candidate without the answer gets no hit', () => {
     expect(hit('enemyDive', four(), { peel: 1 }, spread('dive', 9))).toBeUndefined();
+  });
+
+  test('poke does not hurt whoever pokes back or heals', () => {
+    for (const answer of [{ poke: 2 }, { sustain: 2 }] as const) {
+      expect(hit('enemyPoke', four(), { engage: 0, dive: 0, poke: 0, sustain: 0, ...answer }, spread('poke', 6))).toBeUndefined();
+    }
   });
 
   test('healing and shields ask for an answer from one champion that lives off them, or two that have plenty', () => {

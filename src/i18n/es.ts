@@ -122,7 +122,7 @@ export const RULE_WHY: Record<RuleId, (good: boolean, d: string, who?: string) =
     : 'Peleen agrupados y guarden un escape para esa primera entrada.'),
   enemyPoke: (good) => (good
     ? 'Quieren pelear cuando ya estés a media vida: empezar pronto les quita ese tiempo.'
-    : 'Cada segundo de espera cuesta vida: busca el flanco o deja el objetivo.'),
+    : 'Cada segundo de espera cuesta vida: pega solo cuando gasten sus habilidades o deja el objetivo.'),
 };
 export const OFF_ROLE_WHY = 'Suele llegar tarde a sus ítems y niveles clave, y deja sin hacer lo que el equipo espera de ese puesto.';
 

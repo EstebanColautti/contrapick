@@ -18,6 +18,8 @@ test('an item description splits into stats and named effects', () => {
 
 test('text has no tags and keeps real numbers', () => {
   expect(plain('Causa 120 de daño.<br />Dura 10 seg &amp; <script>x</script>más')).toBe('Causa 120 de daño.\nDura 10 seg & xmás');
+  expect(plain("Lanza su dado ''de la suerte'' y reduce los escudos en un 0% durante 3 seg.")).toBe('Lanza su dado «de la suerte» y reduce los escudos durante 3 seg.');
+  expect(plain('Reduce el escudo en un 0%. Cura un 10% y en un 0,5% más.')).toBe('Reduce el escudo. Cura un 10% y en un 0,5% más.');
 });
 
 test('an ability shows cooldown and cost only when Data Dragon gives them', () => {
