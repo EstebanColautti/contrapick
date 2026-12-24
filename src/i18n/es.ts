@@ -449,7 +449,7 @@ export const UI = {
     shown: 'Ese campeón ya se muestra aquí.',
     offRole: 'fuera de rol',
     label: (offRole: boolean) => (offRole ? 'Comparado, fuera de rol' : 'Comparado'),
-    even: (a: string, b: string) => `${a} y ${b} encajan casi igual en este draft.`,
+    even: (a: string, b: string) => `${joinList([a, b])} encajan casi igual en este draft.`,
     reset: 'Volver al mejor',
     close: 'Quitar comparación',
   },
