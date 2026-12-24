@@ -46,13 +46,13 @@ const attributes = rawAttributes as Record<string, ChampAttrs>;
 
 const trueLevel = (t: number): ChampAttrs['trueDamage'] => (t >= 0.11 ? 3 : t >= 0.06 ? 2 : t >= 0.02 ? 1 : 0);
 
+type Level = ChampAttrs['sustain'];
+const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) => x >= c).length as Level;
+
 /**
  * Atributos del campeón. Con el rol, el reparto de daño (`ap`, `trueShare`, `trueDamage`) mezcla lo medido en
  * partidas con lo escrito a mano, según cuántas partidas hay: así cuentan las builds híbridas que de verdad se arman.
  */
-type Level = ChampAttrs['sustain'];
-const levelOf = (x: number, cuts: readonly number[]): Level => cuts.filter((c) => x >= c).length as Level;
-
 export function attrsOf(champ: ChampId, meta: Meta, role?: Role): ChampAttrs {
   if (!role) return handOf(champ, meta);
   let known = measured.get(meta);

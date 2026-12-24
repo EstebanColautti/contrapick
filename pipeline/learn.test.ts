@@ -3,8 +3,8 @@ import attributes from '../src/data/attributes.json';
 import { mulberry32 } from '../src/engine/rng';
 import { ROLES, type Meta } from '../src/shared/types';
 import { learnedLines } from './backtest';
-import { addMatch, emptyCounts } from './counts';
-import { DIM, emptyLearned, fitLearned, learnCounts, learnDrafts, traitRow } from './learn';
+import { addMatch, emptyCounts, type Counts } from './counts';
+import { classOf, DIM, emptyLearned, fitLearned, learnCounts, learnDrafts, traitRow } from './learn';
 import { encodeDraft, hasExpired, pruneState, type DraftRow, type State } from './state';
 
 const ids = Object.keys(attributes);
@@ -70,6 +70,27 @@ describe('learning before deleting', () => {
     expect(Object.keys(l.tables).filter((k) => k.startsWith('perk'))).toHaveLength(2);
     expect(Object.entries(l.tables).filter(([k]) => k.startsWith('choice'))).toEqual([[expect.stringMatching(/^choice\|[a-z]+-[a-z]+\|TOP\|[a-z]+-[a-z]+\|8010$/), [2, 1]]]);
     expect(l.tables[`answer|3075|sustain|${a[ids[1]!].sustain}`]).toEqual([5, 3]);
+  });
+
+  it('every table that expires leaves something behind', () => {
+    const c: Counts = {
+      ...emptyCounts(), games: 4, patch: '16.24',
+      champ: { '1|TOP': [4, 2] }, lane: { '1|TOP|2': [4, 2] }, vs: { '1|TOP|2': [4, 2] }, syn: { '1|TOP|2|JUNGLE': [4, 2] },
+      ban: { 1: 3 }, jungle: { 1: [2, 90, 3] }, lead: { '1|TOP|2': [2, 300, 50000] }, perf: { '1|TOP': [4, 2, 9] }, econ: { '1|TOP': [4, 2, 9] },
+      item: { '1|TOP|3075': [4, 2] }, answer: { '1|TOP|3075|2': [4, 2] }, phase: { '1|TOP|0': [4, 2] }, rune: { '1|TOP|8|9': [4, 2] },
+      spell: { '1|TOP|4|12': [4, 2] }, page: { '1|TOP|8': [4, 2] }, shard: { '1|TOP|5': [4, 2] }, choice: { '1|TOP|2|8': [4, 2] },
+      build: { '1|TOP|3075-3076': [4, 2] }, objective: { 'baron|1': [4, 2] }, team: { '1|TOP|baron': [4, 1, 1] },
+    };
+    const l = emptyLearned();
+    learnCounts(l, c, champions);
+    const names = new Set(Object.keys(l.tables).map((k) => k.split('|')[0]));
+    // De los drafts salen champ, lane, vs y syn; las páginas van como `perk` y los ítems de una build ya están en `item`.
+    expect(Object.keys(c).filter((k) => !names.has(k))).toEqual(['patch', 'champ', 'lane', 'vs', 'syn', 'page', 'build']);
+    const [one, two] = ids.map((id) => classOf((attributes as Record<string, any>)[id]));
+    expect(l.tables.games).toEqual([4]);
+    expect(l.tables[`ban|${one}`]).toEqual([3]);
+    expect(l.tables[`jungle|${one}`]).toEqual([2, 90, 3]);
+    expect(l.tables[`lead|${one}|TOP|${two}`]).toEqual([2, 300, 50000]);
   });
 
   it('expired days are learned once, then deleted, and what was learned predicts later games', () => {
