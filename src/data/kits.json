@@ -3,11 +3,11 @@
   "rides": ["Yuumi"],
   "dodge": { "Jax": "E", "Nilah": "W", "Shen": "W", "Teemo": "Q" },
   "morph": { "Lulu": "W" },
-  "stopDash": { "Cassiopeia": "W", "Janna": "Q", "Poppy": "W", "Taliyah": "E", "Vex": "P" },
+  "stopDash": { "Cassiopeia": "W", "Janna": "Q", "Poppy": "W", "Singed": "W", "Taliyah": "E", "Vex": "P" },
   "block": { "Braum": "E", "Mel": "W", "Samira": "W", "Yasuo": "W" },
-  "pass": { "Annie": "W", "AurelionSol": "Q", "Chogath": "W", "Malzahar": "R", "Rumble": "Q", "Swain": "R", "Xerath": "Q" },
+  "pass": { "Annie": "W", "AurelionSol": "Q", "Chogath": "W", "Fiddlesticks": "W", "Karthus": "Q", "Malzahar": "R", "Rumble": "Q", "Swain": "R", "Vladimir": "Q", "Xerath": "Q" },
   "summon": { "Heimerdinger": "Q", "Ivern": "R", "Malzahar": "W", "Yorick": "P", "Zyra": "P" },
-  "skillshot": { "Ahri": "E", "Amumu": "Q", "Blitzcrank": "Q", "Elise": "E", "Ezreal": "Q", "LeeSin": "Q", "Morgana": "Q", "Nidalee": "Q", "Thresh": "Q", "Zoe": "E" },
+  "skillshot": { "Ahri": "E", "Amumu": "Q", "Blitzcrank": "Q", "DrMundo": "Q", "Elise": "E", "Ezreal": "Q", "Leblanc": "E", "LeeSin": "Q", "Morgana": "Q", "Nautilus": "Q", "Nidalee": "Q", "Pyke": "Q", "Renata": "Q", "Sylas": "E", "Thresh": "Q", "Zoe": "E" },
   "farHit": { "Karthus": "R" },
   "global": { "Gangplank": "R", "Karthus": "R", "Shen": "R", "Soraka": "R" }
 }
