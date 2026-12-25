@@ -53,7 +53,7 @@ const RULES: Record<string, Rule | undefined> = {
 const MAX_TIPS = 3; // sin contar la runa clave; los cambios se explican siempre
 const KEYSTONE_SWAP = 0.4; // la que pide el draft tiene que usarse al menos esto respecto de la habitual
 // Puntos de winrate de más con los que se cambia lo habitual. En 43 538 partidas posteriores, las runas ganaron lo previsto
-// (1,05 ± 0,14 por punto): bastan 0,5 donde el draft no pide nada. Contra lo que pide el draft, y en los hechizos, 1.
+// (1,05 ± 0,14 por punto), y en 77 000 los hechizos también (1,12 ± 0,16): bastan 0,5. Contra lo que pide el draft, 1.
 const SWAP_GAIN = 0.5;
 const CLEAR_GAIN = 1;
 const round1 = (x: number): number => Math.round(x * 10) / 10;
@@ -116,7 +116,7 @@ function spellsOf(options: RunePages['spells']): RuneAdvice['spells'] {
   if (!usual) return null;
   const best = rest.reduce((a, b) => (b[2] > a[2] ? b : a), usual);
   const gain = round1(best[2] - usual[2]);
-  return gain >= CLEAR_GAIN
+  return gain >= SWAP_GAIN
     ? { pair: best[0].split('-'), rate: best[1], from: usual[0].split('-'), gain }
     : { pair: usual[0].split('-'), rate: usual[1] };
 }
