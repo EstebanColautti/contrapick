@@ -87,7 +87,8 @@ test('where the draft asks for nothing, half a point more is enough to change a 
 
 test('spells: the most used pair, or another one that clearly wins more', () => {
   const spells = (gain: number) => advise(PLAIN, { me: own({}, { spells: [['4-12', 0.7, -0.4], ['4-14', 0.2, gain]] }) })!.spells;
-  expect(spells(0.5)).toEqual({ pair: ['4', '12'], rate: 0.7 });
+  expect(spells(0)).toEqual({ pair: ['4', '12'], rate: 0.7 });
+  expect(spells(0.1)).toEqual({ pair: ['4', '14'], rate: 0.2, from: ['4', '12'], gain: 0.5 });
   expect(spells(0.8)).toEqual({ pair: ['4', '14'], rate: 0.2, from: ['4', '12'], gain: 1.2 });
 });
 
